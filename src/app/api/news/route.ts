@@ -65,10 +65,15 @@ export async function GET(req: Request) {
         'CA-SK': 'saskatchewan',
         'CA-NS': 'NovaScotia',
         'US': 'news',
-        'US-GA': 'Georgia',
-        'GB': 'unitedkingdom',
+        'CN': 'China',
         'DE': 'germany',
         'JP': 'japan',
+        'IN': 'india',
+        'GB': 'unitedkingdom',
+        'FR': 'france',
+        'IT': 'italy',
+        'BR': 'brazil',
+        'KR': 'korea',
       }
       const sub = subredditMap[regionCode] || 'worldnews'
       const redditBase = ['https://', 'www.', 'reddit.com', '/r/'].join('')
