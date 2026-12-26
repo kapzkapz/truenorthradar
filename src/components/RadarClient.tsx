@@ -290,7 +290,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
           <div className="tnr-ticker-track">
             {[...tickerItems, ...tickerItems].map((item, idx) => (
-              <span key={${item.id}-} style={{ display: 'inline-flex', alignItems: 'center', marginRight: '36px', color: '#e2e8f0' }}>
+              <span key={`${item.id}-${idx}`} style={{ display: 'inline-flex', alignItems: 'center', marginRight: '36px', color: '#e2e8f0' }}>
                 <span style={{ color: '#38bdf8', fontWeight: 700, marginRight: '6px' }}>[{item.tag}]</span>
                 {item.url ? (
                   <a href={item.url} target="_blank" rel="noopener noreferrer" style={{ color: '#f8fafc', textDecoration: 'none' }}>{item.text} ↗</a>
