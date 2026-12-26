@@ -203,13 +203,15 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
   const geoFilteredIncidents = useMemo(() => {
     const topicFiltered = relevantIncidents.filter((inc) => activeFilter === 'all' || inc.category === activeFilter)
-    if (viewScope === 'Global') return topicFiltered
-    const regional = topicFiltered.filter(
-      (inc) =>
-        inc.regionCode === selectedRegion.regionCode ||
-        (selectedRegion.regionCode.startsWith('CA-') && inc.regionCode.startsWith('CA-'))
-    )
-    return regional.length > 0 ? regional : topicFiltered
+    if (viewScope === 'Global') {
+      return topicFiltered
+    }
+    const exactMatch = topicFiltered.filter((inc) => inc.regionCode === selectedRegion.regionCode)
+    if (exactMatch.length > 0) return exactMatch
+    if (selectedRegion.regionCode.startsWith('CA-')) {
+      return topicFiltered.filter((inc) => inc.regionCode.startsWith('CA-'))
+    }
+    return []
   }, [relevantIncidents, activeFilter, viewScope, selectedRegion])
 
   const filteredIncidents = geoFilteredIncidents
@@ -261,7 +263,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     if (tickerPaused || tickerItems.length <= 1) return
     const timer = setInterval(() => {
       setTickerIdx((prev) => (prev + 1) % tickerItems.length)
-    }, 7000)
+    }, 5400)
     return () => clearInterval(timer)
   }, [tickerPaused, tickerItems.length])
 
@@ -296,9 +298,15 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           from { transform: rotate(0deg); }
           to { transform: rotate(360deg); }
         }
-        @keyframes tnrTicker {
-          0% { transform: translateX(0%); }
-          100% { transform: translateX(-50%); }
+        @keyframes tnrSlideCenterPause {
+          0% { opacity: 0; transform: translateX(45px); }
+          16.6% { opacity: 1; transform: translateX(0px); }
+          72.2% { opacity: 1; transform: translateX(0px); }
+          100% { opacity: 0; transform: translateX(-45px); }
+        }
+        .tnr-headline-stage {
+          animation: tnrSlideCenterPause 5.4s ease-in-out forwards;
+          -webkit-animation: tnrSlideCenterPause 5.4s ease-in-out forwards;
         }
         .tnr-wave-arc {
           stroke-dasharray: 6 6;
@@ -395,7 +403,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           {tickerItems.length > 0 && (() => {
             const current = tickerItems[tickerIdx % tickerItems.length]
             return (
-              <div key={current.id + '-' + tickerIdx} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', transition: 'opacity 0.6s ease-in-out' }}>
+              <div key={current.id + '-' + tickerIdx} className="tnr-headline-stage" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 <span style={{ color: '#38bdf8', fontWeight: 700, fontSize: '11.5px', flexShrink: 0 }}>[{current.tag}]</span>
                 {current.url ? (
                   <a href={current.url} target="_blank" rel="noopener noreferrer" style={{ color: '#f1f5f9', textDecoration: 'none', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -681,8 +689,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       {/* PLAIN-ENGLISH RISK INDEX EXPLANATION SECTION */}
       <section id="index-guide" style={{ maxWidth: '1140px', margin: '0 auto', padding: '44px 20px 12px 20px', lineHeight: 1.7 }}>
         <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', padding: '28px' }}>
-          <span style={{ fontSize: '12px', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.08em' }}>UNDERSTANDING THE RISK SCORE</span>
-          <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '6px 0 10px 0' }}>What Does &ldquo;INDEX: {selectedRegion.threatScore}/100&rdquo; Mean for You?</h2>
+          <span style={{ fontSize: '12px', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.08em' }}>UNDERSTANDING REGIONAL INFRASTRUCTURE STATUS</span>
+          <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '6px 0 10px 0' }}>What Does &ldquo;Regional Infrastructure Status: {selectedRegion.threatScore}/100&rdquo; Mean for You?</h2>
           <p style={{ fontSize: '15px', color: '#cbd5e1', margin: '0 0 18px 0' }}>
             The Regional Risk Index (0 to 100) measures how likely cyberattacks, internet outages, or utility disruptions are to affect everyday services—such as home internet, debit/credit terminals, transit, or power grids—in your selected province or country. When the number goes up, more verified incidents or service advisories are active in that area.
           </p>
