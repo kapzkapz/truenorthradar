@@ -451,7 +451,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         onMouseLeave={() => setTickerPaused(false)}
         style={{ display: 'flex', alignItems: 'stretch', background: '#0c1322', borderBottom: '1px solid #1e293b', minHeight: isMobile ? '54px' : '38px', height: isMobile ? 'auto' : '38px', overflow: 'hidden', fontSize: isMobile ? '12.5px' : '13px' }}
       >
-        <div style={{ background: 'rgba(239, 68, 68, 0.16)', borderRight: '1px solid rgba(239, 68, 68, 0.35)', borderLeft: '3px solid #ef4444', color: '#fecaca', fontWeight: 700, padding: isMobile ? '8px 10px' : '0 12px', display: 'flex', alignItems: 'center', gap: '6px', letterSpacing: '0.04em', flexShrink: 0 }}'#fecaca', fontWeight: 700, padding: '0 12px', height: '100%', display: 'flex', alignItems: 'center', gap: '6px', letterSpacing: '0.04em', flexShrink: 0 }}>
+        <div style={{ background: 'rgba(239, 68, 68, 0.16)', borderRight: '1px solid rgba(239, 68, 68, 0.35)', borderLeft: '3px solid #ef4444', color: '#fecaca', fontWeight: 700, padding: isMobile ? '8px 10px' : '0 12px', display: 'flex', alignItems: 'center', gap: '6px', letterSpacing: '0.04em', flexShrink: 0 }}>
           <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#ef4444' }} />
           <span>LIVE ALERT</span>
         </div>
