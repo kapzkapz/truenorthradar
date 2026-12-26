@@ -1,4 +1,4 @@
-﻿import { sqliteAdapter } from '@payloadcms/db-sqlite'
+import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'path'
 import { buildConfig } from 'payload'
@@ -14,6 +14,17 @@ const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 export default buildConfig({
+  serverURL: process.env.NEXT_PUBLIC_SERVER_URL || (process.env.VERCEL ? 'https://truenorthradar.vercel.app' : 'http://localhost:3000'),
+  cors: [
+    'http://localhost:3000',
+    'https://truenorthradar.vercel.app',
+    'https://truenorthradar.eu.org',
+  ],
+  csrf: [
+    'http://localhost:3000',
+    'https://truenorthradar.vercel.app',
+    'https://truenorthradar.eu.org',
+  ],
   admin: {
     user: Users.slug,
     importMap: {
