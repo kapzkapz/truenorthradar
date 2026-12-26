@@ -35,6 +35,10 @@ export interface IncidentItem {
   createdAt: string
 }
 
+const EXTRA_REGION_PRESETS: RegionItem[] = [
+  { id: 'us-ga', regionCode: 'US-GA', name: 'Georgia, United States', regionGroup: 'North America', lat: 33.749, lng: -84.388, threatScore: 36, emergencyStatus: 'normal', telecomStatus: 'normal', supplyChainStatus: 'normal', powerWaterStatus: 'normal', healthcareStatus: 'normal', briefingSummary: 'Monitoring Georgia power grid, Atlanta transit, and regional telecom networks.' },
+]
+
 const FALLBACK_REGIONS: RegionItem[] = [
   { id: 'on', regionCode: 'CA-ON', name: 'Ontario, Canada', regionGroup: 'Canada', lat: 43.65, lng: -79.38, threatScore: 42, emergencyStatus: 'advisory', telecomStatus: 'normal', supplyChainStatus: 'normal', powerWaterStatus: 'normal', healthcareStatus: 'normal', briefingSummary: 'Regional telecom, transit, and utility grids monitored.' },
 ]
@@ -70,7 +74,7 @@ function getRiskDetails(score: number) {
 }
 
 export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: RegionItem[]; cmsIncidents: IncidentItem[] }) {
-  const regions = cmsRegions?.length ? cmsRegions : FALLBACK_REGIONS
+  const baseRegions = cmsRegions?.length ? cmsRegions : FALLBACK_REGIONS; const regions = useMemo(() => { const codes = new Set(baseRegions.map((r) => r.regionCode)); return [...baseRegions, ...EXTRA_REGION_PRESETS.filter((p) => !codes.has(p.regionCode))] }, [baseRegions])
   const incidents = cmsIncidents?.length ? cmsIncidents : FALLBACK_EVENTS
 
   const [selectedRegion, setSelectedRegion] = useState<RegionItem>(regions.find((r) => r.regionCode === 'CA-ON') || regions[0])
@@ -111,17 +115,19 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     return () => window.removeEventListener('resize', check)
   }, [])
 
+  const didAutoDetectRef = useRef<boolean>(false)
   useEffect(() => {
+    if (didAutoDetectRef.current) return
+    didAutoDetectRef.current = true
     fetch('/api/geo')
       .then((res) => res.json())
       .then((data: { regionCode?: string }) => {
-        if (data?.regionCode) {
-          const match = regions.find((r) => r.regionCode === data.regionCode)
-          if (match) {
-            setSelectedRegion(match)
-            setViewScope(match.regionCode.startsWith('CA-') ? 'Canada' : 'Global')
-            setAutoDetected(true)
-          }
+        const targetCode = data?.regionCode || 'CA-ON'
+        const match = regions.find((r) => r.regionCode === targetCode) || regions.find((r) => r.regionCode === 'CA-ON')
+        if (match) {
+          setSelectedRegion(match)
+          setViewScope(match.regionCode.startsWith('CA-') ? 'Canada' : 'Global')
+          setAutoDetected(true)
         }
       })
       .catch(() => {})
@@ -203,16 +209,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
   const geoFilteredIncidents = useMemo(() => {
     const topicFiltered = relevantIncidents.filter((inc) => activeFilter === 'all' || inc.category === activeFilter)
-    if (viewScope === 'Global') {
-      return topicFiltered
-    }
-    const exactMatch = topicFiltered.filter((inc) => inc.regionCode === selectedRegion.regionCode)
-    if (exactMatch.length > 0) return exactMatch
-    if (selectedRegion.regionCode.startsWith('CA-')) {
-      return topicFiltered.filter((inc) => inc.regionCode.startsWith('CA-'))
-    }
-    return []
-  }, [relevantIncidents, activeFilter, viewScope, selectedRegion])
+    return topicFiltered.filter((inc) => inc.regionCode === selectedRegion.regionCode)
+  }, [relevantIncidents, activeFilter, selectedRegion])
 
   const filteredIncidents = geoFilteredIncidents
 
@@ -263,7 +261,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     if (tickerPaused || tickerItems.length <= 1) return
     const timer = setInterval(() => {
       setTickerIdx((prev) => (prev + 1) % tickerItems.length)
-    }, 5400)
+    }, 6400)
     return () => clearInterval(timer)
   }, [tickerPaused, tickerItems.length])
 
@@ -299,14 +297,14 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           to { transform: rotate(360deg); }
         }
         @keyframes tnrSlideCenterPause {
-          0% { opacity: 0; transform: translateX(45px); }
-          16.6% { opacity: 1; transform: translateX(0px); }
-          72.2% { opacity: 1; transform: translateX(0px); }
-          100% { opacity: 0; transform: translateX(-45px); }
+          0% { opacity: 0; transform: translateX(35px); }
+          11% { opacity: 1; transform: translateX(0px); }
+          89% { opacity: 1; transform: translateX(0px); }
+          100% { opacity: 0; transform: translateX(-35px); }
         }
         .tnr-headline-stage {
-          animation: tnrSlideCenterPause 5.4s ease-in-out forwards;
-          -webkit-animation: tnrSlideCenterPause 5.4s ease-in-out forwards;
+          animation: tnrSlideCenterPause 6.4s ease-in-out forwards;
+          -webkit-animation: tnrSlideCenterPause 6.4s ease-in-out forwards;
         }
         .tnr-wave-arc {
           stroke-dasharray: 6 6;
@@ -686,24 +684,28 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         )}
       </section>
 
-      {/* PLAIN-ENGLISH RISK INDEX EXPLANATION SECTION */}
-      <section id="index-guide" style={{ maxWidth: '1140px', margin: '0 auto', padding: '44px 20px 12px 20px', lineHeight: 1.7 }}>
-        <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', padding: '28px' }}>
-          <span style={{ fontSize: '12px', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.08em' }}>UNDERSTANDING REGIONAL INFRASTRUCTURE STATUS</span>
-          <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '6px 0 10px 0' }}>What Does &ldquo;Regional Infrastructure Status: {selectedRegion.threatScore}/100&rdquo; Mean for You?</h2>
-          <p style={{ fontSize: '15px', color: '#cbd5e1', margin: '0 0 18px 0' }}>
-            The Regional Risk Index (0 to 100) measures how likely cyberattacks, internet outages, or utility disruptions are to affect everyday services—such as home internet, debit/credit terminals, transit, or power grids—in your selected province or country. When the number goes up, more verified incidents or service advisories are active in that area.
+      {/* COMPACT REGIONAL INFRASTRUCTURE STATUS EXPLANATION */}
+      <section id="index-guide" style={{ maxWidth: '1140px', margin: '0 auto', padding: '20px 20px 0 20px' }}>
+        <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '16px 20px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px', marginBottom: '6px' }}>
+            <h2 style={{ fontSize: '16px', fontWeight: 800, margin: 0, color: '#f8fafc' }}>
+              What Does &ldquo;Regional Infrastructure Status: {selectedRegion.threatScore}/100&rdquo; Mean?
+            </h2>
+            <span style={{ fontSize: '11px', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.06em' }}>STATUS SCALE GUIDE</span>
+          </div>
+          <p style={{ fontSize: '13px', color: '#94a3b8', margin: '0 0 12px 0', lineHeight: 1.5 }}>
+            Measures how likely cyberattacks, internet drops, or utility issues are to impact everyday services (internet, banking, transit, power) in <strong style={{ color: '#e2e8f0' }}>{selectedRegion.name}</strong>.
           </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
             {[
-              { range: '0 – 30 • Low Risk', color: '#10b981', desc: 'Normal everyday operations. No widespread internet, banking, or utility disruptions reported.' },
-              { range: '31 – 60 • Moderate Risk', color: '#eab308', desc: 'Routine monitoring or isolated localized issues (such as a score of 42). Essential services continue running normally.' },
-              { range: '61 – 80 • Elevated Risk', color: '#f97316', desc: 'Confirmed regional outages, cyber incidents, or supply delays. Expect possible slowdowns in telecom or local services.' },
-              { range: '81 – 100 • High Alert', color: '#ef4444', desc: 'Major service disruption or government emergency declaration. Follow official provincial guidance and keep backup essentials ready.' },
+              { range: '0–30 • Low Risk', color: '#10b981', desc: 'Normal daily operations; no widespread disruptions.' },
+              { range: '31–60 • Moderate', color: '#eab308', desc: 'Routine monitoring or minor localized alerts; services normal.' },
+              { range: '61–80 • Elevated', color: '#f97316', desc: 'Active regional outages, cyber incidents, or supply delays.' },
+              { range: '81–100 • High Alert', color: '#ef4444', desc: 'Major disruption or government emergency declaration.' },
             ].map((tier) => (
-              <div key={tier.range} style={{ background: '#090d16', border: '1px solid #1e293b', borderLeft: `4px solid ${tier.color}`, borderRadius: '8px', padding: '14px' }}>
-                <div style={{ fontSize: '13.5px', fontWeight: 800, color: tier.color, marginBottom: '5px' }}>{tier.range}</div>
-                <p style={{ fontSize: '13px', color: '#cbd5e1', margin: 0, lineHeight: 1.5 }}>{tier.desc}</p>
+              <div key={tier.range} style={{ background: '#090d16', border: '1px solid #1e293b', borderLeft: `3px solid ${tier.color}`, borderRadius: '6px', padding: '9px 11px' }}>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: tier.color, marginBottom: '2px' }}>{tier.range}</div>
+                <p style={{ fontSize: '12px', color: '#cbd5e1', margin: 0, lineHeight: 1.4 }}>{tier.desc}</p>
               </div>
             ))}
           </div>
