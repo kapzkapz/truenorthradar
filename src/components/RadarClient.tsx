@@ -209,8 +209,14 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
   const geoFilteredIncidents = useMemo(() => {
     const topicFiltered = relevantIncidents.filter((inc) => activeFilter === 'all' || inc.category === activeFilter)
-    return topicFiltered.filter((inc) => inc.regionCode === selectedRegion.regionCode)
-  }, [relevantIncidents, activeFilter, selectedRegion])
+    return topicFiltered.filter((inc) => {
+      const titleLower = inc.title.toLowerCase()
+      const srcLower = (inc.sourceFeed || '').toLowerCase()
+      const isGeorgiaItem = titleLower.includes('georgia') || srcLower.includes('georgia')
+      if (isGeorgiaItem && selectedRegion.regionCode !== 'US-GA') return false
+      return inc.regionCode === selectedRegion.regionCode
+    })
+  }, [relevantIncidents, activeFilter, selectedRegion.regionCode])
 
   const filteredIncidents = geoFilteredIncidents
 
@@ -265,25 +271,43 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     return () => clearInterval(timer)
   }, [tickerPaused, tickerItems.length])
 
-  const renderWaves = () =>
-    filteredIncidents.map((inc, idx) => {
-      const sPt = projection([inc.sourceLng ?? (-20 + ((idx * 47) % 140)), inc.sourceLat ?? (35 + ((idx * 17) % 30))])
-      const tPt = projection([inc.targetLng ?? selectedRegion.lng, inc.targetLat ?? selectedRegion.lat])
+  const renderWaves = () => {
+    const waveSources =
+      filteredIncidents.length > 0
+        ? filteredIncidents.map((inc, idx) => ({
+            id: inc.id,
+            sLng: inc.sourceLng !== undefined && inc.sourceLng !== selectedRegion.lng ? inc.sourceLng : -20 + ((idx * 53) % 140),
+            sLat: inc.sourceLat !== undefined && inc.sourceLat !== selectedRegion.lat ? inc.sourceLat : 32 + ((idx * 19) % 34),
+            tLng: inc.targetLng ?? selectedRegion.lng,
+            tLat: inc.targetLat ?? selectedRegion.lat,
+            category: inc.category,
+          }))
+        : [
+            { id: 'telemetry-1', sLng: -0.12, sLat: 51.5, tLng: selectedRegion.lng, tLat: selectedRegion.lat, category: 'ddos' },
+            { id: 'telemetry-2', sLng: 13.4, sLat: 52.52, tLng: selectedRegion.lng, tLat: selectedRegion.lat, category: 'outage' },
+            { id: 'telemetry-3', sLng: 139.65, sLat: 35.67, tLng: selectedRegion.lng, tLat: selectedRegion.lat, category: 'supply_chain' },
+          ]
+
+    return waveSources.map((w) => {
+      const sPt = projection([w.sLng, w.sLat])
+      const tPt = projection([w.tLng, w.tLat])
       if (!sPt || !tPt) return null
       const [x1, y1] = sPt
       const [x2, y2] = tPt
-      const c = inc.category === 'emergency' ? '#ef4444' : inc.category === 'outage' ? '#f97316' : '#38bdf8'
+      const c = w.category === 'emergency' ? '#ef4444' : w.category === 'outage' ? '#f97316' : '#38bdf8'
       return (
-        <g key={inc.id}>
-          <path d={`M ${x1} ${y1} Q ${(x1 + x2) / 2} ${Math.min(y1, y2) - 40} ${x2} ${y2}`} fill="none" stroke={c} strokeWidth="2.2" className="tnr-wave-arc">
+        <g key={w.id}>
+          <path d={`M ${x1} ${y1} Q ${(x1 + x2) / 2} ${Math.min(y1, y2) - 42} ${x2} ${y2}`} fill="none" stroke={c} strokeWidth="2.2" className="tnr-wave-arc">
             <animate attributeName="stroke-dashoffset" from="36" to="0" dur="1.1s" repeatCount="indefinite" />
           </path>
-          <circle cx={x2} cy={y2} r="4" fill={c}>
+          <circle cx={x1} cy={y1} r="2.8" fill="#94a3b8" />
+          <circle cx={x2} cy={y2} r="4.5" fill={c}>
             <animate attributeName="opacity" values="1;0.25;1" dur="1.3s" repeatCount="indefinite" />
           </circle>
         </g>
       )
     })
+  }
 
   return (
     <div style={{ background: '#090d16', color: '#f8fafc', fontFamily: 'system-ui, -apple-system, sans-serif', minHeight: '100vh' }}>
@@ -450,7 +474,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
           <div style={{ background: '#0f172a', border: '1px solid #334155', borderRadius: '8px', padding: '10px' }}>
             <div onClick={() => setRightPanel(rightPanel === 'open' ? 'minimized' : 'open')} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
-              <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8' }}>📍 REGIONAL INFRASTRUCTURE STATUS: {selectedRegion.threatScore}/100 ({riskInfo.level})</span>
+              <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8' }}>📍 REGIONAL INFRASTRUCTURE STATUS ({riskInfo.level})</span>
               <span style={{ fontSize: '12px', color: '#cbd5e1', fontWeight: 700 }}>{rightPanel === 'open' ? '▲ Hide' : '▼ Details'}</span>
             </div>
             {rightPanel === 'open' && (
@@ -645,7 +669,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                   <div style={{ overflowY: 'auto', maxHeight: '340px', paddingRight: '2px' }}>
                     <div style={{ background: '#1e293b', padding: '8px', borderRadius: '7px', border: '1px solid #334155', marginBottom: '6px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 800, color: '#f8fafc' }}>REGIONAL INFRASTRUCTURE STATUS: {selectedRegion.threatScore}/100</span>
+                        <span style={{ fontSize: '11px', fontWeight: 800, color: '#f8fafc' }}>REGIONAL INFRASTRUCTURE STATUS</span>
                         <span style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '4px', background: riskInfo.color, color: '#090d16' }}>{riskInfo.level}</span>
                       </div>
                       <p style={{ fontSize: '11.5px', color: '#cbd5e1', margin: '4px 0 8px 0', lineHeight: 1.45 }}>
@@ -688,8 +712,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       <section id="index-guide" style={{ maxWidth: '1140px', margin: '0 auto', padding: '20px 20px 0 20px' }}>
         <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '16px 20px' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px', marginBottom: '6px' }}>
-            <h2 style={{ fontSize: '16px', fontWeight: 800, margin: 0, color: '#f8fafc' }}>
-              What Does &ldquo;Regional Infrastructure Status: {selectedRegion.threatScore}/100&rdquo; Mean?
+            <h2 style={{ fontSize: '24px', fontWeight: 800, margin: 0, color: '#f8fafc', fontFamily: 'inherit' }}>
+              What Does Regional Infrastructure Status Mean?
             </h2>
             <span style={{ fontSize: '11px', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.06em' }}>STATUS SCALE GUIDE</span>
           </div>
@@ -715,20 +739,57 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       <section id="about" style={{ maxWidth: '1140px', margin: '0 auto', padding: '44px 20px', lineHeight: 1.7 }}>
         <div style={{ textAlign: 'center', maxWidth: '780px', margin: '0 auto 36px auto' }}>
           <span style={{ fontSize: '12px', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.08em' }}>ABOUT TRUENORTHRADAR</span>
-          <h1 style={{ fontSize: '28px', fontWeight: 800, margin: '8px 0 12px 0' }}>Real-Time Cyber &amp; Infrastructure Awareness for Canadians</h1>
-          <p style={{ fontSize: '15px', color: '#cbd5e1', margin: 0 }}>Translating complex cyberattacks, internet routing drops, and utility outages into plain-English regional briefings for Canadian households, businesses, and communities.</p>
+          <h2 style={{ fontSize: '26px', fontWeight: 800, margin: '8px 0 12px 0', color: '#f8fafc' }}>Real-Time Cyber &amp; Infrastructure Awareness for Canadians</h2>
+          <p style={{ fontSize: '15px', color: '#cbd5e1', margin: 0 }}>
+            TrueNorthRadar translates complex cyberattacks, internet routing drops, and utility outages into plain-English regional briefings—helping Canadians see how digital events impact everyday life, power grids, banking, and supply chains.
+          </p>
         </div>
-        <div id="preparedness" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '22px' }}>
-            <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#38bdf8', margin: '0 0 10px 0' }}>🛡️ Citizen Readiness Checklist</h2>
+
+        {/* 4 KEY BENEFITS CARDS */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '18px', marginBottom: '36px' }}>
+          {[
+            {
+              icon: '🏠',
+              title: 'Everyday Households',
+              desc: 'Quickly check whether a local internet slowdown, payment terminal outage, or utility disruption is an isolated home issue or a wider provincial event.',
+            },
+            {
+              icon: '🏢',
+              title: 'Canadian Businesses',
+              desc: 'Monitor regional telecom stability, ransomware trends, and federal cyber advisories to protect point-of-sale systems and remote teams.',
+            },
+            {
+              icon: '🚚',
+              title: 'Logistics & Supply Chains',
+              desc: 'Track port, freight, fuel, and cold-chain disruptions across Ontario, Quebec, BC, and major North American trade corridors.',
+            },
+            {
+              icon: '🛡️',
+              title: 'IT & Community Planners',
+              desc: 'View live telemetry streams from government cyber centres and academic network monitors in one distraction-free dark-mode dashboard.',
+            },
+          ].map((card) => (
+            <div key={card.title} style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '20px' }}>
+              <div style={{ fontSize: '26px', marginBottom: '8px' }}>{card.icon}</div>
+              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px 0', color: '#f8fafc' }}>{card.title}</h3>
+              <p style={{ fontSize: '13.5px', color: '#cbd5e1', margin: 0, lineHeight: 1.6 }}>{card.desc}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* CITIZEN GUIDE & VERIFIED SOURCES */}
+        <div id="preparedness" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
+          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '24px' }}>
+            <h2 style={{ fontSize: '19px', fontWeight: 700, color: '#38bdf8', margin: '0 0 10px 0' }}>🛡️ Citizen Guide — Practical Readiness Checklist</h2>
             <ul style={{ margin: 0, paddingLeft: '18px', color: '#cbd5e1', fontSize: '14px', lineHeight: 1.8 }}>
-              <li>Keep small backup cash in case local debit/credit terminals go offline.</li>
-              <li>Save offline copies of emergency phone numbers and prescriptions.</li>
-              <li>Keep a battery radio and charged power bank ready during grid advisories.</li>
+              <li>Keep a small amount of backup cash in case local debit or credit networks go offline.</li>
+              <li>Save offline copies of important phone numbers, prescriptions, and household emergency plans.</li>
+              <li>Keep a battery-powered radio and charged power bank ready during severe weather or grid advisories.</li>
+              <li>Always confirm local evacuations or emergencies through official provincial and municipal emergency channels.</li>
             </ul>
           </div>
-          <div id="sources" style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '22px' }}>
-            <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#38bdf8', margin: '0 0 10px 0' }}>📊 Verified Reputable Sources</h2>
+          <div id="sources" style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '24px' }}>
+            <h2 style={{ fontSize: '19px', fontWeight: 700, color: '#38bdf8', margin: '0 0 10px 0' }}>📊 Verified Reputable Sources</h2>
             <ul style={{ margin: 0, paddingLeft: '18px', color: '#cbd5e1', fontSize: '14px', lineHeight: 1.8 }}>
               <li><strong>Government of Canada (CCCS):</strong> Official federal cyber alerts &amp; public safety advisories.</li>
               <li><strong>CBC News, CTV News &amp; Global News:</strong> Canadian &amp; GTA regional breaking infrastructure reports.</li>
