@@ -332,6 +332,12 @@ export default function RadarClient({
             </div>
             {regions
               .filter((r) => r.regionGroup === 'Canada' || r.regionCode.startsWith('CA-'))
+              .sort((a, b) => {
+                const order = ['CA-ON', 'CA-QC', 'CA-BC', 'CA-AB', 'CA-MB', 'CA-SK', 'CA-NS', 'CA-NB', 'CA-NL', 'CA-PE', 'CA-NT', 'CA-YT', 'CA-NU']
+                const ia = order.indexOf(a.regionCode)
+                const ib = order.indexOf(b.regionCode)
+                return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
+              })
               .map((reg) => (
                 <div
                   key={reg.id}
