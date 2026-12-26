@@ -204,19 +204,53 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     })
   }, [incidents, trustedOnly])
 
+  const [liveRegionalItems, setLiveRegionalItems] = useState<IncidentItem[]>([])
+  const [loadingRegionalNews, setLoadingRegionalNews] = useState<boolean>(false)
   const [tickerIdx, setTickerIdx] = useState<number>(0)
+
+  useEffect(() => {
+    let cancelled = false
+    setLoadingRegionalNews(true)
+    setTickerIdx(0)
+    const params = new URLSearchParams({
+      regionCode: selectedRegion.regionCode,
+      regionName: selectedRegion.name,
+    })
+    fetch(`/api/news?${params.toString()}`)
+      .then((res) => res.json())
+      .then((data: { items?: IncidentItem[] }) => {
+        if (!cancelled) {
+          setLiveRegionalItems(Array.isArray(data?.items) ? data.items : [])
+          setLoadingRegionalNews(false)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLiveRegionalItems([])
+          setLoadingRegionalNews(false)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [selectedRegion.regionCode, selectedRegion.name])
   const [tickerPaused, setTickerPaused] = useState<boolean>(false)
 
   const geoFilteredIncidents = useMemo(() => {
-    const topicFiltered = relevantIncidents.filter((inc) => activeFilter === 'all' || inc.category === activeFilter)
-    return topicFiltered.filter((inc) => {
-      const titleLower = inc.title.toLowerCase()
-      const srcLower = (inc.sourceFeed || '').toLowerCase()
-      const isGeorgiaItem = titleLower.includes('georgia') || srcLower.includes('georgia')
-      if (isGeorgiaItem && selectedRegion.regionCode !== 'US-GA') return false
-      return inc.regionCode === selectedRegion.regionCode
+    const storedForRegion = relevantIncidents.filter(
+      (inc) =>
+        inc.regionCode === selectedRegion.regionCode &&
+        (activeFilter === 'all' || inc.category === activeFilter)
+    )
+    const combined = [...liveRegionalItems, ...storedForRegion]
+    const seen = new Set<string>()
+    return combined.filter((item) => {
+      const key = item.title.toLowerCase().slice(0, 60)
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
     })
-  }, [relevantIncidents, activeFilter, selectedRegion.regionCode])
+  }, [liveRegionalItems, relevantIncidents, activeFilter, selectedRegion.regionCode])
 
   const filteredIncidents = geoFilteredIncidents
 
@@ -415,24 +449,24 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       <div
         onMouseEnter={() => setTickerPaused(true)}
         onMouseLeave={() => setTickerPaused(false)}
-        style={{ display: 'flex', alignItems: 'center', background: '#0c1322', borderBottom: '1px solid #1e293b', height: '38px', overflow: 'hidden', fontSize: '13px' }}
+        style={{ display: 'flex', alignItems: 'stretch', background: '#0c1322', borderBottom: '1px solid #1e293b', minHeight: isMobile ? '54px' : '38px', height: isMobile ? 'auto' : '38px', overflow: 'hidden', fontSize: isMobile ? '12.5px' : '13px' }}
       >
-        <div style={{ background: 'rgba(239, 68, 68, 0.16)', borderRight: '1px solid rgba(239, 68, 68, 0.35)', borderLeft: '3px solid #ef4444', color: '#fecaca', fontWeight: 700, padding: '0 12px', height: '100%', display: 'flex', alignItems: 'center', gap: '6px', letterSpacing: '0.04em', flexShrink: 0 }}>
+        <div style={{ background: 'rgba(239, 68, 68, 0.16)', borderRight: '1px solid rgba(239, 68, 68, 0.35)', borderLeft: '3px solid #ef4444', color: '#fecaca', fontWeight: 700, padding: isMobile ? '8px 10px' : '0 12px', display: 'flex', alignItems: 'center', gap: '6px', letterSpacing: '0.04em', flexShrink: 0 }}'#fecaca', fontWeight: 700, padding: '0 12px', height: '100%', display: 'flex', alignItems: 'center', gap: '6px', letterSpacing: '0.04em', flexShrink: 0 }}>
           <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#ef4444' }} />
           <span>LIVE ALERT</span>
         </div>
-        <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '0 16px', overflow: 'hidden', textAlign: 'center' }}>
+        <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: isMobile ? '8px 12px' : '0 16px', overflow: 'hidden', textAlign: 'center' }}>
           {tickerItems.length > 0 && (() => {
             const current = tickerItems[tickerIdx % tickerItems.length]
             return (
-              <div key={current.id + '-' + tickerIdx} className="tnr-headline-stage" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div key={current.id + '-' + tickerIdx} className="tnr-headline-stage" style={{ display: isMobile ? '-webkit-box' : 'inline-flex', WebkitLineClamp: isMobile ? 2 : undefined, WebkitBoxOrient: isMobile ? 'vertical' : undefined, alignItems: 'center', gap: '8px', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap', lineHeight: isMobile ? 1.35 : 1.2 }}>
                 <span style={{ color: '#38bdf8', fontWeight: 700, fontSize: '11.5px', flexShrink: 0 }}>[{current.tag}]</span>
                 {current.url ? (
-                  <a href={current.url} target="_blank" rel="noopener noreferrer" style={{ color: '#f1f5f9', textDecoration: 'none', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <a href={current.url} target="_blank" rel="noopener noreferrer" style={{ color: '#f1f5f9', textDecoration: 'none', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap' }}>
                     {current.text} ↗
                   </a>
                 ) : (
-                  <span style={{ color: '#f1f5f9', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis' }}>{current.text}</span>
+                  <span style={{ color: '#f1f5f9', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap' }}>{current.text}</span>
                 )}
               </div>
             )
