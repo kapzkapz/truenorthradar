@@ -8,6 +8,7 @@ import { Users } from './collections/Users'
 import { Media } from './collections/Media'
 import { Regions } from './collections/Regions'
 import { Incidents } from './collections/Incidents'
+import { migrations } from './migrations'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -26,7 +27,7 @@ export default buildConfig({
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
   db: sqliteAdapter({
-    push: true,
+    prodMigrations: migrations,
     client: {
       url: process.env.TURSO_DATABASE_URL || 'file:./.db',
       authToken: process.env.TURSO_AUTH_TOKEN,

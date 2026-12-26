@@ -2,9 +2,8 @@ import React from 'react'
 import type { Metadata } from 'next'
 import Script from 'next/script'
 import { GoogleAnalytics } from '@next/third-parties/google'
-import { Analytics } from '@vercel/analytics/react'
 
-const SITE_URL = 'https://vercel.app'
+const SITE_URL = 'https://truenorthradar.vercel.app'
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -58,14 +57,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             id="google-adsense"
             async
             strategy="afterInteractive"
-            src={`https://googlesyndication.com{adsenseClient}`}
+            src={`https://googlesyndication.com${adsenseClient}`}
             crossOrigin="anonymous"
           />
         )}
       </head>
       <body style={{ margin: 0, padding: 0, backgroundColor: '#090d16' }}>
         {children}
-        <Analytics />
       </body>
       {gaId && <GoogleAnalytics gaId={gaId} />}
     </html>
