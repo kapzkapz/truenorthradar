@@ -168,11 +168,12 @@ export default function RadarClient({
           <a href="#radar" style={{ textDecoration: 'none', fontSize: '19px', fontWeight: 800, letterSpacing: '0.04em', color: '#38bdf8' }}>
             🛡️ TRUENORTHRADAR
           </a>
-          <nav style={{ display: 'flex', gap: '14px', fontSize: '13px', fontWeight: 600 }}>
+          <nav style={{ display: 'flex', gap: '16px', fontSize: '13px', fontWeight: 600, flexWrap: 'wrap' }}>
             <a href="#radar" style={{ color: '#e2e8f0', textDecoration: 'none' }}>📡 Live Radar</a>
-            <a href="#about" style={{ color: '#94a3b8', textDecoration: 'none' }}>💡 About & Benefits</a>
+            <a href="#about" style={{ color: '#94a3b8', textDecoration: 'none' }}>💡 About &amp; Benefits</a>
             <a href="#preparedness" style={{ color: '#94a3b8', textDecoration: 'none' }}>🛡️ Citizen Guide</a>
-            <a href="#sources" style={{ color: '#94a3b8', textDecoration: 'none' }}>📊 Data Sources</a> <a href="/about" style={{ color: '#38bdf8', textDecoration: 'none' }}>👤 Founder (Kapil Mehta)</a>
+            <a href="#sources" style={{ color: '#94a3b8', textDecoration: 'none' }}>📊 Data Sources</a>
+            <a href="/about" style={{ color: '#38bdf8', textDecoration: 'none' }}>👤 Founder &amp; Creator</a>
           </nav>
         </div>
 
