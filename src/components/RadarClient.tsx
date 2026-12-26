@@ -245,7 +245,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     const combined = [...liveRegionalItems, ...storedForRegion]
     const seen = new Set<string>()
     return combined.filter((item) => {
-      const key = item.title.toLowerCase().slice(0, 60)
+      const key = item.title.toLowerCase().slice(0, 55)
       if (seen.has(key)) return false
       seen.add(key)
       return true
@@ -752,7 +752,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             <span style={{ fontSize: '11px', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.06em' }}>STATUS SCALE GUIDE</span>
           </div>
           <p style={{ fontSize: '13px', color: '#94a3b8', margin: '0 0 12px 0', lineHeight: 1.5 }}>
-            Measures how likely cyberattacks, internet drops, or utility issues are to impact everyday services (internet, banking, transit, power) in <strong style={{ color: '#e2e8f0' }}>{selectedRegion.name}</strong>.
+            Measures how likely cyberattacks, internet drops, or utility issues are to impact everyday services (internet, banking, transit, power) across your selected province, state, or country.
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
             {[

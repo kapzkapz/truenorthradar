@@ -1,10 +1,6 @@
 import { NextResponse } from 'next/server'
 
-const GDELT_DOC_URL = ['https://', 'api.gdeltproject.org/api/v2/doc/doc'].join('')
-const CBC_TORONTO_URL = ['https://', 'www.cbc.ca/webfeed/rss/rss-canada-toronto'].join('')
-const CBC_BC_URL = ['https://', 'www.cbc.ca/webfeed/rss/rss-canada-britishcolumbia'].join('')
-const CBC_QC_URL = ['https://', 'www.cbc.ca/webfeed/rss/rss-canada-montreal'].join('')
-const BBC_WORLD_URL = ['https://', 'feeds.bbci.co.uk/news/world/rss.xml'].join('')
+const GNEWS_RSS_BASE = ['https://', 'google.com'].join('')
 
 function cleanHeadline(raw: string): string {
   return raw
@@ -12,15 +8,30 @@ function cleanHeadline(raw: string): string {
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    .replace(/\s+-\s+[^-]+$/, '')
     .trim()
     .slice(0, 150)
+}
+
+function extractSource(rawTitle: string): string {
+  const match = rawTitle.replace(/<!\[CDATA\[|\]\]>/g, '').match(/\s+-\s+([^-]+)$/)
+  return match ? match[1].trim() : 'Verified News Wire'
 }
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url)
   const regionCode = (searchParams.get('regionCode') || 'CA-ON').toUpperCase()
   const regionName = searchParams.get('regionName') || 'Ontario, Canada'
-  const locationTerm = regionName.split(',')[0].trim()
+  const parts = regionName.split(',').map((s) => s.trim())
+  const primaryLocation = parts[0] || 'Ontario'
+  const countryContext = parts[1] || ''
+
+  const locationQuery = countryContext && primaryLocation !== countryContext
+    ? `"${primaryLocation}" "${countryContext}"`
+    : `"${primaryLocation}"`
+
+  const topicQuery = `${locationQuery} (cyber OR cyberattack OR outage OR power OR grid OR internet OR telecom OR transit OR emergency OR infrastructure OR supply)`
+  const rssUrl = `${GNEWS_RSS_BASE}?q=${encodeURIComponent(topicQuery)}&hl=en&gl=CA&ceid=CA:en`
 
   const results: Array<{
     id: string
@@ -32,59 +43,40 @@ export async function GET(req: Request) {
     createdAt: string
   }> = []
 
-  // 1. Pull regional RSS where applicable
-  const rssMap: Record<string, { name: string; url: string }> = {
-    'CA-ON': { name: 'CBC Ontario / Toronto', url: CBC_TORONTO_URL },
-    'CA-BC': { name: 'CBC British Columbia', url: CBC_BC_URL },
-    'CA-QC': { name: 'CBC Quebec / Montreal', url: CBC_QC_URL },
-    'GB': { name: 'BBC World UK', url: BBC_WORLD_URL },
-  }
-
-  if (rssMap[regionCode]) {
-    try {
-      const res = await fetch(rssMap[regionCode].url, {
-        headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
-        next: { revalidate: 300 },
-      })
-      const xml = await res.text()
-      const items = [...xml.matchAll(/<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>/g)].slice(0, 8)
-      items.forEach((m, idx) => {
-        const title = cleanHeadline(m[1])
-        if (title) {
-          results.push({
-            id: `rss-${regionCode}-${idx}-${Date.now()}`,
-            title,
-            category: 'outage',
-            regionCode,
-            sourceFeed: rssMap[regionCode].name,
-            externalUrl: m[2].replace(/<!\[CDATA\[|\]\]>/g, '').trim(),
-            createdAt: new Date().toISOString(),
-          })
-        }
-      })
-    } catch {}
-  }
-
-  // 2. Query GDELT Live Global Wire specifically for the selected region/province/country
   try {
-    const query = `("${locationTerm}") (cyber OR outage OR power OR grid OR telecom OR transit OR emergency OR infrastructure OR supply)`
-    const url = `${GDELT_DOC_URL}?query=${encodeURIComponent(query)}&mode=artlist&maxrecords=8&format=json`
-    const res = await fetch(url, { next: { revalidate: 300 } })
-    const json = await res.json()
-    for (const [idx, art] of (json?.articles || []).slice(0, 6).entries()) {
-      const title = cleanHeadline(art.title || '')
-      if (!title) continue
+    const res = await fetch(rssUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TrueNorthRadar/1.0)' },
+      cache: 'no-store',
+    })
+    const xml = await res.text()
+    const items = [...xml.matchAll(/<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>/g)].slice(0, 10)
+
+    items.forEach((m, idx) => {
+      const rawTitle = m[1]
+      const title = cleanHeadline(rawTitle)
+      const sourceFeed = extractSource(rawTitle)
+      const link = m[2].replace(/<!\[CDATA\[|\]\]>/g, '').trim()
+      if (!title) return
+
+      const lower = title.toLowerCase()
+      let category = 'supply_chain'
+      if (lower.includes('cyber') || lower.includes('hack') || lower.includes('ransomware')) category = 'ddos'
+      else if (lower.includes('outage') || lower.includes('power') || lower.includes('internet') || lower.includes('grid')) category = 'outage'
+      else if (lower.includes('emergency') || lower.includes('alert') || lower.includes('warning')) category = 'emergency'
+
       results.push({
-        id: `gdelt-${regionCode}-${idx}-${Date.now()}`,
+        id: `news-${regionCode}-${idx}-${Date.now()}`,
         title,
-        category: 'supply_chain',
+        category,
         regionCode,
-        sourceFeed: art.domain || 'Global News Wire',
-        externalUrl: art.url,
+        sourceFeed,
+        externalUrl: link,
         createdAt: new Date().toISOString(),
       })
-    }
-  } catch {}
+    })
+  } catch (err) {
+    console.error('Regional news fetch error:', err)
+  }
 
-  return NextResponse.json({ regionCode, items: results.slice(0, 10) })
+  return NextResponse.json({ regionCode, regionName, items: results })
 }
