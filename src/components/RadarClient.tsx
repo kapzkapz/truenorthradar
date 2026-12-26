@@ -36,40 +36,48 @@ export interface IncidentItem {
 }
 
 const FALLBACK_REGIONS: RegionItem[] = [
-  { id: 'on', regionCode: 'CA-ON', name: 'Ontario, Canada', regionGroup: 'Canada', lat: 43.65, lng: -79.38, threatScore: 42, emergencyStatus: 'advisory', telecomStatus: 'normal', supplyChainStatus: 'normal', powerWaterStatus: 'normal', healthcareStatus: 'normal', briefingSummary: 'Monitoring Ontario municipal, transit, hydro, and telecom networks.' },
+  { id: 'on', regionCode: 'CA-ON', name: 'Ontario, Canada', regionGroup: 'Canada', lat: 43.65, lng: -79.38, threatScore: 42, emergencyStatus: 'advisory', telecomStatus: 'normal', supplyChainStatus: 'normal', powerWaterStatus: 'normal', healthcareStatus: 'normal', briefingSummary: 'Regional telecom, transit, and utility grids monitored.' },
 ]
 
 const FALLBACK_EVENTS: IncidentItem[] = [
-  { id: 'e1', title: 'CCCS & Canadian News Telemetry Stream Active', category: 'emergency', regionCode: 'CA-ON', sourceFeed: 'CCCS Gov Canada', sourceLat: 55.75, sourceLng: 37.61, targetLat: 43.65, targetLng: -79.38, createdAt: '2026-12-26T00:00:00Z' },
+  { id: 'e1', title: 'CCCS & Global Infrastructure Telemetry Stream Active', category: 'emergency', regionCode: 'CA-ON', sourceFeed: 'CCCS Gov Canada', sourceLat: 55.75, sourceLng: 37.61, targetLat: 43.65, targetLng: -79.38, createdAt: '2026-12-26T00:00:00Z' },
 ]
 
-const KEY_REGION_CODES = ['CA-ON', 'CA-QC', 'CA-BC', 'CA-AB', 'US']
-const TRUSTED_SOURCES = ['cccs', 'gov', 'cbc', 'ctv', 'global', 'bbc', 'ioda', 'reuters', 'ap']
+const TOPIC_KEYWORDS = ['cyber', 'ransomware', 'ddos', 'outage', 'bgp', 'power', 'grid', 'telecom', 'supply', 'fuel', 'food', 'emergency', 'advisory', 'malware', 'hacked', 'connectivity', 'infrastructure', 'port', 'transit']
+const TRUSTED_SOURCES = ['cccs', 'gov', 'ioda', 'gatech', 'cisa', 'ncsc', 'cert', 'gdelt', 'reuters', 'ap', 'cbc', 'ctv', 'global', 'bbc', 'abuse.ch']
 
-function getIndexExplanation(score: number) {
-  if (score >= 80) return { level: 'Critical Risk', color: '#ef4444', summary: 'Severe active disruption affecting essential power, telecom, or public safety services. Follow official alerts.' }
-  if (score >= 60) return { level: 'High Risk', color: '#f97316', summary: 'Significant regional service outages or active cyber incidents impacting businesses and daily travel.' }
-  if (score >= 30) return { level: 'Moderate Risk', color: '#eab308', summary: 'Elevated monitoring due to regional advisories or minor network drops. Everyday services remain largely normal.' }
-  return { level: 'Low Risk', color: '#10b981', summary: 'Normal baseline conditions. No widespread cyber, power, or supply-chain disruptions reported.' }
+function plainEnglishHeadline(raw: string): string {
+  return raw
+    .replace(/\[CCCS Canada\]\s*/gi, '')
+    .replace(/\(ping-slash24\)/gi, '(local network check)')
+    .replace(/\(bgp\)/gi, '(internet routing)')
+    .replace(/Connectivity Drop:/gi, 'Internet or Power Slowdown:')
+    .replace(/Hacked Site \/ Malware Host:/gi, 'Compromised Website Alert:')
+    .trim()
 }
 
-function cleanPublicHeadline(raw: string) {
-  return raw
-    .replace(/\(bgp\)/gi, '(Internet Routing Issue)')
-    .replace(/\(ping-slash24\)/gi, '(Local Network Drop)')
-    .replace(/AS\d+\s*/g, '')
-    .trim()
+function getRiskDetails(score: number) {
+  if (score <= 30) {
+    return { level: 'Low Risk', color: '#10b981', summary: 'Normal operations. No widespread outages or cyber disruptions reported.' }
+  }
+  if (score <= 60) {
+    return { level: 'Moderate Risk', color: '#eab308', summary: 'Routine monitoring or isolated local alerts. Essential everyday services remain normal.' }
+  }
+  if (score <= 80) {
+    return { level: 'Elevated Risk', color: '#f97316', summary: 'Active regional cyber or utility advisories. Possible slowdowns in telecom or local services.' }
+  }
+  return { level: 'High Alert', color: '#ef4444', summary: 'Major disruption or government emergency active. Follow official provincial guidance.' }
 }
 
 export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: RegionItem[]; cmsIncidents: IncidentItem[] }) {
   const regions = cmsRegions?.length ? cmsRegions : FALLBACK_REGIONS
   const incidents = cmsIncidents?.length ? cmsIncidents : FALLBACK_EVENTS
 
-  const ontarioDefault = regions.find((r) => r.regionCode === 'CA-ON') || regions[0]
-  const [selectedRegion, setSelectedRegion] = useState<RegionItem>(ontarioDefault)
+  const [selectedRegion, setSelectedRegion] = useState<RegionItem>(regions.find((r) => r.regionCode === 'CA-ON') || regions[0])
+  const [autoDetected, setAutoDetected] = useState<boolean>(false)
   const [mapMode, setMapMode] = useState<'vector' | 'globe' | 'street'>('vector')
   const [viewScope, setViewScope] = useState<'Canada' | 'Global'>('Canada')
-  const [activeFilter, setActiveFilter] = useState<string>('all')
+  const [activeFilter] = useState<string>('all')
   const [trustedOnly, setTrustedOnly] = useState<boolean>(true)
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [showMoreRegions, setShowMoreRegions] = useState<boolean>(false)
@@ -77,9 +85,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const [isMobile, setIsMobile] = useState<boolean>(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false)
 
-  const [regionsPanel, setRegionsPanel] = useState<'open' | 'minimized' | 'closed'>('open')
-  const [dossierPanel, setDossierPanel] = useState<'open' | 'minimized' | 'closed'>('open')
-  const [stackPos, setStackPos] = useState<{ x: number; y: number }>({ x: 16, y: 14 })
+  const [leftPanel, setLeftPanel] = useState<'open' | 'minimized' | 'closed'>('open')
+  const [rightPanel, setRightPanel] = useState<'open' | 'minimized' | 'closed'>('open')
 
   const [zoomLevel, setZoomLevel] = useState<number>(1)
   const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
@@ -88,31 +95,15 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const [isHovered, setIsHovered] = useState<boolean>(false)
 
   const pointerRef = useRef<{ dragging: boolean; x: number; y: number }>({ dragging: false, x: 0, y: 0 })
-  const stackDragRef = useRef<{ dragging: boolean; startX: number; startY: number; origX: number; origY: number }>({ dragging: false, startX: 0, startY: 0, origX: 16, origY: 14 })
   const pinchDistRef = useRef<number | null>(null)
 
   useEffect(() => {
-    fetch('/api/geo')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?.regionCode) {
-          const matched = regions.find((r) => r.regionCode === data.regionCode)
-          if (matched) {
-            setSelectedRegion(matched)
-            setViewScope(matched.regionCode.startsWith('CA-') ? 'Canada' : 'Global')
-          }
-        }
-      })
-      .catch(() => {})
-  }, [regions])
-
-  useEffect(() => {
     const check = () => {
-      const mobile = window.innerWidth <= 860
+      const mobile = window.innerWidth <= 820
       setIsMobile(mobile)
       if (mobile) {
-        setRegionsPanel('minimized')
-        setDossierPanel('minimized')
+        setLeftPanel('minimized')
+        setRightPanel('minimized')
       }
     }
     check()
@@ -121,23 +112,20 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   }, [])
 
   useEffect(() => {
-    const onMove = (e: MouseEvent) => {
-      if (!stackDragRef.current.dragging) return
-      const dx = e.clientX - stackDragRef.current.startX
-      const dy = e.clientY - stackDragRef.current.startY
-      setStackPos({
-        x: Math.max(8, Math.min(window.innerWidth - 340, stackDragRef.current.origX + dx)),
-        y: Math.max(8, Math.min(window.innerHeight - 160, stackDragRef.current.origY + dy)),
+    fetch('/api/geo')
+      .then((res) => res.json())
+      .then((data: { regionCode?: string }) => {
+        if (data?.regionCode) {
+          const match = regions.find((r) => r.regionCode === data.regionCode)
+          if (match) {
+            setSelectedRegion(match)
+            setViewScope(match.regionCode.startsWith('CA-') ? 'Canada' : 'Global')
+            setAutoDetected(true)
+          }
+        }
       })
-    }
-    const onUp = () => { stackDragRef.current.dragging = false }
-    window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup', onUp)
-    return () => {
-      window.removeEventListener('mousemove', onMove)
-      window.removeEventListener('mouseup', onUp)
-    }
-  }, [])
+      .catch(() => {})
+  }, [regions])
 
   useEffect(() => {
     if (mapMode !== 'globe') return
@@ -171,19 +159,19 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   }, [])
 
   const projection = useMemo(() => {
-    const desktopRightShift = isMobile ? 0 : 145
+    const centerX = isMobile ? 500 : 620
     if (mapMode === 'globe') {
       return geoOrthographic()
-        .scale((viewScope === 'Canada' ? 310 : 210) * zoomLevel)
-        .translate([500 + desktopRightShift + panOffset.x, 260 + panOffset.y])
+        .scale((viewScope === 'Canada' ? 280 : 205) * zoomLevel)
+        .translate([centerX + panOffset.x, 260 + panOffset.y])
         .rotate([globeYaw, globePitch])
         .clipAngle(90)
     }
     return geoNaturalEarth1()
-      .scale((viewScope === 'Canada' ? 480 : 175) * zoomLevel)
+      .scale((viewScope === 'Canada' ? 490 : 175) * zoomLevel)
       .translate([
-        (viewScope === 'Canada' ? 960 : 500) + desktopRightShift + panOffset.x,
-        (viewScope === 'Canada' ? 595 : 260) + panOffset.y,
+        (viewScope === 'Canada' ? centerX + 460 : centerX) + panOffset.x,
+        (viewScope === 'Canada' ? 600 : 260) + panOffset.y,
       ])
   }, [mapMode, viewScope, zoomLevel, panOffset, globeYaw, globePitch, isMobile])
 
@@ -198,10 +186,13 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
   const relevantIncidents = useMemo(() => {
     return incidents.filter((inc) => {
+      const text = `${inc.title} ${inc.category} ${inc.sourceFeed || ''}`.toLowerCase()
+      const matchesTopic = TOPIC_KEYWORDS.some((kw) => text.includes(kw))
+      if (!matchesTopic) return false
       if (trustedOnly) {
         const src = (inc.sourceFeed || '').toLowerCase()
-        const ok = TRUSTED_SOURCES.some((ts) => src.includes(ts)) || inc.category === 'emergency'
-        if (!ok) return false
+        const isGovOrReputable = TRUSTED_SOURCES.some((ts) => src.includes(ts)) || inc.category === 'emergency'
+        if (!isGovOrReputable) return false
       }
       return true
     })
@@ -209,15 +200,26 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
   const filteredIncidents = relevantIncidents.filter((inc) => activeFilter === 'all' || inc.category === activeFilter)
 
-  const sortedRegions = useMemo(() => {
-    const order = ['CA-ON', 'CA-QC', 'CA-BC', 'CA-AB', 'CA-MB', 'CA-SK', 'CA-NS', 'CA-NB', 'CA-NL', 'CA-PE', 'CA-NT', 'CA-YT', 'CA-NU', 'US', 'GB', 'DE', 'JP']
+  const sortedAllRegions = useMemo(() => {
+    const order = ['CA-ON', 'CA-QC', 'CA-BC', 'CA-AB', 'CA-MB', 'CA-SK', 'CA-NS', 'CA-NB', 'CA-NL', 'CA-PE', 'CA-NT', 'CA-YT', 'CA-NU']
     return [...regions]
       .filter((r) => r.name.toLowerCase().includes(searchQuery.toLowerCase()) || r.regionCode.toLowerCase().includes(searchQuery.toLowerCase()))
-      .sort((a, b) => (order.indexOf(a.regionCode) === -1 ? 99 : order.indexOf(a.regionCode)) - (order.indexOf(b.regionCode) === -1 ? 99 : order.indexOf(b.regionCode)))
+      .sort((a, b) => {
+        const ia = order.indexOf(a.regionCode)
+        const ib = order.indexOf(b.regionCode)
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
+      })
   }, [regions, searchQuery])
 
-  const keyRegions = sortedRegions.filter((r) => KEY_REGION_CODES.includes(r.regionCode))
-  const extraRegions = sortedRegions.filter((r) => !KEY_REGION_CODES.includes(r.regionCode))
+  const keyCodes = ['CA-ON', 'CA-QC', 'CA-BC', 'CA-AB', 'US']
+  const visibleCanadianRegions = searchQuery.trim()
+    ? sortedAllRegions
+    : sortedAllRegions.filter((r) => keyCodes.includes(r.regionCode))
+  const extraRegions = searchQuery.trim()
+    ? []
+    : sortedAllRegions.filter((r) => !keyCodes.includes(r.regionCode))
+
+  const riskInfo = getRiskDetails(selectedRegion.threatScore)
   const streetZoomDelta = Math.max(0.03, 0.18 / zoomLevel)
   const osmUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${(selectedRegion.lng - streetZoomDelta * 1.5).toFixed(4)},${(selectedRegion.lat - streetZoomDelta).toFixed(4)},${(selectedRegion.lng + streetZoomDelta * 1.5).toFixed(4)},${(selectedRegion.lat + streetZoomDelta).toFixed(4)}&layer=mapnik&marker=${selectedRegion.lat},${selectedRegion.lng}`
 
