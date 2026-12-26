@@ -284,18 +284,37 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const osmUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${(selectedRegion.lng - streetZoomDelta * 1.5).toFixed(4)},${(selectedRegion.lat - streetZoomDelta).toFixed(4)},${(selectedRegion.lng + streetZoomDelta * 1.5).toFixed(4)},${(selectedRegion.lat + streetZoomDelta).toFixed(4)}&layer=mapnik&marker=${selectedRegion.lat},${selectedRegion.lng}`
 
   const tickerItems = useMemo(() => {
-    const emergencyAlert = regions.find((r) => r.emergencyStatus === 'emergency')
-    const base = emergencyAlert
-      ? [{ id: 'em-' + emergencyAlert.id, tag: 'GOV ALERT', text: `${emergencyAlert.name}: ${plainEnglishHeadline(emergencyAlert.briefingSummary || 'Active emergency advisory')}`, url: '' }]
-      : []
-    const live = relevantIncidents.slice(0, 15).map((inc) => ({
-      id: inc.id,
-      tag: (inc.sourceFeed || 'LIVE').toUpperCase(),
-      text: `[${inc.regionCode}] ${plainEnglishHeadline(inc.title)}`,
-      url: inc.externalUrl || '',
-    }))
-    return [...base, ...live]
-  }, [regions, geoFilteredIncidents])
+    const items: Array<{ id: string; tag: string; text: string; url: string }> = []
+
+    if (selectedRegion.emergencyStatus === 'emergency') {
+      items.push({
+        id: 'em-' + selectedRegion.id,
+        tag: 'GOV ALERT',
+        text: `${selectedRegion.name}: ${plainEnglishHeadline(selectedRegion.briefingSummary || 'Active emergency advisory')}`,
+        url: '',
+      })
+    }
+
+    for (const inc of geoFilteredIncidents.slice(0, 12)) {
+      items.push({
+        id: inc.id,
+        tag: (inc.sourceFeed || selectedRegion.regionCode).toUpperCase(),
+        text: plainEnglishHeadline(inc.title),
+        url: inc.externalUrl || '',
+      })
+    }
+
+    if (items.length === 0) {
+      items.push({
+        id: 'live-status-' + selectedRegion.regionCode,
+        tag: selectedRegion.regionCode,
+        text: `${selectedRegion.name}: ${selectedRegion.briefingSummary || 'All monitored telecom, power grid, and essential transit systems operating normally.'}`,
+        url: '',
+      })
+    }
+
+    return items
+  }, [selectedRegion, geoFilteredIncidents])
 
   useEffect(() => {
     setTickerIdx(0)
@@ -359,10 +378,10 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           to { transform: rotate(360deg); }
         }
         @keyframes tnrSlideCenterPause {
-          0% { opacity: 0; transform: translateX(35px); }
-          11% { opacity: 1; transform: translateX(0px); }
-          89% { opacity: 1; transform: translateX(0px); }
-          100% { opacity: 0; transform: translateX(-35px); }
+          0% { opacity: 0.25; transform: translateX(24px); }
+          12% { opacity: 1; transform: translateX(0px); }
+          88% { opacity: 1; transform: translateX(0px); }
+          100% { opacity: 0.25; transform: translateX(-24px); }
         }
         .tnr-headline-stage {
           animation: tnrSlideCenterPause 6.4s ease-in-out forwards;
@@ -459,7 +478,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#ef4444' }} />
           <span>LIVE ALERT</span>
         </div>
-        <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: isMobile ? '8px 12px' : '0 16px', overflow: 'hidden', textAlign: 'center' }}>
+        <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: isMobile ? '8px 12px' : '0 16px', overflow: 'hidden', textAlign: 'center', minHeight: '24px', color: '#f8fafc' }}>
           {tickerItems.length > 0 && (() => {
             const current = tickerItems[tickerIdx % tickerItems.length]
             return (
