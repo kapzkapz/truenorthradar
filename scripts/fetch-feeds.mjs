@@ -3,17 +3,19 @@ const SECRET = process.env.PAYLOAD_SECRET || 'local-dev-secret-key'
 
 const FEEDS = [
   { name: 'CCCS Gov Canada', url: ['https://', 'www.cyber.gc.ca/api/cccs/rss/v1/get?feed=alerts_advisories&lang=en'].join(''), region: 'CA-ON', cat: 'emergency' },
-  { name: 'CBC News Top Stories', url: ['https://', 'www.cbc.ca/webfeed/rss/rss-topstories'].join(''), region: 'CA-ON', cat: 'supply_chain' },
-  { name: 'CBC Toronto / GTA', url: ['https://', 'www.cbc.ca/webfeed/rss/rss-canada-toronto'].join(''), region: 'CA-ON', cat: 'outage' },
-  { name: 'CTV News Canada', url: ['https://', 'www.ctvnews.ca/rss/ctvnews-ca-top-stories-public-rss-1.822009'].join(''), region: 'CA-ON', cat: 'supply_chain' },
+  { name: 'CBC Toronto & Ontario', url: ['https://', 'www.cbc.ca/webfeed/rss/rss-canada-toronto'].join(''), region: 'CA-ON', cat: 'outage' },
+  { name: 'CBC BC & Pacific', url: ['https://', 'www.cbc.ca/webfeed/rss/rss-canada-britishcolumbia'].join(''), region: 'CA-BC', cat: 'supply_chain' },
+  { name: 'CBC Montreal & Quebec', url: ['https://', 'www.cbc.ca/webfeed/rss/rss-canada-montreal'].join(''), region: 'CA-QC', cat: 'outage' },
+  { name: 'CTV News Canada', url: ['https://', 'www.ctvnews.ca/rss/ctvnews-ca-top-stories-public-rss-1.822009'].join(''), region: 'CA-AB', cat: 'supply_chain' },
   { name: 'Global News Canada', url: ['https://', 'globalnews.ca/feed/'].join(''), region: 'CA-ON', cat: 'outage' },
   { name: 'BBC World News', url: ['https://', 'feeds.bbci.co.uk/news/world/rss.xml'].join(''), region: 'GB', cat: 'emergency' },
+  { name: 'NPR World & US', url: ['https://', 'feeds.npr.org/1004/rss.xml'].join(''), region: 'US', cat: 'supply_chain' },
 ]
 
-const TOPIC_WORDS = ['cyber', 'hack', 'ransomware', 'outage', 'blackout', 'power', 'grid', 'internet', 'telecom', 'rogers', 'bell', 'telus', 'hydro', 'supply', 'fuel', 'gas', 'food', 'emergency', 'transit', 'airport', 'port', 'hospital', 'water']
+const TOPIC_WORDS = ['cyber', 'hack', 'ransomware', 'outage', 'blackout', 'power', 'grid', 'internet', 'telecom', 'rogers', 'bell', 'telus', 'hydro', 'supply', 'fuel', 'gas', 'food', 'emergency', 'transit', 'airport', 'port', 'hospital', 'water', 'storm', 'infrastructure']
 
-function simplifyTitle(title) {
-  return title
+function cleanText(raw) {
+  return raw
     .replace(/<!\[CDATA\[|\]\]>/g, '')
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
@@ -29,50 +31,57 @@ async function run() {
     try {
       const res = await fetch(feed.url, { headers: { 'User-Agent': 'TrueNorthRadar/1.0' } })
       const xml = await res.text()
-      const matches = [...xml.matchAll(/<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>/g)].slice(0, 12)
-      let added = 0
-      for (const m of matches) {
-        if (added >= 3) break
-        const cleanTitle = simplifyTitle(m[1])
-        const lower = cleanTitle.toLowerCase()
+      const items = [...xml.matchAll(/<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>/g)].slice(0, 15)
+      let count = 0
+      for (const m of items) {
+        if (count >= 3) break
+        const title = cleanText(m[1])
+        const lower = title.toLowerCase()
         if (!TOPIC_WORDS.some((w) => lower.includes(w))) continue
+
+        let region = feed.region
+        if (lower.includes('germany') || lower.includes('berlin') || lower.includes('europe')) region = 'DE'
+        else if (lower.includes('japan') || lower.includes('tokyo') || lower.includes('asia')) region = 'JP'
+        else if (lower.includes('alberta') || lower.includes('calgary') || lower.includes('edmonton')) region = 'CA-AB'
+        else if (lower.includes('vancouver') || lower.includes('british columbia')) region = 'CA-BC'
+        else if (lower.includes('montreal') || lower.includes('quebec')) region = 'CA-QC'
+
         incidents.push({
-          title: cleanTitle,
+          title,
           category: feed.cat,
-          regionCode: feed.region,
+          regionCode: region,
           sourceFeed: feed.name,
-          sourceLat: feed.region === 'GB' ? 51.5 : 45.42,
-          sourceLng: feed.region === 'GB' ? -0.12 : -75.69,
+          sourceLat: region === 'GB' ? 51.5 : region === 'DE' ? 52.52 : region === 'JP' ? 35.67 : 40.71,
+          sourceLng: region === 'GB' ? -0.12 : region === 'DE' ? 13.4 : region === 'JP' ? 139.65 : -74.0,
           targetLat: 43.6532,
           targetLng: -79.3832,
           externalUrl: m[2].replace(/<!\[CDATA\[|\]\]>/g, '').trim(),
         })
-        added++
+        count++
       }
     } catch (e) {
       console.log(feed.name, 'skip:', e.message)
     }
   }
 
+  // Cap Georgia Tech IODA to 2 major alerts so it never floods global news
   try {
     const now = Math.floor(Date.now() / 1000)
-    const from = now - 3600
     const iodaUrl = ['https://', 'api.ioda.inetintel.cc.gatech.edu/v2/outages/alerts'].join('')
-    const res = await fetch(`${iodaUrl}?from=${from}&until=${now}&limit=5`)
+    const res = await fetch(`${iodaUrl}?from=${now - 3600}&until=${now}&limit=3`)
     const json = await res.json()
-    for (const a of (json?.data || []).slice(0, 4)) {
+    for (const a of (json?.data || []).slice(0, 2)) {
       const entityName = a?.entity?.name || 'Regional Network'
       const code = a?.entity?.code || 'GLOBAL'
-      const isCA = code.startsWith('CA')
       incidents.push({
-        title: `Internet or Power Slowdown: ${entityName}`,
+        title: `Network Connectivity Alert: ${entityName}`,
         category: 'outage',
-        regionCode: isCA ? code : code.slice(0, 2),
+        regionCode: code.startsWith('CA') ? code : code.slice(0, 2),
         sourceFeed: 'Georgia Tech IODA',
         sourceLat: 33.749,
         sourceLng: -84.388,
-        targetLat: isCA ? 43.6532 : 51.5074,
-        targetLng: isCA ? -79.3832 : -0.1278,
+        targetLat: 43.6532,
+        targetLng: -79.3832,
       })
     }
   } catch (e) {
