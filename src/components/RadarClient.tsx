@@ -165,8 +165,24 @@ export default function RadarClient({
             {/* TOP NAVIGATION MENU (SINGLE ROW: LINKS LEFT, VIEW CONTROLS RIGHT) */}
       <header style={{ position: 'sticky', top: 0, zIndex: 40, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '10px 18px', background: '#0f172a', borderBottom: '1px solid #1e293b', overflowX: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', whiteSpace: 'nowrap' }}>
-          <a href="#radar" style={{ textDecoration: 'none', fontSize: '18px', fontWeight: 800, letterSpacing: '0.04em', color: '#38bdf8' }}>
-            🛡️ TRUENORTHRADAR
+          <a href="#radar" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://w3.org">
+              <defs>
+                <linearGradient id="tnrGrad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#38bdf8" />
+                  <stop offset="100%" stopColor="#0284c7" />
+                </linearGradient>
+              </defs>
+              <circle cx="16" cy="16" r="14.5" fill="#090d16" stroke="url(#tnrGrad)" strokeWidth="2" />
+              <circle cx="16" cy="16" r="9.5" stroke="#1e293b" strokeWidth="1.2" />
+              <circle cx="16" cy="16" r="4.5" stroke="#334155" strokeWidth="1.2" />
+              <path d="M16 16L25.5 6.5" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" />
+              <circle cx="16" cy="16" r="2.5" fill="#38bdf8" />
+              <circle cx="22.5" cy="10.5" r="2" fill="#ef4444" />
+            </svg>
+            <span style={{ fontSize: '22px', fontWeight: 800, letterSpacing: '-0.02em', color: '#f8fafc', lineHeight: 1 }}>
+              TrueNorth<span style={{ color: '#38bdf8' }}>Radar</span>
+            </span>
           </a>
           <nav style={{ display: 'flex', gap: '14px', fontSize: '13px', fontWeight: 600 }}>
             <a href="#radar" style={{ color: '#e2e8f0', textDecoration: 'none' }}>📡 Live Radar</a>
