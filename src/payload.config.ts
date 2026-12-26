@@ -27,6 +27,7 @@ export default buildConfig({
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
   db: sqliteAdapter({
+    push: true,
     client: {
       url: process.env.TURSO_DATABASE_URL || 'file:./.db',
       authToken: process.env.TURSO_AUTH_TOKEN,
