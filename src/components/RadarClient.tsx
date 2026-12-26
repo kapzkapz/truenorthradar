@@ -211,7 +211,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     if (mapMode !== 'street') return []
     const z = streetTileZoom
     const n = Math.pow(2, z)
-    const tileHost = ['https://', 'basemaps.', 'cartocdn.com', '/dark_all'].join('')
+    const tileHost = ['https://', 'tile.', 'openstreetmap.', 'org'].join('')
     const centerX = isMobile ? 500 : 620
     const centerLng = z <= 2 ? 0 : selectedRegion.lng
     const centerLat = z <= 2 ? 20 : selectedRegion.lat
@@ -742,6 +742,9 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             preserveAspectRatio="xMidYMid meet"
           >
             <defs>
+              <filter id="tnrDarkOsm">
+                <feColorMatrix type="matrix" values="-0.85 0 0 0 0.92  0 -0.82 0 0 0.94  0 0 -0.72 0 0.98  0 0 0 1 0" />
+              </filter>
               <pattern id="streetTacticalGrid" width="36" height="36" patternUnits="userSpaceOnUse">
                 <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#132036" strokeWidth="0.7" />
                 <path d="M 18 0 L 18 36 M 0 18 L 36 18" fill="none" stroke="#0d1729" strokeWidth="0.4" />
