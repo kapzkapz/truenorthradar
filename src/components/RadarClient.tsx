@@ -511,9 +511,9 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
         {/* DRAGGABLE DESKTOP FLOATING LEFT PANEL */}
         {!isMobile && (leftPanel === 'closed' ? (
-          <button onClick={() => setLeftPanel('open')} style={{ position: 'absolute', top: ${leftPos.y}px, left: ${leftPos.x}px, zIndex: 35, padding: '8px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #38bdf8', color: '#f8fafc', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>☰ Regions</button>
+          <button onClick={() => setLeftPanel('open')} style={{ position: 'absolute', top: `${leftPos.y}px`, left: `${leftPos.x}px`, zIndex: 35, padding: '8px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #38bdf8', color: '#f8fafc', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>☰ Regions</button>
         ) : (
-          <aside style={{ position: 'absolute', top: ${leftPos.y}px, left: ${leftPos.x}px, zIndex: 35, width: '230px', maxHeight: 'calc(100% - 75px)', background: 'rgba(15, 23, 42, 0.92)', backdropFilter: 'blur(8px)', border: '1px solid #334155', borderRadius: '10px', padding: '12px', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}>
+          <aside style={{ position: 'absolute', top: `${leftPos.y}px`, left: `${leftPos.x}px`, zIndex: 35, width: '230px', maxHeight: 'calc(100% - 75px)', background: 'rgba(15, 23, 42, 0.92)', backdropFilter: 'blur(8px)', border: '1px solid #334155', borderRadius: '10px', padding: '12px', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}>
             <div
               onMouseDown={(e) => { panelDragRef.current = { target: 'left', startX: e.clientX, startY: e.clientY, origX: leftPos.x, origY: leftPos.y } }}
               title="Drag to move panel"
@@ -552,9 +552,9 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
         {/* DRAGGABLE DESKTOP FLOATING RIGHT PANEL */}
         {!isMobile && (rightPanel === 'closed' ? (
-          <button onClick={() => setRightPanel('open')} style={{ position: 'absolute', top: ${rightPos.y}px, right: ${rightPos.x}px, zIndex: 35, padding: '8px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #38bdf8', color: '#f8fafc', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>📊 Dossier</button>
+          <button onClick={() => setRightPanel('open')} style={{ position: 'absolute', top: `${rightPos.y}px`, right: `${rightPos.x}px`, zIndex: 35, padding: '8px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #38bdf8', color: '#f8fafc', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>📊 Dossier</button>
         ) : (
-          <aside style={{ position: 'absolute', top: ${rightPos.y}px, right: ${rightPos.x}px, zIndex: 35, width: '305px', maxHeight: 'calc(100% - 75px)', background: 'rgba(15, 23, 42, 0.92)', backdropFilter: 'blur(8px)', border: '1px solid #334155', borderRadius: '10px', padding: '12px', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}>
+          <aside style={{ position: 'absolute', top: `${rightPos.y}px`, right: `${rightPos.x}px`, zIndex: 35, width: '305px', maxHeight: 'calc(100% - 75px)', background: 'rgba(15, 23, 42, 0.92)', backdropFilter: 'blur(8px)', border: '1px solid #334155', borderRadius: '10px', padding: '12px', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}>
             <div
               onMouseDown={(e) => { panelDragRef.current = { target: 'right', startX: e.clientX, startY: e.clientY, origX: rightPos.x, origY: rightPos.y } }}
               title="Drag to move panel"
