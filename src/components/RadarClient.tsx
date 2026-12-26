@@ -211,7 +211,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     if (mapMode !== 'street') return []
     const z = streetTileZoom
     const n = Math.pow(2, z)
-    const tileHost = ['https://', 'cartocdn.com'].join('')
+    const tileHost = ['https://', 'basemaps.', 'cartocdn.com', '/dark_all'].join('')
     const centerX = isMobile ? 500 : 620
     const centerLng = z <= 2 ? 0 : selectedRegion.lng
     const centerLat = z <= 2 ? 20 : selectedRegion.lat
