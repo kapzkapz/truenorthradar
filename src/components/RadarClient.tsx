@@ -43,6 +43,9 @@ const FALLBACK_EVENTS: IncidentItem[] = [
   { id: 'e1', title: 'CCCS & Global Infrastructure Telemetry Stream Active', category: 'emergency', regionCode: 'CA-ON', sourceFeed: 'CCCS Gov Canada', sourceLat: 55.75, sourceLng: 37.61, targetLat: 43.65, targetLng: -79.38, createdAt: '2026-12-26T00:00:00Z' },
 ]
 
+const TOPIC_KEYWORDS = ['cyber', 'ransomware', 'ddos', 'outage', 'bgp', 'power', 'grid', 'telecom', 'supply', 'fuel', 'food', 'emergency', 'advisory', 'malware', 'hacked', 'connectivity', 'infrastructure', 'port', 'transit']
+const TRUSTED_SOURCES = ['cccs', 'gov', 'ioda', 'gatech', 'cisa', 'ncsc', 'cert', 'gdelt', 'reuters', 'ap', 'cbc', 'bbc', 'abuse.ch']
+
 export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: RegionItem[]; cmsIncidents: IncidentItem[] }) {
   const regions = cmsRegions?.length ? cmsRegions : FALLBACK_REGIONS
   const incidents = cmsIncidents?.length ? cmsIncidents : FALLBACK_EVENTS
@@ -51,6 +54,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const [mapMode, setMapMode] = useState<'vector' | 'globe' | 'street'>('vector')
   const [viewScope, setViewScope] = useState<'Canada' | 'Global'>('Canada')
   const [activeFilter, setActiveFilter] = useState<string>('all')
+  const [trustedOnly, setTrustedOnly] = useState<boolean>(true)
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [modalOpen, setModalOpen] = useState<boolean>(false)
   const [isMobile, setIsMobile] = useState<boolean>(false)
@@ -58,8 +62,9 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
   const [leftPanel, setLeftPanel] = useState<'open' | 'minimized' | 'closed'>('open')
   const [rightPanel, setRightPanel] = useState<'open' | 'minimized' | 'closed'>('open')
+  const [leftPos, setLeftPos] = useState<{ x: number; y: number }>({ x: 16, y: 16 })
+  const [rightPos, setRightPos] = useState<{ x: number; y: number }>({ x: 16, y: 16 })
 
-  // Interactive Zoom, Pan & 3D Rotation States
   const [zoomLevel, setZoomLevel] = useState<number>(1)
   const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
   const [globeYaw, setGlobeYaw] = useState<number>(85)
@@ -67,6 +72,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const [isHovered, setIsHovered] = useState<boolean>(false)
 
   const pointerRef = useRef<{ dragging: boolean; x: number; y: number }>({ dragging: false, x: 0, y: 0 })
+  const panelDragRef = useRef<{ target: 'left' | 'right' | null; startX: number; startY: number; origX: number; origY: number }>({ target: null, startX: 0, startY: 0, origX: 0, origY: 0 })
   const pinchDistRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -84,11 +90,31 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   }, [])
 
   useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      if (!panelDragRef.current.target) return
+      const dx = e.clientX - panelDragRef.current.startX
+      const dy = e.clientY - panelDragRef.current.startY
+      if (panelDragRef.current.target === 'left') {
+        setLeftPos({ x: Math.max(8, panelDragRef.current.origX + dx), y: Math.max(8, panelDragRef.current.origY + dy) })
+      } else {
+        setRightPos({ x: Math.max(8, panelDragRef.current.origX - dx), y: Math.max(8, panelDragRef.current.origY + dy) })
+      }
+    }
+    const onUp = () => { panelDragRef.current.target = null }
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+    return () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
+  }, [])
+
+  useEffect(() => {
     if (mapMode !== 'globe') return
     let rafId = 0
     const tick = () => {
       if (!isHovered && !pointerRef.current.dragging) {
-        setGlobeYaw((prev) => (prev + 0.25) % 360)
+        setGlobeYaw((prev) => (prev + 0.22) % 360)
       }
       rafId = requestAnimationFrame(tick)
     }
@@ -139,7 +165,21 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     return '#10b981'
   }
 
-  const filteredIncidents = incidents.filter((inc) => activeFilter === 'all' || inc.category === activeFilter)
+  const relevantIncidents = useMemo(() => {
+    return incidents.filter((inc) => {
+      const text = `${inc.title} ${inc.category} ${inc.sourceFeed || ''}`.toLowerCase()
+      const matchesTopic = TOPIC_KEYWORDS.some((kw) => text.includes(kw))
+      if (!matchesTopic) return false
+      if (trustedOnly) {
+        const src = (inc.sourceFeed || '').toLowerCase()
+        const isGovOrReputable = TRUSTED_SOURCES.some((ts) => src.includes(ts)) || inc.category === 'emergency'
+        if (!isGovOrReputable) return false
+      }
+      return true
+    })
+  }, [incidents, trustedOnly])
+
+  const filteredIncidents = relevantIncidents.filter((inc) => activeFilter === 'all' || inc.category === activeFilter)
   const matchingRegions = regions.filter((r) => r.name.toLowerCase().includes(searchQuery.toLowerCase()) || r.regionCode.toLowerCase().includes(searchQuery.toLowerCase()))
   const canadianRegions = matchingRegions
     .filter((r) => r.regionGroup === 'Canada' || r.regionCode.startsWith('CA-'))
@@ -152,12 +192,11 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const streetZoomDelta = Math.max(0.03, 0.18 / zoomLevel)
   const osmUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${(selectedRegion.lng - streetZoomDelta * 1.5).toFixed(4)},${(selectedRegion.lat - streetZoomDelta).toFixed(4)},${(selectedRegion.lng + streetZoomDelta * 1.5).toFixed(4)},${(selectedRegion.lat + streetZoomDelta).toFixed(4)}&layer=mapnik&marker=${selectedRegion.lat},${selectedRegion.lng}`
 
-  // Build live breaking news ticker items from active emergencies + live feeds
   const tickerItems = [
     ...(emergencyAlert
       ? [{ id: 'em-' + emergencyAlert.id, tag: 'GOV EMERGENCY', text: `: ${emergencyAlert.briefingSummary || 'Active emergency declaration'}`, url: '' }]
       : []),
-    ...incidents.slice(0, 12).map((inc) => ({
+    ...relevantIncidents.slice(0, 14).map((inc) => ({
       id: inc.id,
       tag: (inc.sourceFeed || inc.category).toUpperCase(),
       text: `[${inc.regionCode}] ${inc.title}`,
@@ -213,8 +252,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         .tnr-ticker-track {
           display: inline-flex;
           white-space: nowrap;
-          animation: tnrTicker 42s linear infinite;
-          -webkit-animation: tnrTicker 42s linear infinite;
+          animation: tnrTicker 95s linear infinite;
+          -webkit-animation: tnrTicker 95s linear infinite;
         }
         .tnr-ticker-wrap:hover .tnr-ticker-track {
           animation-play-state: paused;
@@ -222,10 +261,9 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         }
       `}</style>
 
-      {/* STICKY TOP NAVIGATION & ROTATING LOGO + MAPLE LEAF */}
       <header style={{ position: 'sticky', top: 0, zIndex: 50, background: '#0f172a', borderBottom: '1px solid #1e293b', padding: '10px 16px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-          <a href="#radar" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '9px' }}>
+          <a href="#radar" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
               <circle cx="16" cy="16" r="14.5" fill="#090d16" stroke="#38bdf8" strokeWidth="2" />
               <circle cx="16" cy="16" r="9.5" stroke="#1e293b" strokeWidth="1.2" />
@@ -236,11 +274,10 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               </g>
               <circle cx="16" cy="16" r="2.5" fill="#38bdf8" />
             </svg>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: isMobile ? '19px' : '22px', fontWeight: 800, letterSpacing: '-0.02em', color: '#f8fafc' }}>
-              <span>TrueNorth<span style={{ color: '#38bdf8' }}>Radar</span></span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="#ef4444" aria-label="Canadian Maple Leaf">
-                <path d="M12 1L14.2 6.2L19.5 5.2L17.6 10.2L22 12L17.5 14.5L18.5 18L13 17.2V23H11V17.2L5.5 18L6.5 14.5L2 12L6.4 10.2L4.5 5.2L9.8 6.2L12 1Z" />
-              </svg>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: isMobile ? '19px' : '22px', fontWeight: 800, letterSpacing: '-0.02em', color: '#f8fafc' }}>
+              <span>True North</span>
+              <span style={{ fontSize: isMobile ? '22px' : '25px', lineHeight: 1 }} role="img" aria-label="Maple Leaf">&#x1F341;</span>
+              <span style={{ color: '#38bdf8' }}>Radar</span>
             </span>
           </a>
 
@@ -282,18 +319,19 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         )}
       </header>
 
-      {/* LIVE BREAKING NEWS & GOVERNMENT ALERTS SCROLLING TICKER */}
-      <div className="tnr-ticker-wrap" style={{ display: 'flex', alignItems: 'center', background: '#0b1220', borderBottom: '1px solid #1e293b', height: '34px', overflow: 'hidden', fontSize: '12px' }}>
-        <div style={{ background: '#dc2626', color: '#fff', fontWeight: 800, padding: '0 12px', height: '100%', display: 'flex', alignItems: 'center', gap: '6px', letterSpacing: '0.04em', flexShrink: 0, zIndex: 5 }}>
-          <span>⚡ LIVE ALERTS</span>
+      {/* REFINED LIVE ALERTS TICKER (SUBTLE ACCENT + COMFORTABLE 95s SPEED) */}
+      <div className="tnr-ticker-wrap" style={{ display: 'flex', alignItems: 'center', background: '#0c1322', borderBottom: '1px solid #1e293b', height: '36px', overflow: 'hidden', fontSize: '12.5px' }}>
+        <div style={{ background: 'rgba(239, 68, 68, 0.14)', borderRight: '1px solid rgba(239, 68, 68, 0.35)', borderLeft: '3px solid #ef4444', color: '#fca5a5', fontWeight: 500, padding: '0 14px', height: '100%', display: 'flex', alignItems: 'center', gap: '7px', letterSpacing: '0.03em', flexShrink: 0, zIndex: 5 }}>
+          <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#ef4444' }} />
+          <span>Live Alerts</span>
         </div>
         <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
           <div className="tnr-ticker-track">
             {[...tickerItems, ...tickerItems].map((item, idx) => (
-              <span key={`${item.id}-${idx}`} style={{ display: 'inline-flex', alignItems: 'center', marginRight: '36px', color: '#e2e8f0' }}>
-                <span style={{ color: '#38bdf8', fontWeight: 700, marginRight: '6px' }}>[{item.tag}]</span>
+              <span key={`${item.id}-${idx}`} style={{ display: 'inline-flex', alignItems: 'center', marginRight: '44px', color: '#cbd5e1', fontWeight: 400 }}>
+                <span style={{ color: '#38bdf8', fontWeight: 600, marginRight: '7px' }}>[{item.tag}]</span>
                 {item.url ? (
-                  <a href={item.url} target="_blank" rel="noopener noreferrer" style={{ color: '#f8fafc', textDecoration: 'none' }}>{item.text} ↗</a>
+                  <a href={item.url} target="_blank" rel="noopener noreferrer" style={{ color: '#e2e8f0', textDecoration: 'none' }}>{item.text} ↗</a>
                 ) : (
                   <span>{item.text}</span>
                 )}
@@ -332,11 +370,15 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
           <div style={{ background: '#0f172a', border: '1px solid #334155', borderRadius: '8px', padding: '10px' }}>
             <div onClick={() => setRightPanel(rightPanel === 'open' ? 'minimized' : 'open')} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
-              <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8' }}>📍 DOSSIER &amp; LIVE FEED ({filteredIncidents.length})</span>
+              <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8' }}>📍 DOSSIER &amp; TOPIC FEED ({filteredIncidents.length})</span>
               <span style={{ fontSize: '12px', color: '#cbd5e1', fontWeight: 700 }}>{rightPanel === 'open' ? '▲ Hide' : '▼ Expand'}</span>
             </div>
             {rightPanel === 'open' && (
               <div style={{ marginTop: '8px', maxHeight: '260px', overflowY: 'auto' }}>
+                <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
+                  <button onClick={() => setTrustedOnly(true)} style={{ flex: 1, padding: '5px', borderRadius: '5px', border: '1px solid #334155', background: trustedOnly ? '#0284c7' : '#1e293b', color: '#fff', fontSize: '11px', fontWeight: 600 }}>🛡️ Verified / Gov</button>
+                  <button onClick={() => setTrustedOnly(false)} style={{ flex: 1, padding: '5px', borderRadius: '5px', border: '1px solid #334155', background: !trustedOnly ? '#0284c7' : '#1e293b', color: '#fff', fontSize: '11px', fontWeight: 600 }}>🌐 All Topic News</button>
+                </div>
                 <div style={{ background: '#1e293b', padding: '9px', borderRadius: '6px', marginBottom: '8px', fontSize: '12px' }}>
                   <div style={{ fontWeight: 700, marginBottom: '4px' }}>Index: {selectedRegion.threatScore}/100 • {selectedRegion.emergencyStatus.toUpperCase()}</div>
                   <p style={{ margin: 0, color: '#cbd5e1' }}>{selectedRegion.briefingSummary}</p>
@@ -353,8 +395,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         </div>
       )}
 
-      {/* INTERACTIVE MAP CANVAS (TOUCH DRAG, PINCH ZOOM, +/- CONTROLS) */}
-      <section id="radar" style={{ position: 'relative', width: '100%', height: isMobile ? '470px' : 'calc(100vh - 92px)', minHeight: '440px', overflow: 'hidden', background: '#060911', borderBottom: '1px solid #1e293b' }}>
+      {/* INTERACTIVE MAP CANVAS */}
+      <section id="radar" style={{ position: 'relative', width: '100%', height: isMobile ? '470px' : 'calc(100vh - 94px)', minHeight: '440px', overflow: 'hidden', background: '#060911', borderBottom: '1px solid #1e293b' }}>
         <div style={{ position: 'absolute', top: '12px', left: '50%', transform: 'translateX(-50%)', zIndex: 30, display: 'flex', gap: '4px', background: 'rgba(15, 23, 42, 0.94)', padding: '4px', borderRadius: '8px', border: '1px solid #334155', whiteSpace: 'nowrap' }}>
           {[
             { id: 'vector', label: '🗺️ 2D Vector' },
@@ -367,11 +409,18 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           ))}
         </div>
 
-        {/* DEDICATED ZOOM IN (+), ZOOM OUT (-), AND RESET CONTROLS */}
-        <div style={{ position: 'absolute', bottom: '46px', right: '16px', zIndex: 35, display: 'flex', flexDirection: 'column', gap: '6px', background: 'rgba(15, 23, 42, 0.94)', padding: '6px', borderRadius: '8px', border: '1px solid #334155' }}>
-          <button onClick={() => setZoomLevel((z) => Math.min(4.5, Number((z + 0.35).toFixed(2))))} title="Zoom In" style={{ width: '32px', height: '32px', borderRadius: '6px', border: '1px solid #334155', background: '#1e293b', color: '#f8fafc', fontSize: '18px', fontWeight: 700, cursor: 'pointer' }}>+</button>
-          <button onClick={() => setZoomLevel((z) => Math.max(0.6, Number((z - 0.35).toFixed(2))))} title="Zoom Out" style={{ width: '32px', height: '32px', borderRadius: '6px', border: '1px solid #334155', background: '#1e293b', color: '#f8fafc', fontSize: '18px', fontWeight: 700, cursor: 'pointer' }}>−</button>
-          <button onClick={() => resetCamera(viewScope)} title="Reset Zoom" style={{ width: '32px', height: '28px', borderRadius: '6px', border: '1px solid #334155', background: '#090d16', color: '#38bdf8', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>1x</button>
+        {/* CENTERED BOTTOM CONTROLS BAR: ZOOM (+ / - / 1x) + STATUS LEGEND (NEVER HIDDEN BEHIND RIGHT PANEL) */}
+        <div style={{ position: 'absolute', bottom: '14px', left: '50%', transform: 'translateX(-50%)', zIndex: 35, display: 'flex', alignItems: 'center', gap: '10px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #334155', padding: '6px 14px', borderRadius: '24px', fontSize: '11.5px', whiteSpace: 'nowrap', boxShadow: '0 4px 20px rgba(0,0,0,0.45)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', paddingRight: '10px', borderRight: '1px solid #334155' }}>
+            <button onClick={() => setZoomLevel((z) => Math.min(4.5, Number((z + 0.35).toFixed(2))))} title="Zoom In" style={{ width: '26px', height: '26px', borderRadius: '5px', border: '1px solid #334155', background: '#1e293b', color: '#f8fafc', fontSize: '15px', fontWeight: 700, cursor: 'pointer' }}>+</button>
+            <button onClick={() => setZoomLevel((z) => Math.max(0.6, Number((z - 0.35).toFixed(2))))} title="Zoom Out" style={{ width: '26px', height: '26px', borderRadius: '5px', border: '1px solid #334155', background: '#1e293b', color: '#f8fafc', fontSize: '15px', fontWeight: 700, cursor: 'pointer' }}>−</button>
+            <button onClick={() => resetCamera(viewScope)} title="Reset View" style={{ padding: '0 7px', height: '26px', borderRadius: '5px', border: '1px solid #334155', background: '#090d16', color: '#38bdf8', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>1x</button>
+          </div>
+          {!isMobile && (
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <span>🔴 Emergency</span><span>🟠 Disruption</span><span>🟡 Advisory</span><span>🟢 Normal</span>
+            </div>
+          )}
         </div>
 
         {mapMode === 'street' ? (
@@ -460,16 +509,20 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           </svg>
         )}
 
-        {/* DESKTOP FLOATING SIDEBARS */}
+        {/* DRAGGABLE DESKTOP FLOATING LEFT PANEL */}
         {!isMobile && (leftPanel === 'closed' ? (
-          <button onClick={() => setLeftPanel('open')} style={{ position: 'absolute', top: '16px', left: '16px', zIndex: 35, padding: '8px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #38bdf8', color: '#f8fafc', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>☰ Regions</button>
+          <button onClick={() => setLeftPanel('open')} style={{ position: 'absolute', top: ${leftPos.y}px, left: ${leftPos.x}px, zIndex: 35, padding: '8px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #38bdf8', color: '#f8fafc', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>☰ Regions</button>
         ) : (
-          <aside style={{ position: 'absolute', top: '16px', left: '16px', zIndex: 35, width: '230px', maxHeight: 'calc(100% - 75px)', background: 'rgba(15, 23, 42, 0.92)', backdropFilter: 'blur(8px)', border: '1px solid #334155', borderRadius: '10px', padding: '12px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: leftPanel === 'open' ? '10px' : 0 }}>
-              <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8' }}>🇨🇦 REGIONS</span>
+          <aside style={{ position: 'absolute', top: ${leftPos.y}px, left: ${leftPos.x}px, zIndex: 35, width: '230px', maxHeight: 'calc(100% - 75px)', background: 'rgba(15, 23, 42, 0.92)', backdropFilter: 'blur(8px)', border: '1px solid #334155', borderRadius: '10px', padding: '12px', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}>
+            <div
+              onMouseDown={(e) => { panelDragRef.current = { target: 'left', startX: e.clientX, startY: e.clientY, origX: leftPos.x, origY: leftPos.y } }}
+              title="Drag to move panel"
+              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: leftPanel === 'open' ? '10px' : 0, cursor: 'move', userSelect: 'none' }}
+            >
+              <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8' }}>⋮⋮ 🇨🇦 REGIONS</span>
               <div style={{ display: 'flex', gap: '4px' }}>
-                <button onClick={() => setLeftPanel(leftPanel === 'minimized' ? 'open' : 'minimized')} style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer' }}>{leftPanel === 'minimized' ? '+' : '−'}</button>
-                <button onClick={() => setLeftPanel('closed')} style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer', fontSize: '11px' }}>✕</button>
+                <button onClick={() => setLeftPanel(leftPanel === 'minimized' ? 'open' : 'minimized')} title="Minimize" style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer' }}>{leftPanel === 'minimized' ? '+' : '−'}</button>
+                <button onClick={() => setLeftPanel('closed')} title="Close" style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer', fontSize: '11px' }}>✕</button>
               </div>
             </div>
             {leftPanel === 'open' && (
@@ -497,15 +550,20 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           </aside>
         ))}
 
+        {/* DRAGGABLE DESKTOP FLOATING RIGHT PANEL */}
         {!isMobile && (rightPanel === 'closed' ? (
-          <button onClick={() => setRightPanel('open')} style={{ position: 'absolute', top: '16px', right: '16px', zIndex: 35, padding: '8px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #38bdf8', color: '#f8fafc', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>📊 Dossier</button>
+          <button onClick={() => setRightPanel('open')} style={{ position: 'absolute', top: ${rightPos.y}px, right: ${rightPos.x}px, zIndex: 35, padding: '8px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #38bdf8', color: '#f8fafc', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>📊 Dossier</button>
         ) : (
-          <aside style={{ position: 'absolute', top: '16px', right: '16px', zIndex: 35, width: '300px', maxHeight: 'calc(100% - 75px)', background: 'rgba(15, 23, 42, 0.92)', backdropFilter: 'blur(8px)', border: '1px solid #334155', borderRadius: '10px', padding: '12px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: rightPanel === 'open' ? '10px' : 0 }}>
-              <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8' }}>📍 {selectedRegion.name}</span>
+          <aside style={{ position: 'absolute', top: ${rightPos.y}px, right: ${rightPos.x}px, zIndex: 35, width: '305px', maxHeight: 'calc(100% - 75px)', background: 'rgba(15, 23, 42, 0.92)', backdropFilter: 'blur(8px)', border: '1px solid #334155', borderRadius: '10px', padding: '12px', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}>
+            <div
+              onMouseDown={(e) => { panelDragRef.current = { target: 'right', startX: e.clientX, startY: e.clientY, origX: rightPos.x, origY: rightPos.y } }}
+              title="Drag to move panel"
+              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: rightPanel === 'open' ? '10px' : 0, cursor: 'move', userSelect: 'none' }}
+            >
+              <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8' }}>⋮⋮ 📍 {selectedRegion.name}</span>
               <div style={{ display: 'flex', gap: '4px' }}>
-                <button onClick={() => setRightPanel(rightPanel === 'minimized' ? 'open' : 'minimized')} style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer' }}>{rightPanel === 'minimized' ? '+' : '−'}</button>
-                <button onClick={() => setRightPanel('closed')} style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer', fontSize: '11px' }}>✕</button>
+                <button onClick={() => setRightPanel(rightPanel === 'minimized' ? 'open' : 'minimized')} title="Minimize" style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer' }}>{rightPanel === 'minimized' ? '+' : '−'}</button>
+                <button onClick={() => setRightPanel('closed')} title="Close" style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer', fontSize: '11px' }}>✕</button>
               </div>
             </div>
             {rightPanel === 'open' && (
@@ -523,7 +581,15 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                   <p style={{ fontSize: '12px', color: '#e2e8f0', margin: '8px 0', lineHeight: 1.5 }}>{selectedRegion.briefingSummary}</p>
                   <button onClick={() => setModalOpen(true)} style={{ width: '100%', padding: '7px', background: '#0284c7', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 700, cursor: 'pointer', fontSize: '12px' }}>Full Regional Briefing ↗</button>
                 </div>
-                <div style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>LIVE SIGNALS ({filteredIncidents.length})</div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#94a3b8' }}>TOPIC NEWS ({filteredIncidents.length})</span>
+                  <div style={{ display: 'flex', gap: '4px' }}>
+                    <button onClick={() => setTrustedOnly(true)} style={{ padding: '2px 6px', borderRadius: '4px', border: '1px solid #334155', background: trustedOnly ? '#0284c7' : '#1e293b', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>🛡️ Verified</button>
+                    <button onClick={() => setTrustedOnly(false)} style={{ padding: '2px 6px', borderRadius: '4px', border: '1px solid #334155', background: !trustedOnly ? '#0284c7' : '#1e293b', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>All</button>
+                  </div>
+                </div>
+
                 {filteredIncidents.map((item) => (
                   <div key={item.id} style={{ padding: '9px', background: '#090d16', border: '1px solid #1e293b', borderRadius: '6px', marginBottom: '7px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: '#38bdf8', marginBottom: '4px' }}>
@@ -537,10 +603,6 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             )}
           </aside>
         ))}
-
-        <div style={{ position: 'absolute', bottom: '12px', left: '50%', transform: 'translateX(-50%)', zIndex: 30, background: 'rgba(15, 23, 42, 0.92)', border: '1px solid #334155', padding: '5px 12px', borderRadius: '20px', fontSize: '11px', display: 'flex', gap: '10px', whiteSpace: 'nowrap' }}>
-          <span>🔴 Emergency</span><span>🟠 Disruption</span><span>🟡 Advisory</span><span>🟢 Normal</span>
-        </div>
       </section>
 
       <section id="about" style={{ maxWidth: '1140px', margin: '0 auto', padding: '48px 20px', lineHeight: 1.7 }}>
