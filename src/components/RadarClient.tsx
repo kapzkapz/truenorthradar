@@ -234,17 +234,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     : sortedAllRegions.filter((r) => !keyCodes.includes(r.regionCode))
 
   const riskInfo = getRiskDetails(selectedRegion.threatScore)
-  useEffect(() => {
-    setTickerIdx(0)
-  }, [selectedRegion, viewScope, activeFilter])
 
-  useEffect(() => {
-    if (tickerPaused || tickerItems.length <= 1) return
-    const timer = setInterval(() => {
-      setTickerIdx((prev) => (prev + 1) % tickerItems.length)
-    }, 7000)
-    return () => clearInterval(timer)
-  }, [tickerPaused, tickerItems.length])
 
   const streetZoomDelta = Math.max(0.03, 0.18 / zoomLevel)
   const osmUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${(selectedRegion.lng - streetZoomDelta * 1.5).toFixed(4)},${(selectedRegion.lat - streetZoomDelta).toFixed(4)},${(selectedRegion.lng + streetZoomDelta * 1.5).toFixed(4)},${(selectedRegion.lat + streetZoomDelta).toFixed(4)}&layer=mapnik&marker=${selectedRegion.lat},${selectedRegion.lng}`
@@ -262,6 +252,18 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     }))
     return [...base, ...live]
   }, [regions, geoFilteredIncidents])
+
+  useEffect(() => {
+    setTickerIdx(0)
+  }, [selectedRegion, viewScope, activeFilter])
+
+  useEffect(() => {
+    if (tickerPaused || tickerItems.length <= 1) return
+    const timer = setInterval(() => {
+      setTickerIdx((prev) => (prev + 1) % tickerItems.length)
+    }, 7000)
+    return () => clearInterval(timer)
+  }, [tickerPaused, tickerItems.length])
 
   const renderWaves = () =>
     filteredIncidents.map((inc, idx) => {
