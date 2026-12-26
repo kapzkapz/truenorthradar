@@ -4,7 +4,9 @@ import React from 'react'
 
 export function AdminLogo() {
   return (
-    <div
+    <a
+      href="/"
+      title="Return to TrueNorthRadar Live Map"
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -16,6 +18,8 @@ export function AdminLogo() {
         border: '1px solid #1e293b',
         borderRadius: '12px',
         boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+        textDecoration: 'none',
+        cursor: 'pointer',
       }}
     >
       <svg width="46" height="46" viewBox="0 0 32 32" fill="none">
@@ -43,13 +47,15 @@ export function AdminLogo() {
         <span style={{ fontSize: '34px', lineHeight: 1, margin: '0 2px' }} role="img" aria-label="Maple Leaf">&#x1F341;</span>
         <span style={{ color: '#38bdf8' }}>Radar</span>
       </span>
-    </div>
+    </a>
   )
 }
 
 export function AdminIcon() {
   return (
-    <div
+    <a
+      href="/"
+      title="Return to TrueNorthRadar Live Map"
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -59,6 +65,7 @@ export function AdminIcon() {
         backgroundColor: '#090d16',
         border: '1px solid #1e293b',
         borderRadius: '8px',
+        textDecoration: 'none',
       }}
     >
       <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
@@ -66,6 +73,6 @@ export function AdminIcon() {
         <path d="M16 16L25.5 6.5" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" />
         <circle cx="16" cy="16" r="3" fill="#38bdf8" />
       </svg>
-    </div>
+    </a>
   )
 }
