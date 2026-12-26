@@ -215,6 +215,28 @@ export default function AboutFounderPage() {
           </div>
         </section>
 
+        {/* ARTIFICIAL INTELLIGENCE & INTELLIGENT TECHNOLOGIES CARD */}
+        <section style={{ background: '#0f172a', border: '1px solid #334155', borderRadius: '12px', padding: '28px', marginBottom: '40px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+            <span style={{ fontSize: '24px' }}>🧠</span>
+            <h2 style={{ fontSize: '21px', fontWeight: 800, color: '#38bdf8', margin: 0 }}>
+              Artificial Intelligence &amp; Intelligent Technologies
+            </h2>
+          </div>
+          <p style={{ fontSize: '15px', color: '#e2e8f0', marginBottom: '12px' }}>
+            I have a strong interest in Artificial Intelligence and its growing role in transforming technology, business processes and digital experiences. I actively explore the capabilities of generative AI, large language models (LLMs), AI-powered tools and intelligent automation, with an interest in understanding how these technologies can be applied to real-world challenges.
+          </p>
+          <p style={{ fontSize: '15px', color: '#cbd5e1', marginBottom: '12px' }}>
+            My interests include AI-assisted application development, intelligent search and information retrieval, workflow automation, data-driven insights, natural language processing and the integration of AI capabilities into digital products and services.
+          </p>
+          <p style={{ fontSize: '15px', color: '#cbd5e1', marginBottom: '12px' }}>
+            I am particularly interested in moving beyond experimentation to building practical AI-powered applications that improve productivity, simplify complex tasks, make information more accessible and create meaningful value for individuals, organizations and the public.
+          </p>
+          <p style={{ fontSize: '15px', color: '#cbd5e1', margin: 0 }}>
+            I see Artificial Intelligence not simply as an emerging technology, but as an important part of the next generation of software, digital services and problem-solving.
+          </p>
+        </section>
+
         {/* ABOUT THIS WEBSITE & INDEPENDENCE DISCLAIMER */}
         <section style={{ background: '#0f172a', border: '1px solid #334155', borderRadius: '12px', padding: '32px' }}>
           <span style={{ fontSize: '12px', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
