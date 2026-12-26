@@ -162,13 +162,13 @@ export default function RadarClient({
 
   return (
     <div style={{ background: '#090d16', color: '#f8fafc', fontFamily: 'system-ui, -apple-system, sans-serif', minHeight: '100vh' }}>
-      {/* TOP NAVIGATION MENU */}
-      <header style={{ position: 'sticky', top: 0, zIndex: 40, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '12px 20px', background: '#0f172a', borderBottom: '1px solid #1e293b' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-          <a href="#radar" style={{ textDecoration: 'none', fontSize: '19px', fontWeight: 800, letterSpacing: '0.04em', color: '#38bdf8' }}>
+            {/* TOP NAVIGATION MENU (SINGLE ROW: LINKS LEFT, VIEW CONTROLS RIGHT) */}
+      <header style={{ position: 'sticky', top: 0, zIndex: 40, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '10px 18px', background: '#0f172a', borderBottom: '1px solid #1e293b', overflowX: 'auto' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', whiteSpace: 'nowrap' }}>
+          <a href="#radar" style={{ textDecoration: 'none', fontSize: '18px', fontWeight: 800, letterSpacing: '0.04em', color: '#38bdf8' }}>
             🛡️ TRUENORTHRADAR
           </a>
-          <nav style={{ display: 'flex', gap: '16px', fontSize: '13px', fontWeight: 600, flexWrap: 'wrap' }}>
+          <nav style={{ display: 'flex', gap: '14px', fontSize: '13px', fontWeight: 600 }}>
             <a href="#radar" style={{ color: '#e2e8f0', textDecoration: 'none' }}>📡 Live Radar</a>
             <a href="#about" style={{ color: '#94a3b8', textDecoration: 'none' }}>💡 About &amp; Benefits</a>
             <a href="#preparedness" style={{ color: '#94a3b8', textDecoration: 'none' }}>🛡️ Citizen Guide</a>
@@ -177,17 +177,17 @@ export default function RadarClient({
           </nav>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', whiteSpace: 'nowrap', marginLeft: 'auto' }}>
           <button
             onClick={() => setViewMode('Canada')}
             style={{
-              padding: '7px 14px',
+              padding: '6px 12px',
               borderRadius: '6px',
               border: '1px solid #334155',
               background: viewMode === 'Canada' ? '#0284c7' : '#1e293b',
               color: '#fff',
               cursor: 'pointer',
-              fontSize: '13px',
+              fontSize: '12px',
               fontWeight: 600,
             }}
           >
@@ -196,13 +196,13 @@ export default function RadarClient({
           <button
             onClick={() => setViewMode('Global')}
             style={{
-              padding: '7px 14px',
+              padding: '6px 12px',
               borderRadius: '6px',
               border: '1px solid #334155',
               background: viewMode === 'Global' ? '#0284c7' : '#1e293b',
               color: '#fff',
               cursor: 'pointer',
-              fontSize: '13px',
+              fontSize: '12px',
               fontWeight: 600,
             }}
           >
@@ -210,7 +210,7 @@ export default function RadarClient({
           </button>
           <a
             href="/admin"
-            style={{ padding: '7px 12px', fontSize: '12px', color: '#cbd5e1', textDecoration: 'none', border: '1px solid #334155', borderRadius: '6px', background: '#1e293b' }}
+            style={{ padding: '6px 11px', fontSize: '12px', color: '#cbd5e1', textDecoration: 'none', border: '1px solid #334155', borderRadius: '6px', background: '#1e293b' }}
           >
             Admin ↗
           </a>
