@@ -192,19 +192,68 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
   const pathGenerator = useMemo(() => geoPath().projection(projection), [projection])
 
+  const streetTileZoom = useMemo(() => {
+    return Math.max(2, Math.min(12, Math.round(1.5 + zoomLevel * 1.4)))
+  }, [zoomLevel])
+
   const streetProjection = useMemo(() => {
     const centerX = isMobile ? 500 : 620
-    const worldFitScale = isMobile ? 130 : 122
-    const blend = Math.min(1, Math.max(0, (zoomLevel - 1) / 1.5))
-    const targetLng = selectedRegion.lng * blend
-    const targetLat = 18 + (selectedRegion.lat - 18) * blend
+    const mercatorScale = (256 * Math.pow(2, streetTileZoom)) / (2 * Math.PI)
+    const centerLng = streetTileZoom <= 2 ? 0 : selectedRegion.lng
+    const centerLat = streetTileZoom <= 2 ? 20 : selectedRegion.lat
     return geoMercator()
-      .center([targetLng, targetLat])
-      .scale(worldFitScale * zoomLevel)
-      .translate([centerX + panOffset.x, 265 + panOffset.y])
-  }, [selectedRegion.lng, selectedRegion.lat, zoomLevel, panOffset.x, panOffset.y, isMobile])
+      .center([centerLng, centerLat])
+      .scale(mercatorScale)
+      .translate([centerX + panOffset.x, 260 + panOffset.y])
+  }, [selectedRegion.lng, selectedRegion.lat, streetTileZoom, panOffset.x, panOffset.y, isMobile])
 
-  const streetPathGenerator = useMemo(() => geoPath().projection(streetProjection), [streetProjection])
+  const streetTiles = useMemo(() => {
+    if (mapMode !== 'street') return []
+    const z = streetTileZoom
+    const n = Math.pow(2, z)
+    const tileHost = ['https://', 'cartocdn.com'].join('')
+    const centerX = isMobile ? 500 : 620
+    const centerLng = z <= 2 ? 0 : selectedRegion.lng
+    const centerLat = z <= 2 ? 20 : selectedRegion.lat
+
+    const lon2tile = (lon: number) => Math.floor(((lon + 180) / 360) * n)
+    const lat2tile = (lat: number) => {
+      const rad = (lat * Math.PI) / 180
+      return Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n)
+    }
+    const tile2lon = (x: number) => (x / n) * 360 - 180
+    const tile2lat = (y: number) => {
+      const m = Math.PI - (2 * Math.PI * y) / n
+      return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(m) - Math.exp(-m)))
+    }
+
+    const cxTile = lon2tile(centerLng) - Math.round(panOffset.x / 256)
+    const cyTile = lat2tile(centerLat) - Math.round(panOffset.y / 256)
+    const radiusX = 3
+    const radiusY = 2
+    const list: Array<{ key: string; url: string; x: number; y: number; size: number }> = []
+
+    for (let dx = -radiusX; dx <= radiusX; dx++) {
+      for (let dy = -radiusY; dy <= radiusY; dy++) {
+        const ty = cyTile + dy
+        if (ty < 0 || ty >= n) continue
+        const txWrapped = (((cxTile + dx) % n) + n) % n
+        const topLeft = streetProjection([tile2lon(cxTile + dx), tile2lat(ty)])
+        const botRight = streetProjection([tile2lon(cxTile + dx + 1), tile2lat(ty + 1)])
+        if (!topLeft || !botRight) continue
+        list.push({
+          key: `${z}-${cxTile + dx}-${ty}`,
+          url: `${tileHost}/${z}/${txWrapped}/${ty}.png`,
+          x: topLeft[0],
+          y: topLeft[1],
+          size: Math.max(1, botRight[0] - topLeft[0]),
+        })
+      }
+    }
+    void centerX
+    return list
+  }, [mapMode, streetTileZoom, selectedRegion.lng, selectedRegion.lat, panOffset.x, panOffset.y, streetProjection, isMobile])
+
 
   const statusColor = (status: string) => {
     if (status === 'emergency' || status === 'blackout' || status === 'shortage') return '#ef4444'
@@ -698,14 +747,19 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                 <path d="M 18 0 L 18 36 M 0 18 L 36 18" fill="none" stroke="#0d1729" strokeWidth="0.4" />
               </pattern>
             </defs>
-            <rect width="1000" height="520" fill="#070d19" />
-            <rect width="1000" height="520" fill="url(#streetTacticalGrid)" />
-
-            <g fill="#122138" stroke="#334e78" strokeWidth="1.05">
-              {countries.map((f, i) => {
-                const d = streetPathGenerator(f as never)
-                return d ? <path key={f.id || i} d={d} /> : null
-              })}
+            <rect width="1000" height="520" fill="#090d16" />
+            <g>
+              {streetTiles.map((t) => (
+                <image
+                  key={t.key}
+                  href={t.url}
+                  x={t.x}
+                  y={t.y}
+                  width={t.size + 0.6}
+                  height={t.size + 0.6}
+                  preserveAspectRatio="none"
+                />
+              ))}
             </g>
 
             {/* Synchronized Radar Waves Originating Directly From Selected Location */}
