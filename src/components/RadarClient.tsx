@@ -72,7 +72,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       return geoOrthographic()
         .scale(viewScope === 'Canada' ? 360 : 210)
         .translate([500, 260])
-        .rotate([viewScope === 'Canada' ? 95 : globeYaw, viewScope === 'Canada' ? -52 : -20])
+        .rotate([globeYaw, viewScope === 'Canada' ? -52 : -20])
         .clipAngle(90)
     }
     return geoNaturalEarth1()
@@ -99,7 +99,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     })
   const globalRegions = matchingRegions.filter((r) => r.regionGroup !== 'Canada' && !r.regionCode.startsWith('CA-'))
   const emergencyAlert = regions.find((r) => r.emergencyStatus === 'emergency')
-  const osmUrl = `https://openstreetmap.org{selectedRegion.lng - 3},${selectedRegion.lat - 2},${selectedRegion.lng + 3},${selectedRegion.lat + 2}&layer=mapnik&marker=${selectedRegion.lat},${selectedRegion.lng}`
+  const osmUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${selectedRegion.lng - 2.5},${selectedRegion.lat - 1.5},${selectedRegion.lng + 2.5},${selectedRegion.lat + 1.5}&layer=mapnik&marker=${selectedRegion.lat},${selectedRegion.lng}`
 
   return (
     <div style={{ background: '#090d16', color: '#f8fafc', fontFamily: 'system-ui, -apple-system, sans-serif', minHeight: '100vh' }}>
@@ -152,7 +152,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             </button>
           ))}
           {mapMode === 'globe' && (
-            <button onClick={() => setGlobeYaw((y) => y + 35)} style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #334155', background: '#1e293b', color: '#38bdf8', fontSize: '12px', cursor: 'pointer' }}>↻ Spin</button>
+            <button onClick={() => { setViewScope('Global'); setGlobeYaw((y) => y + 40) }} style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #334155', background: '#1e293b', color: '#38bdf8', fontSize: '12px', cursor: 'pointer' }}>↻ Spin</button>
           )}
         </div>
 
