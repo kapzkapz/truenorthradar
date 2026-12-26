@@ -327,33 +327,65 @@ export default function RadarClient({
         {/* LEFT RAIL */}
         <aside style={{ width: '260px', background: '#0f172a', borderRight: '1px solid #1e293b', padding: '14px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', marginBottom: '8px', letterSpacing: '0.06em' }}>
-              SELECT REGION
+            <div style={{ fontSize: '11px', fontWeight: 700, color: '#38bdf8', marginBottom: '8px', letterSpacing: '0.06em' }}>
+              🇨🇦 CANADIAN PROVINCES
             </div>
-            {regions.map((reg) => (
-              <div
-                key={reg.id}
-                onClick={() => {
-                  setSelectedRegion(reg)
-                  if (reg.regionGroup !== 'Canada') setViewMode('Global')
-                }}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '8px 10px',
-                  marginBottom: '4px',
-                  borderRadius: '5px',
-                  cursor: 'pointer',
-                  background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'transparent',
-                  border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent',
-                  fontSize: '13px',
-                }}
-              >
-                <span>{reg.name}</span>
-                <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: statusColor(reg.emergencyStatus) }} />
-              </div>
-            ))}
+            {regions
+              .filter((r) => r.regionGroup === 'Canada' || r.regionCode.startsWith('CA-'))
+              .map((reg) => (
+                <div
+                  key={reg.id}
+                  onClick={() => {
+                    setSelectedRegion(reg)
+                    setViewMode('Canada')
+                  }}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '7px 10px',
+                    marginBottom: '3px',
+                    borderRadius: '5px',
+                    cursor: 'pointer',
+                    background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'transparent',
+                    border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent',
+                    fontSize: '13px',
+                  }}
+                >
+                  <span>{reg.name.replace(', Canada', '')}</span>
+                  <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: statusColor(reg.emergencyStatus) }} />
+                </div>
+              ))}
+
+            <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', marginTop: '14px', marginBottom: '8px', letterSpacing: '0.06em' }}>
+              🌍 GLOBAL REGIONS
+            </div>
+            {regions
+              .filter((r) => r.regionGroup !== 'Canada' && !r.regionCode.startsWith('CA-'))
+              .map((reg) => (
+                <div
+                  key={reg.id}
+                  onClick={() => {
+                    setSelectedRegion(reg)
+                    setViewMode('Global')
+                  }}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '7px 10px',
+                    marginBottom: '3px',
+                    borderRadius: '5px',
+                    cursor: 'pointer',
+                    background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'transparent',
+                    border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent',
+                    fontSize: '13px',
+                  }}
+                >
+                  <span>{reg.name}</span>
+                  <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: statusColor(reg.emergencyStatus) }} />
+                </div>
+              ))}
           </div>
 
           <div>
