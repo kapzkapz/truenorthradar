@@ -1,5 +1,10 @@
-const SITE_URL = process.env.SITE_URL || 'https://vercel.app'
+const SITE_URL = process.env.SITE_URL || ['https://', 'truenorthradar.vercel.app'].join('')
 const SECRET = process.env.PAYLOAD_SECRET || 'local-dev-secret-key'
+
+const CCCS_URL = ['https://', 'www.cyber.gc.ca/api/cccs/rss/v1/get?feed=alerts_advisories&lang=en'].join('')
+const IODA_URL = ['https://', 'api.ioda.inetintel.cc.gatech.edu/v2/outages/alerts'].join('')
+const URLHAUS_URL = ['https://', 'urlhaus-api.abuse.ch/v1/urls/recent/limit/5/'].join('')
+const GDELT_URL = ['https://', 'api.gdeltproject.org/api/v2/doc/doc'].join('')
 
 const BASELINE_REGIONS = [
   { regionCode: 'CA-ON', name: 'Ontario, Canada', regionGroup: 'Canada', lat: 43.6532, lng: -79.3832, threatScore: 42, emergencyStatus: 'advisory', telecomStatus: 'normal', supplyChainStatus: 'normal', powerWaterStatus: 'normal', healthcareStatus: 'normal', briefingSummary: 'Monitoring Ontario municipal, transit, and financial infrastructure.' },
@@ -17,15 +22,15 @@ const BASELINE_REGIONS = [
 async function run() {
   const incidents = []
 
-  // 1. Fetch Canadian Centre for Cyber Security (CCCS) Alerts RSS
+  // 1. Canadian Centre for Cyber Security (CCCS) Alerts RSS
   try {
-    const res = await fetch('https://cyber.gc.ca')
+    const res = await fetch(CCCS_URL)
     const xml = await res.text()
     const items = [...xml.matchAll(/<item>[\s\S]*?<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?<\/title>[\s\S]*?<link>(.*?)<\/link>/g)].slice(0, 4)
     for (const m of items) {
       incidents.push({
         title: `[CCCS Canada] ${m[1].trim()}`,
-        category: 'advisory' === 'advisory' ? 'emergency' : 'ddos',
+        category: 'emergency',
         regionCode: 'CA-ON',
         sourceFeed: 'CCCS Gov Canada',
         sourceLat: 55.75,
@@ -39,11 +44,11 @@ async function run() {
     console.log('CCCS skip:', e.message)
   }
 
-  // 2. Fetch Georgia Tech IODA Global & Canadian Internet/Power Outage Alerts
+  // 2. Georgia Tech IODA Global & Canadian Internet/Power Outage Alerts
   try {
     const now = Math.floor(Date.now() / 1000)
     const from = now - 3600
-    const res = await fetch(`https://gatech.edu{from}&until=${now}&limit=6`)
+    const res = await fetch(`${IODA_URL}?from=${from}&until=${now}&limit=6`)
     const json = await res.json()
     const alerts = json?.data || []
     for (const a of alerts.slice(0, 5)) {
@@ -62,10 +67,31 @@ async function run() {
     console.log('IODA skip:', e.message)
   }
 
-  // 3. Fetch GDELT Live News for Cyberattacks Affecting Food, Fuel, Power & Emergencies
+  // 3. abuse.ch URLhaus Live Compromised / Hacked Websites
+  try {
+    const res = await fetch(URLHAUS_URL)
+    const json = await res.json()
+    for (const u of (json?.urls || []).slice(0, 4)) {
+      incidents.push({
+        title: `Hacked Site / Malware Host: ${u.host || 'Compromised Domain'}`,
+        category: 'hacked_site',
+        regionCode: u.country || 'GLOBAL',
+        sourceFeed: 'abuse.ch URLhaus',
+        sourceLat: 52.37,
+        sourceLng: 4.89,
+        targetLat: u.country === 'CA' ? 43.6532 : 40.7128,
+        targetLng: u.country === 'CA' ? -79.3832 : -74.006,
+        externalUrl: u.urlhaus_reference
+      })
+    }
+  } catch (e) {
+    console.log('URLhaus skip:', e.message)
+  }
+
+  // 4. GDELT Live News for Cyberattacks Affecting Food, Fuel, Power & Emergencies
   try {
     const q = encodeURIComponent('(cyberattack OR ransomware) ("power outage" OR "food supply" OR "fuel shortage" OR "state of emergency")')
-    const res = await fetch(`https://gdeltproject.org{q}&mode=artlist&maxrecords=5&format=json`)
+    const res = await fetch(`${GDELT_URL}?query=${q}&mode=artlist&maxrecords=5&format=json`)
     const json = await res.json()
     for (const art of (json?.articles || []).slice(0, 4)) {
       incidents.push({
