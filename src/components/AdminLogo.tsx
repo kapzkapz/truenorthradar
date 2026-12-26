@@ -10,11 +10,12 @@ export function AdminLogo() {
         alignItems: 'center',
         justifyContent: 'center',
         gap: '14px',
-        padding: '16px 26px',
-        background: '#090d16',
+        padding: '16px 28px',
+        backgroundColor: '#090d16',
+        backgroundImage: 'linear-gradient(135deg, #090d16 0%, #0f172a 100%)',
         border: '1px solid #1e293b',
         borderRadius: '12px',
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
       }}
     >
       <svg width="46" height="46" viewBox="0 0 32 32" fill="none">
@@ -33,12 +34,12 @@ export function AdminLogo() {
           fontSize: '32px',
           fontWeight: 800,
           letterSpacing: '-0.03em',
-          color: '#f8fafc',
+          color: '#ffffff',
           fontFamily: 'system-ui, -apple-system, sans-serif',
           lineHeight: 1,
         }}
       >
-        <span>TrueNorth</span>
+        <span style={{ color: '#ffffff' }}>TrueNorth</span>
         <span style={{ fontSize: '34px', lineHeight: 1, margin: '0 2px' }} role="img" aria-label="Maple Leaf">&#x1F341;</span>
         <span style={{ color: '#38bdf8' }}>Radar</span>
       </span>
@@ -55,7 +56,7 @@ export function AdminIcon() {
         justifyContent: 'center',
         width: '32px',
         height: '32px',
-        background: '#090d16',
+        backgroundColor: '#090d16',
         border: '1px solid #1e293b',
         borderRadius: '8px',
       }}
