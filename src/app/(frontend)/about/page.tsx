@@ -77,8 +77,8 @@ export default function AboutFounderPage() {
         </div>
       </header>
 
-      <main style={{ maxWidth: '1000px', margin: '0 auto', padding: '48px 24px 64px 24px', lineHeight: 1.75 }}>
-        {/* HERO HEADER */}
+      <main style={{ maxWidth: '1060px', margin: '0 auto', padding: '48px 24px 64px 24px', lineHeight: 1.75 }}>
+        {/* HERO HEADER & PROFESSIONAL PROFILE */}
         <section style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', padding: '36px', marginBottom: '36px' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'center', marginBottom: '24px' }}>
             <div
@@ -100,7 +100,7 @@ export default function AboutFounderPage() {
             </div>
             <div style={{ flex: 1, minWidth: '260px' }}>
               <span style={{ fontSize: '12px', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-                FOUNDER & TECHNOLOGY LEADER
+                FOUNDER &amp; TECHNOLOGY LEADER
               </span>
               <h1 style={{ fontSize: '34px', fontWeight: 800, margin: '4px 0 8px 0', color: '#f8fafc' }}>
                 Kapil Mehta
@@ -128,7 +128,7 @@ export default function AboutFounderPage() {
           </p>
         </section>
 
-        {/* TECHNOLOGY KNOWLEDGE & EXPERTISE GRID */}
+        {/* TECHNOLOGY KNOWLEDGE & EXPERTISE GRID (BALANCED 4x2 ON DESKTOP, ZERO EMPTY GAPS) */}
         <section style={{ marginBottom: '40px' }}>
           <h2 style={{ fontSize: '24px', fontWeight: 800, color: '#f8fafc', margin: '0 0 10px 0' }}>
             Technology Knowledge &amp; Expertise
@@ -137,7 +137,7 @@ export default function AboutFounderPage() {
             My technology knowledge and experience span several areas of modern IT, software development and digital delivery, including:
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '18px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(225px, 1fr))', gap: '18px' }}>
             {expertiseAreas.map((item) => (
               <div key={item.title} style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '20px' }}>
                 <div style={{ fontSize: '24px', marginBottom: '8px' }}>{item.icon}</div>
@@ -152,8 +152,8 @@ export default function AboutFounderPage() {
           </div>
         </section>
 
-        {/* LEADERSHIP & TRANSFORMATION PILLARS */}
-        <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px', marginBottom: '40px' }}>
+        {/* LEADERSHIP & TRANSFORMATION PILLARS (TOP 3 EQUAL COLUMNS) */}
+        <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px', marginBottom: '20px' }}>
           <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '26px' }}>
             <h2 style={{ fontSize: '19px', fontWeight: 700, color: '#38bdf8', margin: '0 0 12px 0' }}>
               Technology Leadership, IT Project &amp; Product Management
@@ -198,7 +198,10 @@ export default function AboutFounderPage() {
               This hands-on interest allows me to continuously explore new technologies, understand emerging platforms, experiment with application concepts and turn ideas into working digital solutions. I see innovation as an ongoing journey of curiosity, exploration, learning and practical application.
             </p>
           </div>
+        </section>
 
+        {/* BALANCED 2-COLUMN ROW: PERSPECTIVE ON LEADERSHIP + ARTIFICIAL INTELLIGENCE (ZERO EMPTY SPACE) */}
+        <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: '20px', marginBottom: '40px' }}>
           <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '26px' }}>
             <h2 style={{ fontSize: '19px', fontWeight: 700, color: '#38bdf8', margin: '0 0 12px 0' }}>
               My Perspective on Technology &amp; Leadership
@@ -213,28 +216,24 @@ export default function AboutFounderPage() {
               I am motivated by opportunities to connect business strategy with technology, encourage innovation, explore new possibilities and lead the development of solutions that make a positive difference.
             </p>
           </div>
-        </section>
 
-        {/* ARTIFICIAL INTELLIGENCE & INTELLIGENT TECHNOLOGIES CARD */}
-        <section style={{ background: '#0f172a', border: '1px solid #334155', borderRadius: '12px', padding: '28px', marginBottom: '40px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-            <span style={{ fontSize: '24px' }}>🧠</span>
-            <h2 style={{ fontSize: '21px', fontWeight: 800, color: '#38bdf8', margin: 0 }}>
+          <div style={{ background: '#0f172a', border: '1px solid #334155', borderRadius: '10px', padding: '26px' }}>
+            <h2 style={{ fontSize: '19px', fontWeight: 700, color: '#38bdf8', margin: '0 0 12px 0' }}>
               Artificial Intelligence &amp; Intelligent Technologies
             </h2>
+            <p style={{ fontSize: '14.5px', color: '#cbd5e1', marginBottom: '12px' }}>
+              I have a strong interest in Artificial Intelligence and its growing role in transforming technology, business processes and digital experiences. I actively explore the capabilities of generative AI, large language models (LLMs), AI-powered tools and intelligent automation, with an interest in understanding how these technologies can be applied to real-world challenges.
+            </p>
+            <p style={{ fontSize: '14.5px', color: '#cbd5e1', marginBottom: '12px' }}>
+              My interests include AI-assisted application development, intelligent search and information retrieval, workflow automation, data-driven insights, natural language processing and the integration of AI capabilities into digital products and services.
+            </p>
+            <p style={{ fontSize: '14.5px', color: '#cbd5e1', marginBottom: '12px' }}>
+              I am particularly interested in moving beyond experimentation to building practical AI-powered applications that improve productivity, simplify complex tasks, make information more accessible and create meaningful value for individuals, organizations and the public.
+            </p>
+            <p style={{ fontSize: '14.5px', color: '#cbd5e1', margin: 0 }}>
+              I see Artificial Intelligence not simply as an emerging technology, but as an important part of the next generation of software, digital services and problem-solving.
+            </p>
           </div>
-          <p style={{ fontSize: '15px', color: '#e2e8f0', marginBottom: '12px' }}>
-            I have a strong interest in Artificial Intelligence and its growing role in transforming technology, business processes and digital experiences. I actively explore the capabilities of generative AI, large language models (LLMs), AI-powered tools and intelligent automation, with an interest in understanding how these technologies can be applied to real-world challenges.
-          </p>
-          <p style={{ fontSize: '15px', color: '#cbd5e1', marginBottom: '12px' }}>
-            My interests include AI-assisted application development, intelligent search and information retrieval, workflow automation, data-driven insights, natural language processing and the integration of AI capabilities into digital products and services.
-          </p>
-          <p style={{ fontSize: '15px', color: '#cbd5e1', marginBottom: '12px' }}>
-            I am particularly interested in moving beyond experimentation to building practical AI-powered applications that improve productivity, simplify complex tasks, make information more accessible and create meaningful value for individuals, organizations and the public.
-          </p>
-          <p style={{ fontSize: '15px', color: '#cbd5e1', margin: 0 }}>
-            I see Artificial Intelligence not simply as an emerging technology, but as an important part of the next generation of software, digital services and problem-solving.
-          </p>
         </section>
 
         {/* ABOUT THIS WEBSITE & INDEPENDENCE DISCLAIMER */}
