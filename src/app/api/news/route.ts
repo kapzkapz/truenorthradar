@@ -1,7 +1,5 @@
 import { NextResponse } from 'next/server'
 
-const GNEWS_RSS_BASE = ['https://', 'google.com'].join('')
-
 function cleanHeadline(raw: string): string {
   return raw
     .replace(/<!\[CDATA\[|\]\]>/g, '')
@@ -10,12 +8,12 @@ function cleanHeadline(raw: string): string {
     .replace(/&#39;/g, "'")
     .replace(/\s+-\s+[^-]+$/, '')
     .trim()
-    .slice(0, 150)
+    .slice(0, 145)
 }
 
 function extractSource(rawTitle: string): string {
   const match = rawTitle.replace(/<!\[CDATA\[|\]\]>/g, '').match(/\s+-\s+([^-]+)$/)
-  return match ? match[1].trim() : 'Verified News Wire'
+  return match ? match[1].trim() : 'Regional News Wire'
 }
 
 export async function GET(req: Request) {
@@ -26,12 +24,13 @@ export async function GET(req: Request) {
   const primaryLocation = parts[0] || 'Ontario'
   const countryContext = parts[1] || ''
 
-  const locationQuery = countryContext && primaryLocation !== countryContext
-    ? `"${primaryLocation}" "${countryContext}"`
-    : `"${primaryLocation}"`
+  const locationQuery =
+    countryContext && primaryLocation !== countryContext
+      ? `"${primaryLocation}" "${countryContext}"`
+      : `"${primaryLocation}"`
 
-  const topicQuery = `${locationQuery} (cyber OR cyberattack OR outage OR power OR grid OR internet OR telecom OR transit OR emergency OR infrastructure OR supply)`
-  const rssUrl = `${GNEWS_RSS_BASE}?q=${encodeURIComponent(topicQuery)}&hl=en&gl=CA&ceid=CA:en`
+  const topicQuery = ` (cyber OR cyberattack OR outage OR power OR grid OR internet OR telecom OR transit OR emergency OR infrastructure OR supply)`
+  const rssUrl = `=${encodeURIComponent(topicQuery)}&hl=en&gl=CA&ceid=CA:en`
 
   const results: Array<{
     id: string
@@ -45,7 +44,7 @@ export async function GET(req: Request) {
 
   try {
     const res = await fetch(rssUrl, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TrueNorthRadar/1.0)' },
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
       cache: 'no-store',
     })
     const xml = await res.text()
@@ -65,7 +64,7 @@ export async function GET(req: Request) {
       else if (lower.includes('emergency') || lower.includes('alert') || lower.includes('warning')) category = 'emergency'
 
       results.push({
-        id: `news-${regionCode}-${idx}-${Date.now()}`,
+        id: `gnews-${regionCode}-${idx}-${Date.now()}`,
         title,
         category,
         regionCode,
@@ -75,7 +74,39 @@ export async function GET(req: Request) {
       })
     })
   } catch (err) {
-    console.error('Regional news fetch error:', err)
+    console.error('Google News RSS error:', err)
+  }
+
+  // Fallback regional RSS feeds if needed
+  if (results.length === 0) {
+    const fallbackMap: Record<string, { name: string; url: string }> = {
+      'CA-ON': { name: 'CBC Ontario / Toronto', url: 'https://www.cbc.ca/webfeed/rss/rss-canada-toronto' },
+      'CA-BC': { name: 'CBC British Columbia', url: 'https://www.cbc.ca/webfeed/rss/rss-canada-britishcolumbia' },
+      'CA-QC': { name: 'CBC Quebec / Montreal', url: 'https://www.cbc.ca/webfeed/rss/rss-canada-montreal' },
+      'GB': { name: 'BBC World News', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
+    }
+    const fb = fallbackMap[regionCode]
+    if (fb) {
+      try {
+        const res = await fetch(fb.url, { cache: 'no-store' })
+        const xml = await res.text()
+        const items = [...xml.matchAll(/<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>/g)].slice(0, 6)
+        items.forEach((m, idx) => {
+          const title = cleanHeadline(m[1])
+          if (title) {
+            results.push({
+              id: `fb-${regionCode}-${idx}-${Date.now()}`,
+              title,
+              category: 'outage',
+              regionCode,
+              sourceFeed: fb.name,
+              externalUrl: m[2].replace(/<!\[CDATA\[|\]\]>/g, '').trim(),
+              createdAt: new Date().toISOString(),
+            })
+          }
+        })
+      } catch {}
+    }
   }
 
   return NextResponse.json({ regionCode, regionName, items: results })

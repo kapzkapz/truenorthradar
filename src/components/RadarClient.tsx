@@ -237,11 +237,11 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const [tickerPaused, setTickerPaused] = useState<boolean>(false)
 
   const geoFilteredIncidents = useMemo(() => {
-    const storedForRegion = relevantIncidents.filter(
-      (inc) =>
-        inc.regionCode === selectedRegion.regionCode &&
-        (activeFilter === 'all' || inc.category === activeFilter)
-    )
+    const storedForRegion = relevantIncidents.filter((inc) => {
+      const isIoda = (inc.sourceFeed || '').toLowerCase().includes('ioda') || inc.title.toLowerCase().includes('georgia')
+      if (isIoda && selectedRegion.regionCode !== 'US-GA') return false
+      return inc.regionCode === selectedRegion.regionCode && (activeFilter === 'all' || inc.category === activeFilter)
+    })
     const combined = [...liveRegionalItems, ...storedForRegion]
     const seen = new Set<string>()
     return combined.filter((item) => {
