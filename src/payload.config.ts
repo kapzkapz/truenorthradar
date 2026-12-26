@@ -16,6 +16,15 @@ const dirname = path.dirname(filename)
 export default buildConfig({
   admin: {
     user: Users.slug,
+    meta: {
+      titleSuffix: ' — TrueNorthRadar Control Room',
+    },
+    components: {
+      graphics: {
+        Logo: '/components/AdminLogo#AdminLogo',
+        Icon: '/components/AdminLogo#AdminIcon',
+      },
+    },
     importMap: {
       baseDir: path.resolve(dirname),
     },
