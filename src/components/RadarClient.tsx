@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { geoNaturalEarth1, geoOrthographic, geoPath } from 'd3-geo'
+import { geoMercator, geoNaturalEarth1, geoOrthographic, geoPath } from 'd3-geo'
 import * as topojson from 'topojson-client'
 import worldAtlas from 'world-atlas/countries-110m.json'
 
@@ -192,6 +192,17 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
   const pathGenerator = useMemo(() => geoPath().projection(projection), [projection])
 
+  const streetProjection = useMemo(() => {
+    const centerX = isMobile ? 500 : 620
+    const baseScale = viewScope === 'Canada' ? 320 : 155
+    return geoMercator()
+      .center([selectedRegion.lng, selectedRegion.lat])
+      .scale(baseScale * zoomLevel)
+      .translate([centerX + panOffset.x, 260 + panOffset.y])
+  }, [selectedRegion.lng, selectedRegion.lat, viewScope, zoomLevel, panOffset.x, panOffset.y, isMobile])
+
+  const streetPathGenerator = useMemo(() => geoPath().projection(streetProjection), [streetProjection])
+
   const statusColor = (status: string) => {
     if (status === 'emergency' || status === 'blackout' || status === 'shortage') return '#ef4444'
     if (status === 'disruption' || status === 'delayed' || status === 'degraded') return '#f97316'
@@ -354,9 +365,15 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             { id: 'telemetry-3', sLng: 139.65, sLat: 35.67, tLng: selectedRegion.lng, tLat: selectedRegion.lat, category: 'supply_chain' },
           ]
 
+    const activeProj = mapMode === 'street' ? streetProjection : projection
     return waveSources.map((w) => {
-      const sPt = projection([w.sLng, w.sLat])
-      const tPt = projection([w.tLng, w.tLat])
+      const originCoords: [number, number] = mapMode === 'street' ? [selectedRegion.lng, selectedRegion.lat] : [w.sLng, w.sLat]
+      const destCoords: [number, number] =
+        mapMode === 'street'
+          ? (w.sLng !== selectedRegion.lng || w.sLat !== selectedRegion.lat ? [w.sLng, w.sLat] : [-0.12, 51.5])
+          : [w.tLng, w.tLat]
+      const sPt = activeProj(originCoords)
+      const tPt = activeProj(destCoords)
       if (!sPt || !tPt) return null
       const [x1, y1] = sPt
       const [x2, y2] = tPt
@@ -590,12 +607,92 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         </div>
 
         {mapMode === 'street' ? (
-          <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-            <iframe title="City Tactical Map" src={osmUrl} style={{ width: '100%', height: '100%', border: 'none', filter: 'invert(90%) hue-rotate(180deg) contrast(105%)' }} />
-            <svg viewBox="0 0 1000 520" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} preserveAspectRatio="xMidYMid slice">
-              {renderWaves()}
-            </svg>
-          </div>
+          <svg
+            viewBox="0 0 1000 520"
+            onMouseDown={(e) => { pointerRef.current = { dragging: true, x: e.clientX, y: e.clientY } }}
+            onMouseMove={(e) => {
+              if (!pointerRef.current.dragging) return
+              const dx = e.clientX - pointerRef.current.x
+              const dy = e.clientY - pointerRef.current.y
+              pointerRef.current = { dragging: true, x: e.clientX, y: e.clientY }
+              setPanOffset((p) => ({ x: p.x + dx * 1.2, y: p.y + dy * 1.2 }))
+            }}
+            onMouseUp={() => { pointerRef.current.dragging = false }}
+            onMouseLeave={() => { pointerRef.current.dragging = false }}
+            onTouchStart={(e) => {
+              if (e.touches.length === 2) {
+                const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY)
+                pinchDistRef.current = dist
+              } else if (e.touches.length === 1) {
+                pointerRef.current = { dragging: true, x: e.touches[0].clientX, y: e.touches[0].clientY }
+              }
+            }}
+            onTouchMove={(e) => {
+              if (e.touches.length === 2 && pinchDistRef.current !== null) {
+                const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY)
+                const ratio = dist / pinchDistRef.current
+                pinchDistRef.current = dist
+                setZoomLevel((z) => Math.max(0.6, Math.min(4.5, Number((z * ratio).toFixed(3)))))
+              } else if (e.touches.length === 1 && pointerRef.current.dragging) {
+                const dx = e.touches[0].clientX - pointerRef.current.x
+                const dy = e.touches[0].clientY - pointerRef.current.y
+                pointerRef.current = { dragging: true, x: e.touches[0].clientX, y: e.touches[0].clientY }
+                setPanOffset((p) => ({ x: p.x + dx * 1.4, y: p.y + dy * 1.4 }))
+              }
+            }}
+            onTouchEnd={() => {
+              pointerRef.current.dragging = false
+              pinchDistRef.current = null
+            }}
+            style={{ width: '100%', height: '100%', touchAction: 'none', cursor: 'grab', background: '#070d19' }}
+            preserveAspectRatio="xMidYMid meet"
+          >
+            <defs>
+              <pattern id="streetTacticalGrid" width="36" height="36" patternUnits="userSpaceOnUse">
+                <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#132036" strokeWidth="0.7" />
+                <path d="M 18 0 L 18 36 M 0 18 L 36 18" fill="none" stroke="#0d1729" strokeWidth="0.4" />
+              </pattern>
+            </defs>
+            <rect width="1000" height="520" fill="#070d19" />
+            <rect width="1000" height="520" fill="url(#streetTacticalGrid)" />
+
+            <g fill="#122138" stroke="#334e78" strokeWidth="1.05">
+              {countries.map((f, i) => {
+                const d = streetPathGenerator(f as never)
+                return d ? <path key={f.id || i} d={d} /> : null
+              })}
+            </g>
+
+            {/* Synchronized Radar Waves Originating Directly From Selected Location */}
+            {renderWaves()}
+
+            {/* All Region Pins + Highlighted Selected Location Origin Beacon */}
+            {regions.map((reg) => {
+              const pt = streetProjection([reg.lng, reg.lat])
+              if (!pt) return null
+              const [cx, cy] = pt
+              const color = statusColor(reg.emergencyStatus)
+              const isSel = selectedRegion.regionCode === reg.regionCode
+              return (
+                <g key={reg.id} onClick={() => setSelectedRegion(reg)} style={{ cursor: 'pointer' }}>
+                  {isSel && (
+                    <>
+                      <circle cx={cx} cy={cy} r="16" fill="none" stroke="#38bdf8" strokeWidth="1.5" opacity="0.75">
+                        <animate attributeName="r" from="6" to="22" dur="1.8s" repeatCount="indefinite" />
+                        <animate attributeName="opacity" from="0.9" to="0" dur="1.8s" repeatCount="indefinite" />
+                      </circle>
+                      <line x1={cx - 14} y1={cy} x2={cx + 14} y2={cy} stroke="#38bdf8" strokeWidth="1" opacity="0.8" />
+                      <line x1={cx} y1={cy - 14} x2={cx} y2={cy + 14} stroke="#38bdf8" strokeWidth="1" opacity="0.8" />
+                    </>
+                  )}
+                  <circle cx={cx} cy={cy} r={isSel ? 7 : 4.5} fill={isSel ? '#38bdf8' : color} stroke="#ffffff" strokeWidth={isSel ? 2 : 1} />
+                  <text x={cx + 9} y={cy + 3} fill={isSel ? '#38bdf8' : '#e2e8f0'} fontSize={isSel ? '10.5' : '8.5'} fontWeight="800">
+                    {isSel ? `${reg.name.split(',')[0].toUpperCase()} (${reg.regionCode})` : reg.regionCode}
+                  </text>
+                </g>
+              )
+            })}
+          </svg>
         ) : (
           <svg
             viewBox="0 0 1000 520"
