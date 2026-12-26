@@ -211,7 +211,7 @@ export default function RadarClient({
   const regions = cmsRegions && cmsRegions.length > 0 ? cmsRegions : DEFAULT_REGIONS
   const incidents = cmsIncidents && cmsIncidents.length > 0 ? cmsIncidents : DEFAULT_INCIDENTS
 
-  const [selectedRegion, setSelectedRegion] = useState<RegionItem>(regions[0])
+  const [selectedRegion, setSelectedRegion] = useState<RegionItem>(regions.find((r) => r.regionCode === 'CA-ON') || regions[0])
   const [viewMode, setViewMode] = useState<'Canada' | 'Global'>('Canada')
   const [activeFilter, setActiveFilter] = useState<string>('all')
   const [modalOpen, setModalOpen] = useState<boolean>(false)
