@@ -192,17 +192,21 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
   const relevantIncidents = useMemo(() => {
     return incidents.filter((inc) => {
+      const src = (inc.sourceFeed || '').toLowerCase()
+      const ttl = inc.title.toLowerCase()
+      if ((src.includes('ioda') || src.includes('georgia') || ttl.includes('georgia')) && selectedRegion.regionCode !== 'US-GA') {
+        return false
+      }
       const text = `${inc.title} ${inc.category} ${inc.sourceFeed || ''}`.toLowerCase()
       const matchesTopic = TOPIC_KEYWORDS.some((kw) => text.includes(kw))
       if (!matchesTopic) return false
       if (trustedOnly) {
-        const src = (inc.sourceFeed || '').toLowerCase()
         const isGovOrReputable = TRUSTED_SOURCES.some((ts) => src.includes(ts)) || inc.category === 'emergency'
         if (!isGovOrReputable) return false
       }
       return true
     })
-  }, [incidents, trustedOnly])
+  }, [incidents, trustedOnly, selectedRegion.regionCode])
 
   const [liveRegionalItems, setLiveRegionalItems] = useState<IncidentItem[]>([])
   const [loadingRegionalNews, setLoadingRegionalNews] = useState<boolean>(false)

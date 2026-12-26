@@ -6,31 +6,15 @@ function cleanHeadline(raw: string): string {
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
-    .replace(/\s+-\s+[^-]+$/, '')
     .trim()
     .slice(0, 145)
-}
-
-function extractSource(rawTitle: string): string {
-  const match = rawTitle.replace(/<!\[CDATA\[|\]\]>/g, '').match(/\s+-\s+([^-]+)$/)
-  return match ? match[1].trim() : 'Regional News Wire'
 }
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url)
   const regionCode = (searchParams.get('regionCode') || 'CA-ON').toUpperCase()
   const regionName = searchParams.get('regionName') || 'Ontario, Canada'
-  const parts = regionName.split(',').map((s) => s.trim())
-  const primaryLocation = parts[0] || 'Ontario'
-  const countryContext = parts[1] || ''
-
-  const locationQuery =
-    countryContext && primaryLocation !== countryContext
-      ? `"${primaryLocation}" "${countryContext}"`
-      : `"${primaryLocation}"`
-
-  const topicQuery = ` (cyber OR cyberattack OR outage OR power OR grid OR internet OR telecom OR transit OR emergency OR infrastructure OR supply)`
-  const rssUrl = `=${encodeURIComponent(topicQuery)}&hl=en&gl=CA&ceid=CA:en`
+  const primaryLocation = regionName.split(',')[0].trim() || 'Ontario'
 
   const results: Array<{
     id: string
@@ -42,72 +26,64 @@ export async function GET(req: Request) {
     createdAt: string
   }> = []
 
+  const regionalRss: Record<string, { name: string; url: string }> = {
+    'CA-ON': { name: 'CBC Ontario / Toronto', url: 'https://www.cbc.ca/webfeed/rss/rss-canada-toronto' },
+    'CA-BC': { name: 'CBC British Columbia', url: 'https://www.cbc.ca/webfeed/rss/rss-canada-britishcolumbia' },
+    'CA-QC': { name: 'CBC Quebec / Montreal', url: 'https://www.cbc.ca/webfeed/rss/rss-canada-montreal' },
+    'CA-AB': { name: 'CTV News Canada', url: 'https://www.ctvnews.ca/rss/ctvnews-ca-top-stories-public-rss-1.822009' },
+    'US': { name: 'NPR US & World', url: 'https://feeds.npr.org/1004/rss.xml' },
+    'GB': { name: 'BBC World News', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
+    'DE': { name: 'DW Europe / Germany', url: 'https://dw.com' },
+    'JP': { name: 'NHK World Japan', url: 'https://www3.nhk.or.jp/rss/news/cat0.xml' },
+  }
+
+  // 1. Pull direct regional RSS feed if available for this region
+  const feed = regionalRss[regionCode]
+  if (feed) {
+    try {
+      const res = await fetch(feed.url, {
+        headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
+        cache: 'no-store',
+      })
+      const xml = await res.text()
+      const items = [...xml.matchAll(/<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>/g)].slice(0, 8)
+      items.forEach((m, idx) => {
+        const title = cleanHeadline(m[1])
+        const link = m[2].replace(/<!\[CDATA\[|\]\]>/g, '').trim()
+        if (!title) return
+        results.push({
+          id: `rss-${regionCode}-${idx}-${Date.now()}`,
+          title,
+          category: 'outage',
+          regionCode,
+          sourceFeed: feed.name,
+          externalUrl: link,
+          createdAt: new Date().toISOString(),
+        })
+      })
+    } catch {}
+  }
+
+  // 2. Always query GDELT Global Wire specifically for the selected location (works for US-GA Georgia, CA-MB, AU, etc.)
   try {
-    const res = await fetch(rssUrl, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
-      cache: 'no-store',
-    })
-    const xml = await res.text()
-    const items = [...xml.matchAll(/<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>/g)].slice(0, 10)
-
-    items.forEach((m, idx) => {
-      const rawTitle = m[1]
-      const title = cleanHeadline(rawTitle)
-      const sourceFeed = extractSource(rawTitle)
-      const link = m[2].replace(/<!\[CDATA\[|\]\]>/g, '').trim()
-      if (!title) return
-
-      const lower = title.toLowerCase()
-      let category = 'supply_chain'
-      if (lower.includes('cyber') || lower.includes('hack') || lower.includes('ransomware')) category = 'ddos'
-      else if (lower.includes('outage') || lower.includes('power') || lower.includes('internet') || lower.includes('grid')) category = 'outage'
-      else if (lower.includes('emergency') || lower.includes('alert') || lower.includes('warning')) category = 'emergency'
-
+    const query = `("${primaryLocation}") (cyber OR outage OR power OR grid OR internet OR telecom OR transit OR emergency OR infrastructure OR supply OR storm)`
+    const url = `=${encodeURIComponent(query)}&mode=artlist&maxrecords=8&format=json`
+    const res = await fetch(url, { cache: 'no-store' })
+    const json = await res.json()
+    for (const [idx, art] of (json?.articles || []).slice(0, 6).entries()) {
+      const title = cleanHeadline(art.title || '')
+      if (!title) continue
       results.push({
-        id: `gnews-${regionCode}-${idx}-${Date.now()}`,
+        id: `gdelt-${regionCode}-${idx}-${Date.now()}`,
         title,
-        category,
+        category: 'supply_chain',
         regionCode,
-        sourceFeed,
-        externalUrl: link,
+        sourceFeed: art.domain || 'Global News Wire',
+        externalUrl: art.url,
         createdAt: new Date().toISOString(),
       })
-    })
-  } catch (err) {
-    console.error('Google News RSS error:', err)
-  }
-
-  // Fallback regional RSS feeds if needed
-  if (results.length === 0) {
-    const fallbackMap: Record<string, { name: string; url: string }> = {
-      'CA-ON': { name: 'CBC Ontario / Toronto', url: 'https://www.cbc.ca/webfeed/rss/rss-canada-toronto' },
-      'CA-BC': { name: 'CBC British Columbia', url: 'https://www.cbc.ca/webfeed/rss/rss-canada-britishcolumbia' },
-      'CA-QC': { name: 'CBC Quebec / Montreal', url: 'https://www.cbc.ca/webfeed/rss/rss-canada-montreal' },
-      'GB': { name: 'BBC World News', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
     }
-    const fb = fallbackMap[regionCode]
-    if (fb) {
-      try {
-        const res = await fetch(fb.url, { cache: 'no-store' })
-        const xml = await res.text()
-        const items = [...xml.matchAll(/<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>/g)].slice(0, 6)
-        items.forEach((m, idx) => {
-          const title = cleanHeadline(m[1])
-          if (title) {
-            results.push({
-              id: `fb-${regionCode}-${idx}-${Date.now()}`,
-              title,
-              category: 'outage',
-              regionCode,
-              sourceFeed: fb.name,
-              externalUrl: m[2].replace(/<!\[CDATA\[|\]\]>/g, '').trim(),
-              createdAt: new Date().toISOString(),
-            })
-          }
-        })
-      } catch {}
-    }
-  }
+  } catch {}
 
-  return NextResponse.json({ regionCode, regionName, items: results })
+  return NextResponse.json({ regionCode, regionName, items: results.slice(0, 10) })
 }
