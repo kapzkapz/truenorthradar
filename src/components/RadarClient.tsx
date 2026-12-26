@@ -194,12 +194,15 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
   const streetProjection = useMemo(() => {
     const centerX = isMobile ? 500 : 620
-    const baseScale = viewScope === 'Canada' ? 320 : 155
+    const worldFitScale = isMobile ? 130 : 122
+    const blend = Math.min(1, Math.max(0, (zoomLevel - 1) / 1.5))
+    const targetLng = selectedRegion.lng * blend
+    const targetLat = 18 + (selectedRegion.lat - 18) * blend
     return geoMercator()
-      .center([selectedRegion.lng, selectedRegion.lat])
-      .scale(baseScale * zoomLevel)
-      .translate([centerX + panOffset.x, 260 + panOffset.y])
-  }, [selectedRegion.lng, selectedRegion.lat, viewScope, zoomLevel, panOffset.x, panOffset.y, isMobile])
+      .center([targetLng, targetLat])
+      .scale(worldFitScale * zoomLevel)
+      .translate([centerX + panOffset.x, 265 + panOffset.y])
+  }, [selectedRegion.lng, selectedRegion.lat, zoomLevel, panOffset.x, panOffset.y, isMobile])
 
   const streetPathGenerator = useMemo(() => geoPath().projection(streetProjection), [streetProjection])
 
@@ -349,31 +352,73 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   }, [tickerPaused, tickerItems.length])
 
   const renderWaves = () => {
+    if (mapMode === 'street') {
+      const peerHubs = regions
+        .filter((r) => r.regionCode !== selectedRegion.regionCode && ['US', 'GB', 'DE', 'JP', 'IN', 'CN', 'BR', 'CA-BC', 'CA-QC'].includes(r.regionCode))
+        .slice(0, 5)
+      const sPt = streetProjection([selectedRegion.lng, selectedRegion.lat])
+      if (!sPt) return null
+      const [x1, y1] = sPt
+
+      return peerHubs.map((hub, idx) => {
+        const tPt = streetProjection([hub.lng, hub.lat])
+        if (!tPt) return null
+        const [x2, y2] = tPt
+        const c = idx === 0 ? '#ef4444' : idx % 2 === 1 ? '#f97316' : '#38bdf8'
+        const arcLift = Math.max(24, Math.abs(x2 - x1) * 0.16)
+        return (
+          <g key={`street-wave-${selectedRegion.regionCode}-${hub.regionCode}`}>
+            <path
+              d={`M ${x1} ${y1} Q ${(x1 + x2) / 2} ${Math.min(y1, y2) - arcLift} ${x2} ${y2}`}
+              fill="none"
+              stroke={c}
+              strokeWidth="2.1"
+              className="tnr-wave-arc"
+            >
+              <animate attributeName="stroke-dashoffset" from="36" to="0" dur="1.1s" repeatCount="indefinite" />
+            </path>
+            <circle cx={x1} cy={y1} r="4.5" fill="#38bdf8" stroke="#ffffff" strokeWidth="1.2" />
+            <circle cx={x2} cy={y2} r="4" fill={c} stroke="#ffffff" strokeWidth="1">
+              <animate attributeName="opacity" values="1;0.35;1" dur="1.4s" repeatCount="indefinite" />
+            </circle>
+          </g>
+        )
+      })
+    }
+
     const waveSources =
       filteredIncidents.length > 0
-        ? filteredIncidents.map((inc, idx) => ({
-            id: inc.id,
-            sLng: inc.sourceLng !== undefined && inc.sourceLng !== selectedRegion.lng ? inc.sourceLng : -20 + ((idx * 53) % 140),
-            sLat: inc.sourceLat !== undefined && inc.sourceLat !== selectedRegion.lat ? inc.sourceLat : 32 + ((idx * 19) % 34),
-            tLng: inc.targetLng ?? selectedRegion.lng,
-            tLat: inc.targetLat ?? selectedRegion.lat,
-            category: inc.category,
-          }))
+        ? filteredIncidents.map((inc, idx) => {
+            const fallbackHubs: Array<[number, number]> = [
+              [-0.1278, 51.5074],
+              [13.405, 52.52],
+              [139.6503, 35.6762],
+              [-74.006, 40.7128],
+              [77.209, 28.6139],
+            ]
+            const fb = fallbackHubs[idx % fallbackHubs.length]
+            const validSrc =
+              inc.sourceLng !== undefined &&
+              inc.sourceLat !== undefined &&
+              (inc.sourceLng !== selectedRegion.lng || inc.sourceLat !== selectedRegion.lat)
+            return {
+              id: inc.id,
+              sLng: validSrc ? inc.sourceLng! : fb[0],
+              sLat: validSrc ? inc.sourceLat! : fb[1],
+              tLng: inc.targetLng ?? selectedRegion.lng,
+              tLat: inc.targetLat ?? selectedRegion.lat,
+              category: inc.category,
+            }
+          })
         : [
-            { id: 'telemetry-1', sLng: -0.12, sLat: 51.5, tLng: selectedRegion.lng, tLat: selectedRegion.lat, category: 'ddos' },
-            { id: 'telemetry-2', sLng: 13.4, sLat: 52.52, tLng: selectedRegion.lng, tLat: selectedRegion.lat, category: 'outage' },
-            { id: 'telemetry-3', sLng: 139.65, sLat: 35.67, tLng: selectedRegion.lng, tLat: selectedRegion.lat, category: 'supply_chain' },
+            { id: 'telemetry-1', sLng: -0.1278, sLat: 51.5074, tLng: selectedRegion.lng, tLat: selectedRegion.lat, category: 'ddos' },
+            { id: 'telemetry-2', sLng: 13.405, sLat: 52.52, tLng: selectedRegion.lng, tLat: selectedRegion.lat, category: 'outage' },
+            { id: 'telemetry-3', sLng: 139.6503, sLat: 35.6762, tLng: selectedRegion.lng, tLat: selectedRegion.lat, category: 'supply_chain' },
           ]
 
-    const activeProj = mapMode === 'street' ? streetProjection : projection
     return waveSources.map((w) => {
-      const originCoords: [number, number] = mapMode === 'street' ? [selectedRegion.lng, selectedRegion.lat] : [w.sLng, w.sLat]
-      const destCoords: [number, number] =
-        mapMode === 'street'
-          ? (w.sLng !== selectedRegion.lng || w.sLat !== selectedRegion.lat ? [w.sLng, w.sLat] : [-0.12, 51.5])
-          : [w.tLng, w.tLat]
-      const sPt = activeProj(originCoords)
-      const tPt = activeProj(destCoords)
+      const sPt = projection([w.sLng, w.sLat])
+      const tPt = projection([w.tLng, w.tLat])
       if (!sPt || !tPt) return null
       const [x1, y1] = sPt
       const [x2, y2] = tPt
@@ -383,7 +428,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           <path d={`M ${x1} ${y1} Q ${(x1 + x2) / 2} ${Math.min(y1, y2) - 42} ${x2} ${y2}`} fill="none" stroke={c} strokeWidth="2.2" className="tnr-wave-arc">
             <animate attributeName="stroke-dashoffset" from="36" to="0" dur="1.1s" repeatCount="indefinite" />
           </path>
-          <circle cx={x1} cy={y1} r="2.8" fill="#94a3b8" />
+          <circle cx={x1} cy={y1} r="3.2" fill="#94a3b8" stroke="#ffffff" strokeWidth="0.8" />
           <circle cx={x2} cy={y2} r="4.5" fill={c}>
             <animate attributeName="opacity" values="1;0.25;1" dur="1.3s" repeatCount="indefinite" />
           </circle>
