@@ -32,6 +32,7 @@ export interface IncidentItem {
   targetLat?: number
   targetLng?: number
   externalUrl?: string
+  isOfficialGov?: boolean
   createdAt: string
 }
 
@@ -433,7 +434,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     for (const inc of geoFilteredIncidents.slice(0, 12)) {
       items.push({
         id: inc.id,
-        tag: (inc.sourceFeed || selectedRegion.regionCode).toUpperCase(),
+        tag: `${inc.isOfficialGov ? '🏛️ ' : ''}${(inc.sourceFeed || selectedRegion.regionCode).toUpperCase()}`,
         text: plainEnglishHeadline(inc.title),
         url: inc.externalUrl || '',
       })
@@ -776,7 +777,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                 )}
                 {filteredIncidents.map((item) => (
                   <div key={item.id} style={{ padding: '10px 11px', background: '#090d16', border: '1px solid #1e293b', borderRadius: '7px', marginBottom: '8px' }}>
-                    <div style={{ color: '#38bdf8', fontSize: '11px', fontWeight: 700, marginBottom: '4px', wordBreak: 'break-word' }}>[{item.regionCode}] • {item.sourceFeed}</div>
+                    <div style={{ color: '#38bdf8', fontSize: '11px', fontWeight: 700, marginBottom: '4px', wordBreak: 'break-word' }}>{item.isOfficialGov ? `🏛️ OFFICIAL GOV • ${item.sourceFeed}` : `[${item.regionCode}] • ${item.sourceFeed}`}</div>
                     <div style={{ fontSize: '13px', fontWeight: 600, color: '#f1f5f9', lineHeight: 1.45, wordBreak: 'break-word' }}>{plainEnglishHeadline(item.title)}</div>
                     {item.externalUrl && (
                       <a href={item.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '5px', fontSize: '12px', color: '#38bdf8', textDecoration: 'none', fontWeight: 600 }}>Read Official Report ↗</a>
@@ -1095,7 +1096,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                     {filteredIncidents.map((item) => (
                       <div key={item.id} style={{ padding: '9px 10px', background: '#090d16', border: '1px solid #1e293b', borderRadius: '7px', marginBottom: '7px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '14px', color: '#38bdf8', fontWeight: 700, marginBottom: '4px' }}>
-                          <span>[{item.regionCode}]</span><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.sourceFeed}</span>
+                          <span>{item.isOfficialGov ? '🏛️ GOV' : `[${item.regionCode}]`}</span><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.sourceFeed}</span>
                         </div>
                         <div style={{ fontSize: '14px', fontWeight: 600, color: '#f1f5f9', lineHeight: 1.45, wordBreak: 'break-word' }}>{plainEnglishHeadline(item.title)}</div>
                         {item.externalUrl && <a href={item.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '4px', fontSize: '14px', color: '#38bdf8', textDecoration: 'none', fontWeight: 600 }}>Read Official Report ↗</a>}
@@ -1178,7 +1179,124 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           ))}
         </div>
 
-        {/* CITIZEN GUIDE & VERIFIED SOURCES */}
+        {/* DEDICATED OFFICIAL GOVERNMENT & MINISTRY ALERTS CARD (DIRECTLY AFTER 4 BENEFIT CARDS) */}
+        <div
+          id="ministry-alerts"
+          style={{
+            background: '#0f172a',
+            border: '1px solid #1e293b',
+            borderLeft: '4px solid #ef4444',
+            borderRadius: '12px',
+            padding: '24px',
+            marginBottom: '28px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '14px',
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+            <div>
+              <span style={{ fontSize: '12px', fontWeight: 800, color: '#fca5a5', letterSpacing: '0.07em' }}>
+                FEDERAL &amp; PROVINCIAL TELEMETRY
+              </span>
+              <h2 style={{ fontSize: '21px', fontWeight: 800, color: '#f8fafc', margin: '4px 0 0 0' }}>
+                🏛️ Official Government &amp; Ministry Alerts ({selectedRegion.name})
+              </h2>
+            </div>
+            <button
+              onClick={() => setModalOpen(true)}
+              style={{
+                padding: '7px 14px',
+                borderRadius: '6px',
+                background: '#0284c7',
+                color: '#ffffff',
+                border: 'none',
+                fontSize: '13px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Open Full Briefing &amp; Guidance ↗
+            </button>
+          </div>
+
+          <p style={{ fontSize: '14.5px', color: '#cbd5e1', margin: 0, lineHeight: 1.6 }}>
+            Live advisories aggregated directly from the <strong style={{ color: '#f8fafc' }}>Canadian Centre for Cyber Security (CCCS)</strong>, <strong style={{ color: '#f8fafc' }}>Environment &amp; Climate Change Canada</strong>, <strong style={{ color: '#f8fafc' }}>Public Safety Canada</strong>, <strong style={{ color: '#f8fafc' }}>Transport Canada</strong>, and <strong style={{ color: '#f8fafc' }}>Health Canada / CFIA</strong>.
+          </p>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px' }}>
+            {filteredIncidents.filter((i) => i.isOfficialGov).length > 0 ? (
+              filteredIncidents
+                .filter((i) => i.isOfficialGov)
+                .slice(0, 6)
+                .map((gov) => (
+                  <div
+                    key={`gov-card-${gov.id}`}
+                    style={{
+                      background: '#090d16',
+                      border: '1px solid #1e293b',
+                      borderRadius: '8px',
+                      padding: '13px 15px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', marginBottom: '4px' }}>
+                        🏛️ {gov.sourceFeed}
+                      </div>
+                      <div style={{ fontSize: '14px', fontWeight: 600, color: '#f1f5f9', lineHeight: 1.45 }}>
+                        {plainEnglishHeadline(gov.title)}
+                      </div>
+                    </div>
+                    {gov.externalUrl && (
+                      <a
+                        href={gov.externalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ fontSize: '12.5px', fontWeight: 700, color: '#38bdf8', textDecoration: 'none' }}
+                      >
+                        Read Official Notice ↗
+                      </a>
+                    )}
+                  </div>
+                ))
+            ) : (
+              <div
+                style={{
+                  gridColumn: '1 / -1',
+                  background: '#090d16',
+                  border: '1px solid #1e293b',
+                  borderRadius: '8px',
+                  padding: '14px 16px',
+                  fontSize: '14px',
+                  color: '#cbd5e1',
+                }}
+              >
+                No urgent federal or provincial ministry emergency warnings active for <strong style={{ color: '#f8fafc' }}>{selectedRegion.name}</strong> at this moment. Routine federal monitoring continues.
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', paddingTop: '6px', borderTop: '1px solid #1e293b', fontSize: '13px' }}>
+            <a href="https://cyber.gc.ca" target="_blank" rel="noopener noreferrer" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
+              🔐 CCCS Cyber Alerts ↗
+            </a>
+            <a href="https://weather.gc.ca" target="_blank" rel="noopener noreferrer" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
+              ⛈️ Environment Canada Warnings ↗
+            </a>
+            <a href="https://canada.ca" target="_blank" rel="noopener noreferrer" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
+              🇨🇦 Canada.ca Advisories ↗
+            </a>
+            <a href="https://canada.ca" target="_blank" rel="noopener noreferrer" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
+              🏥 Health &amp; CFIA Recalls ↗
+            </a>
+          </div>
+        </div>
+
+        {/* CITIZEN GUIDE & UPDATED VERIFIED REPUTABLE SOURCES */}
         <div id="preparedness" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
           <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
@@ -1188,12 +1306,10 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               </span>
             </div>
 
-            {/* Visual Readiness Progress Bar */}
             <div style={{ width: '100%', height: '6px', background: '#090d16', borderRadius: '4px', overflow: 'hidden', border: '1px solid #1e293b' }}>
               <div style={{ width: `${(checkedIds.length / READINESS_ITEMS.length) * 100}%`, height: '100%', background: checkedIds.length === READINESS_ITEMS.length ? '#10b981' : '#38bdf8', transition: 'width 0.25s ease' }} />
             </div>
 
-            {/* Saveable Interactive Checklist Items */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
               {READINESS_ITEMS.map((item) => {
                 const isChecked = checkedIds.includes(item.id)
@@ -1226,7 +1342,6 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               })}
             </div>
 
-            {/* Official Provincial & Federal Emergency Kit Links + Reset */}
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px', paddingTop: '6px', borderTop: '1px solid #1e293b', fontSize: '14px' }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
                 {PROVINCIAL_GUIDES[selectedRegion.regionCode] && (
@@ -1251,19 +1366,22 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               {checkedIds.length > 0 && (
                 <button
                   onClick={resetChecklist}
-                  style={{ background: 'transparent', border: '1px solid #334155', color: '#94a3b8', borderRadius: '5px', padding: '3px 8px', fontSize: '11.5px', cursor: 'pointer' }}
+                  style={{ background: 'transparent', border: '1px solid #334155', color: '#94a3b8', borderRadius: '5px', padding: '3px 8px', fontSize: '12px', cursor: 'pointer' }}
                 >
                   Reset
                 </button>
               )}
             </div>
           </div>
+
           <div id="sources" style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '24px' }}>
-            <h2 style={{ fontSize: '19px', fontWeight: 700, color: '#38bdf8', margin: '0 0 10px 0' }}>📊 Verified Reputable Sources</h2>
-            <ul style={{ margin: 0, paddingLeft: '18px', color: '#cbd5e1', fontSize: '14px', lineHeight: 1.8 }}>
+            <h2 style={{ fontSize: '19px', fontWeight: 800, color: '#38bdf8', margin: '0 0 12px 0' }}>📊 Verified Reputable Sources</h2>
+            <ul style={{ margin: 0, paddingLeft: '18px', color: '#cbd5e1', fontSize: '14.5px', lineHeight: 1.85 }}>
               <li><strong>Government of Canada (CCCS):</strong> Official federal cyber alerts &amp; public safety advisories.</li>
               <li><strong>CBC News, CTV News &amp; Global News:</strong> Canadian &amp; GTA regional breaking infrastructure reports.</li>
               <li><strong>BBC News &amp; Georgia Tech IODA:</strong> Global breaking alerts &amp; internet outage telemetry.</li>
+              <li><strong>Environment &amp; Climate Change Canada:</strong> Provincial severe weather &amp; grid warning feeds.</li>
+              <li><strong>Health Canada &amp; Transport Canada:</strong> National safety recalls, supply chain &amp; travel advisories.</li>
             </ul>
           </div>
         </div>
@@ -1274,13 +1392,61 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       </footer>
 
       {modalOpen && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 2000, padding: '16px' }}>
-          <div style={{ background: '#0f172a', border: '1px solid #334155', borderRadius: '10px', width: '100%', maxWidth: '580px', padding: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '10px' }}>
-              <h2 style={{ margin: 0, fontSize: '18px' }}>📍 {selectedRegion.name} — Regional Briefing</h2>
-              <button onClick={() => setModalOpen(false)} style={{ background: 'transparent', border: 'none', color: '#94a3b8', fontSize: '18px', cursor: 'pointer' }}>✕</button>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.82)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 2000, padding: '16px' }}>
+          <div style={{ background: '#0f172a', border: '1px solid #334155', borderRadius: '12px', width: '100%', maxWidth: '640px', maxHeight: '88vh', overflowY: 'auto', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '12px' }}>
+              <div>
+                <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', letterSpacing: '0.06em' }}>REGIONAL SITUATION &amp; MINISTRY GUIDANCE</div>
+                <h2 style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: 800 }}>📍 {selectedRegion.name}</h2>
+              </div>
+              <button onClick={() => setModalOpen(false)} style={{ background: '#1e293b', border: '1px solid #334155', borderRadius: '6px', color: '#e2e8f0', width: '32px', height: '32px', fontSize: '16px', cursor: 'pointer' }}>✕</button>
             </div>
-            <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#e2e8f0', marginTop: '14px' }}>{selectedRegion.briefingSummary}</p>
+
+            {/* Section A: Situation Overview */}
+            <div style={{ background: '#090d16', border: '1px solid #1e293b', borderRadius: '8px', padding: '14px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', marginBottom: '6px' }}>1. REGIONAL OVERVIEW &amp; SECTOR STATUS</div>
+              <p style={{ fontSize: '14.5px', lineHeight: 1.6, color: '#e2e8f0', margin: '0 0 10px 0' }}>{selectedRegion.briefingSummary}</p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px', fontSize: '13px' }}>
+                <div>Telecom: <strong style={{ color: statusColor(selectedRegion.telecomStatus), textTransform: 'uppercase' }}>{selectedRegion.telecomStatus}</strong></div>
+                <div>Supply Chain: <strong style={{ color: statusColor(selectedRegion.supplyChainStatus), textTransform: 'uppercase' }}>{selectedRegion.supplyChainStatus}</strong></div>
+                <div>Power/Water: <strong style={{ color: statusColor(selectedRegion.powerWaterStatus), textTransform: 'uppercase' }}>{selectedRegion.powerWaterStatus}</strong></div>
+                <div>Healthcare: <strong style={{ color: statusColor(selectedRegion.healthcareStatus), textTransform: 'uppercase' }}>{selectedRegion.healthcareStatus}</strong></div>
+              </div>
+            </div>
+
+            {/* Section B: Active Official Ministry Advisories */}
+            <div style={{ background: '#090d16', border: '1px solid #1e293b', borderRadius: '8px', padding: '14px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#fca5a5', marginBottom: '8px' }}>2. ACTIVE OFFICIAL MINISTRY &amp; WEATHER ADVISORIES</div>
+              {filteredIncidents.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {filteredIncidents.slice(0, 6).map((item) => (
+                    <div key={`modal-inc-${item.id}`} style={{ padding: '10px', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '6px' }}>
+                      <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', marginBottom: '3px' }}>
+                        {item.isOfficialGov ? `🏛️ ${item.sourceFeed}` : `📰 ${item.sourceFeed}`}
+                      </div>
+                      <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#f1f5f9', lineHeight: 1.45 }}>{plainEnglishHeadline(item.title)}</div>
+                      {item.externalUrl && (
+                        <a href={item.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '4px', fontSize: '12px', color: '#38bdf8', textDecoration: 'none', fontWeight: 700 }}>
+                          Verify Official Source ↗
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p style={{ fontSize: '13.5px', color: '#94a3b8', margin: 0 }}>No urgent active warnings reported for this region.</p>
+              )}
+            </div>
+
+            {/* Section C: Citizen Action Guidance */}
+            <div style={{ background: '#090d16', border: '1px solid #1e293b', borderLeft: '3px solid #10b981', borderRadius: '8px', padding: '14px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', marginBottom: '6px' }}>3. RECOMMENDED CITIZEN ACTION STEPS</div>
+              <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.7 }}>
+                <li>Keep devices charged and maintain small backup cash in case local payment terminals experience slowdowns.</li>
+                <li>Install official security updates promptly when CCCS issues critical software advisories.</li>
+                <li>Verify local emergency instructions via official provincial portals before travelling during severe weather alerts.</li>
+              </ul>
+            </div>
           </div>
         </div>
       )}
