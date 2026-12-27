@@ -960,11 +960,11 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                       </button>
                     )}
                     {showMoreRegions && (
-                      <div style={{ marginTop: '6px', paddingRight: '2px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px', marginTop: '6px' }}>
                         {extraRegions.map((reg) => (
-                          <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 8px', marginBottom: '2px', borderRadius: '5px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'transparent', fontSize: '12px' }}>
-                            <span>{reg.name.replace(', Canada', '')}</span>
-                            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: statusColor(reg.emergencyStatus) }} />
+                          <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', padding: '4px 6px', borderRadius: '4px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'rgba(9, 13, 22, 0.55)', border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent', fontSize: '11.5px', overflow: 'hidden' }}>
+                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '').replace('Newfoundland & Labrador', 'Newfoundland').replace('Northwest Territories', 'NWT').replace('Prince Edward Island', 'PEI')}</span>
+                            <span style={{ width: '7px', height: '7px', borderRadius: '50%', flexShrink: 0, backgroundColor: statusColor(reg.emergencyStatus) }} />
                           </div>
                         ))}
                       </div>
