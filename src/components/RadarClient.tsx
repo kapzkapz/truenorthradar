@@ -665,7 +665,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                 {visibleCanadianRegions.map((reg) => (
                   <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera('Canada') }} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 8px', borderRadius: '5px', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'transparent', fontSize: '13px' }}>
                     <span>{reg.name.replace(', Canada', '')}</span>
-                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: statusColor(reg.emergencyStatus) }} />
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: getRiskDetails(reg.threatScore).color }} />
                   </div>
                 ))}
                 {extraRegions.length > 0 && (
@@ -676,7 +676,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                 {showMoreRegions && extraRegions.map((reg) => (
                   <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global') }} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 8px', borderRadius: '5px', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'transparent', fontSize: '13px' }}>
                     <span>{reg.name.replace(', Canada', '')}</span>
-                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: statusColor(reg.emergencyStatus) }} />
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: getRiskDetails(reg.threatScore).color }} />
                   </div>
                 ))}
               </div>
@@ -938,7 +938,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
         {/* BOTH FLOATING MENUS STACKED VERTICALLY ON LEFT SIDE OF DESKTOP */}
         {!isMobile && (
-          <div style={{ position: 'absolute', top: '14px', left: '14px', zIndex: 35, width: '310px', maxHeight: 'calc(100% - 28px)', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto', overflowX: 'hidden', paddingRight: '4px' }}>
+          <div style={{ position: 'absolute', top: '14px', left: '14px', zIndex: 35, width: '345px', maxHeight: 'calc(100% - 28px)', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto', overflowX: 'hidden', paddingRight: '4px' }}>
             {/* TOP LEFT FLOATING CARD: COMPACT REGIONS + MORE REGIONS EXPANDER */}
             {leftPanel === 'closed' ? (
               <button onClick={() => setLeftPanel('open')} style={{ padding: '8px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #38bdf8', color: '#f8fafc', fontSize: '13.5px', fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}>☰ Open Regions Menu</button>
@@ -958,7 +958,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                       {visibleCanadianRegions.map((reg) => (
                         <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', padding: '4px 7px', borderRadius: '4px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'rgba(9, 13, 22, 0.45)', border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent', fontSize: '13.5px', overflow: 'hidden' }}>
                           <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '')}</span>
-                          <span style={{ width: '7px', height: '7px', borderRadius: '50%', flexShrink: 0, backgroundColor: statusColor(reg.emergencyStatus) }} />
+                          <span style={{ width: '7px', height: '7px', borderRadius: '50%', flexShrink: 0, backgroundColor: getRiskDetails(reg.threatScore).color }} />
                         </div>
                       ))}
                     </div>
@@ -972,7 +972,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                         {extraRegions.map((reg) => (
                           <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '3px', padding: '3px 5px', borderRadius: '4px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'rgba(9, 13, 22, 0.55)', border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent', fontSize: '14px', overflow: 'hidden' }}>
                             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '').replace('Newfoundland & Labrador', 'Nfld').replace('Northwest Territories', 'NWT').replace('Prince Edward Island', 'PEI').replace('United Kingdom', 'UK').replace('South Korea', 'S. Korea').replace('Saskatchewan', 'Sask.').replace('New Brunswick', 'N.B.').replace('Nova Scotia', 'N.S.')}</span>
-                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', flexShrink: 0, backgroundColor: statusColor(reg.emergencyStatus) }} />
+                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', flexShrink: 0, backgroundColor: getRiskDetails(reg.threatScore).color }} />
                           </div>
                         ))}
                       </div>
@@ -998,11 +998,11 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                   <div style={{ overflowY: 'visible', overflowX: 'hidden', paddingRight: '2px' }}>
                     <div style={{ background: '#1e293b', padding: '8px', borderRadius: '7px', border: '1px solid #334155', marginBottom: '6px' }}>
                       <div style={{ marginBottom: '8px' }}>
-                        <div style={{ fontSize: '13px', fontWeight: 800, letterSpacing: '0.02em', color: '#f8fafc', whiteSpace: 'nowrap', marginBottom: '6px', WebkitFontSmoothing: 'antialiased' }}>
+                        <div style={{ fontSize: '13.5px', fontWeight: 800, letterSpacing: '0.02em', color: '#f8fafc', whiteSpace: 'nowrap', marginBottom: '6px', WebkitFontSmoothing: 'antialiased' }}>
                           REGIONAL INFRASTRUCTURE STATUS
                         </div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: '6px', width: '100%', boxSizing: 'border-box' }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '5px 5px', borderRadius: '5px', background: riskInfo.color, color: '#090d16', fontSize: '10.5px', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '6px 8px', borderRadius: '5px', background: riskInfo.color, color: '#090d16', fontSize: '13.5px', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>
                             {riskInfo.level} • {selectedRegion.threatScore}/100
                           </span>
                           <a
@@ -1012,7 +1012,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                               document.getElementById('index-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                             }}
                             title="Jump to Score Guide"
-                            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '5px 7px', borderRadius: '5px', background: '#0284c7', color: '#ffffff', border: 'none', fontSize: '11px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', lineHeight: 1.2, cursor: 'pointer' }}
+                            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '6px 10px', borderRadius: '5px', background: '#0284c7', color: '#ffffff', border: 'none', fontSize: '13.5px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', lineHeight: 1.2, cursor: 'pointer' }}
                           >
                             Score Guide ↓
                           </a>
