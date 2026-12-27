@@ -295,8 +295,9 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     const params = new URLSearchParams({
       regionCode: selectedRegion.regionCode,
       regionName: selectedRegion.name,
+      _t: String(Date.now()),
     })
-    fetch(`/api/news?${params.toString()}`)
+    fetch(`/api/news?${params.toString()}`, { cache: 'no-store' })
       .then((res) => res.json())
       .then((data: { items?: IncidentItem[] }) => {
         if (!cancelled) {
@@ -317,12 +318,15 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const [tickerPaused, setTickerPaused] = useState<boolean>(false)
 
   const geoFilteredIncidents = useMemo(() => {
-    const storedForRegion = relevantIncidents.filter((inc) => {
-      const isIoda = (inc.sourceFeed || '').toLowerCase().includes('ioda') || inc.title.toLowerCase().includes('georgia')
-      if (isIoda && selectedRegion.regionCode !== 'US-GA') return false
-      return inc.regionCode === selectedRegion.regionCode && (activeFilter === 'all' || inc.category === activeFilter)
-    })
-    const combined = [...liveRegionalItems, ...storedForRegion]
+    const liveForExactRegion = liveRegionalItems.filter(
+      (inc) => inc.regionCode === selectedRegion.regionCode
+    )
+    const storedForExactRegion = relevantIncidents.filter(
+      (inc) =>
+        inc.regionCode === selectedRegion.regionCode &&
+        (activeFilter === 'all' || inc.category === activeFilter)
+    )
+    const combined = [...liveForExactRegion, ...storedForExactRegion]
     const seen = new Set<string>()
     return combined.filter((item) => {
       const key = item.title.toLowerCase().slice(0, 55)
@@ -617,13 +621,13 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       <div
         onMouseEnter={() => setTickerPaused(true)}
         onMouseLeave={() => setTickerPaused(false)}
-        style={{ display: 'flex', alignItems: 'stretch', background: '#0c1322', borderBottom: '1px solid #1e293b', minHeight: isMobile ? '48px' : '38px', maxHeight: isMobile ? '58px' : '38px', height: isMobile ? 'auto' : '38px', overflow: 'hidden', fontSize: isMobile ? '11.5px' : '13px' }}
+        style={{ display: 'flex', alignItems: 'stretch', background: '#0c1322', borderBottom: '1px solid #1e293b', minHeight: isMobile ? '50px' : '40px', maxHeight: isMobile ? '60px' : '40px', height: isMobile ? 'auto' : '40px', overflow: 'hidden', fontSize: isMobile ? '12px' : '13px', padding: 0, margin: 0 }}
       >
-        <div style={{ background: 'rgba(239, 68, 68, 0.16)', borderRight: '1px solid rgba(239, 68, 68, 0.35)', borderLeft: '3px solid #ef4444', color: '#fecaca', fontWeight: 700, padding: isMobile ? '8px 10px' : '0 12px', display: 'flex', alignItems: 'center', gap: '6px', letterSpacing: '0.04em', flexShrink: 0 }}>
+        <div style={{ background: 'rgba(239, 68, 68, 0.16)', borderRight: '1px solid rgba(239, 68, 68, 0.35)', borderLeft: '3px solid #ef4444', color: '#fecaca', fontWeight: 700, padding: isMobile ? '8px 12px' : '0 14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', letterSpacing: '0.04em', flexShrink: 0 }}>
           <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#ef4444' }} />
           <span>LIVE ALERT</span>
         </div>
-        <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: isMobile ? '8px 12px' : '0 16px', overflow: 'hidden', textAlign: 'center', minHeight: '24px', color: '#f8fafc' }}>
+        <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: isMobile ? '8px 14px' : '0 18px', overflow: 'hidden', textAlign: 'center', minHeight: '24px', color: '#f8fafc' }}>
           {tickerItems.length > 0 && (() => {
             const current = tickerItems[tickerIdx % tickerItems.length]
             return (
