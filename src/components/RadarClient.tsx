@@ -1186,75 +1186,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         )}
       </section>
 
-      {/* COMPACT REGIONAL INFRASTRUCTURE STATUS EXPLANATION */}
-      <section id="index-guide" style={{ maxWidth: '1140px', margin: '0 auto', padding: '20px 20px 0 20px', scrollMarginTop: '72px' }}>
-        <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '16px 20px' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px', marginBottom: '6px' }}>
-            <h2 style={{ fontSize: '14px', fontWeight: 800, margin: 0, color: '#f8fafc', fontFamily: 'inherit' }}>
-              What Does Regional Infrastructure Status Mean?
-            </h2>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.06em' }}>STATUS SCALE GUIDE</span>
-          </div>
-          <p style={{ fontSize: '13px', color: '#94a3b8', margin: '0 0 12px 0', lineHeight: 1.5 }}>
-            Measures how likely cyberattacks, internet drops, or utility issues are to impact everyday services (internet, banking, transit, power) across your selected province, state, or country.
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
-            {[
-              { range: '0–30 • Low Risk', color: '#10b981', desc: 'Normal daily operations; no widespread disruptions.' },
-              { range: '31–60 • Moderate', color: '#eab308', desc: 'Routine monitoring or minor localized alerts; services normal.' },
-              { range: '61–80 • Elevated', color: '#f97316', desc: 'Active regional outages, cyber incidents, or supply delays.' },
-              { range: '81–100 • High Alert', color: '#ef4444', desc: 'Major disruption or government emergency declaration.' },
-            ].map((tier) => (
-              <div key={tier.range} style={{ background: '#090d16', border: '1px solid #1e293b', borderLeft: `3px solid ${tier.color}`, borderRadius: '6px', padding: '9px 11px' }}>
-                <div style={{ fontSize: '12px', fontWeight: 800, color: tier.color, marginBottom: '2px' }}>{tier.range}</div>
-                <p style={{ fontSize: '12px', color: '#cbd5e1', margin: 0, lineHeight: 1.4 }}>{tier.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="about" style={{ maxWidth: '1140px', margin: '0 auto', padding: '44px 20px', lineHeight: 1.7 }}>
-        <div style={{ textAlign: 'center', maxWidth: '780px', margin: '0 auto 36px auto' }}>
-          <span style={{ fontSize: '12px', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.08em' }}>ABOUT TRUENORTHRADAR</span>
-          <h2 style={{ fontSize: '26px', fontWeight: 800, margin: '8px 0 12px 0', color: '#f8fafc' }}>Real-Time Cyber &amp; Infrastructure Awareness for Canadians</h2>
-          <p style={{ fontSize: '15px', color: '#cbd5e1', margin: 0 }}>
-            TrueNorthRadar translates complex cyberattacks, internet routing drops, and utility outages into plain-English regional briefings—helping Canadians see how digital events impact everyday life, power grids, banking, and supply chains.
-          </p>
-        </div>
-
-        {/* 4 KEY BENEFITS CARDS */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '18px', marginBottom: '36px' }}>
-          {[
-            {
-              icon: '🏠',
-              title: 'Everyday Households',
-              desc: 'Quickly check whether a local internet slowdown, payment terminal outage, or utility disruption is an isolated home issue or a wider provincial event.',
-            },
-            {
-              icon: '🏢',
-              title: 'Canadian Businesses',
-              desc: 'Monitor regional telecom stability, ransomware trends, and federal cyber advisories to protect point-of-sale systems and remote teams.',
-            },
-            {
-              icon: '🚚',
-              title: 'Logistics & Supply Chains',
-              desc: 'Track port, freight, fuel, and cold-chain disruptions across Ontario, Quebec, BC, and major North American trade corridors.',
-            },
-            {
-              icon: '🛡️',
-              title: 'IT & Community Planners',
-              desc: 'View live telemetry streams from government cyber centres and academic network monitors in one distraction-free dark-mode dashboard.',
-            },
-          ].map((card) => (
-            <div key={card.title} style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '20px' }}>
-              <div style={{ fontSize: '26px', marginBottom: '8px' }}>{card.icon}</div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px 0', color: '#f8fafc' }}>{card.title}</h3>
-              <p style={{ fontSize: '13.5px', color: '#cbd5e1', margin: 0, lineHeight: 1.6 }}>{card.desc}</p>
-            </div>
-          ))}
-        </div>
-
+      {/* OFFICIAL NATIONAL & REGIONAL AGENCY TELEMETRY (DIRECTLY BELOW MAP, ABOVE STATUS GUIDE) */}
+      <section style={{ maxWidth: '1140px', margin: '0 auto', padding: '20px 20px 0 20px' }}>
         {/* DEDICATED OFFICIAL GOVERNMENT & MINISTRY ALERTS CARD (DIRECTLY AFTER 4 BENEFIT CARDS) */}
         <div
           id="ministry-alerts"
@@ -1264,7 +1197,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             borderLeft: '4px solid #ef4444',
             borderRadius: '12px',
             padding: '24px',
-            marginBottom: '28px',
+            marginBottom: '0px',
             display: 'flex',
             flexDirection: 'column',
             gap: '14px',
@@ -1389,8 +1322,78 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             <strong style={{ color: '#e2e8f0' }}>Official Source Disclaimer:</strong> All government alerts shown above are retrieved directly from each country&apos;s official ministry, cybersecurity centre, or meteorological agency public feeds without editorial alteration. Always verify local emergency orders on the linked official government portal.
           </div>
         </div>
+      </section>
 
-        {/* CITIZEN GUIDE & UPDATED VERIFIED REPUTABLE SOURCES */}
+      {/* COMPACT REGIONAL INFRASTRUCTURE STATUS EXPLANATION */}
+      <section id="index-guide" style={{ maxWidth: '1140px', margin: '0 auto', padding: '20px 20px 0 20px', scrollMarginTop: '72px' }}>
+        <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '16px 20px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px', marginBottom: '6px' }}>
+            <h2 style={{ fontSize: '14px', fontWeight: 800, margin: 0, color: '#f8fafc', fontFamily: 'inherit' }}>
+              What Does Regional Infrastructure Status Mean?
+            </h2>
+            <span style={{ fontSize: '11px', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.06em' }}>STATUS SCALE GUIDE</span>
+          </div>
+          <p style={{ fontSize: '13px', color: '#94a3b8', margin: '0 0 12px 0', lineHeight: 1.5 }}>
+            Measures how likely cyberattacks, internet drops, or utility issues are to impact everyday services (internet, banking, transit, power) across your selected province, state, or country.
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
+            {[
+              { range: '0–30 • Low Risk', color: '#10b981', desc: 'Normal daily operations; no widespread disruptions.' },
+              { range: '31–60 • Moderate', color: '#eab308', desc: 'Routine monitoring or minor localized alerts; services normal.' },
+              { range: '61–80 • Elevated', color: '#f97316', desc: 'Active regional outages, cyber incidents, or supply delays.' },
+              { range: '81–100 • High Alert', color: '#ef4444', desc: 'Major disruption or government emergency declaration.' },
+            ].map((tier) => (
+              <div key={tier.range} style={{ background: '#090d16', border: '1px solid #1e293b', borderLeft: `3px solid ${tier.color}`, borderRadius: '6px', padding: '9px 11px' }}>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: tier.color, marginBottom: '2px' }}>{tier.range}</div>
+                <p style={{ fontSize: '12px', color: '#cbd5e1', margin: 0, lineHeight: 1.4 }}>{tier.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="about" style={{ maxWidth: '1140px', margin: '0 auto', padding: '44px 20px', lineHeight: 1.7 }}>
+        <div style={{ textAlign: 'center', maxWidth: '780px', margin: '0 auto 36px auto' }}>
+          <span style={{ fontSize: '12px', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.08em' }}>ABOUT TRUENORTHRADAR</span>
+          <h2 style={{ fontSize: '26px', fontWeight: 800, margin: '8px 0 12px 0', color: '#f8fafc' }}>Real-Time Cyber &amp; Infrastructure Awareness for Canadians</h2>
+          <p style={{ fontSize: '15px', color: '#cbd5e1', margin: 0 }}>
+            TrueNorthRadar translates complex cyberattacks, internet routing drops, and utility outages into plain-English regional briefings—helping Canadians see how digital events impact everyday life, power grids, banking, and supply chains.
+          </p>
+        </div>
+
+        {/* 4 KEY BENEFITS CARDS */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '18px', marginBottom: '36px' }}>
+          {[
+            {
+              icon: '🏠',
+              title: 'Everyday Households',
+              desc: 'Quickly check whether a local internet slowdown, payment terminal outage, or utility disruption is an isolated home issue or a wider provincial event.',
+            },
+            {
+              icon: '🏢',
+              title: 'Canadian Businesses',
+              desc: 'Monitor regional telecom stability, ransomware trends, and federal cyber advisories to protect point-of-sale systems and remote teams.',
+            },
+            {
+              icon: '🚚',
+              title: 'Logistics & Supply Chains',
+              desc: 'Track port, freight, fuel, and cold-chain disruptions across Ontario, Quebec, BC, and major North American trade corridors.',
+            },
+            {
+              icon: '🛡️',
+              title: 'IT & Community Planners',
+              desc: 'View live telemetry streams from government cyber centres and academic network monitors in one distraction-free dark-mode dashboard.',
+            },
+          ].map((card) => (
+            <div key={card.title} style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '20px' }}>
+              <div style={{ fontSize: '26px', marginBottom: '8px' }}>{card.icon}</div>
+              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px 0', color: '#f8fafc' }}>{card.title}</h3>
+              <p style={{ fontSize: '13.5px', color: '#cbd5e1', margin: 0, lineHeight: 1.6 }}>{card.desc}</p>
+            </div>
+          ))}
+        </div>
+
+                {/* CITIZEN GUIDE & UPDATED VERIFIED REPUTABLE SOURCES */}
         <div id="preparedness" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
           <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
