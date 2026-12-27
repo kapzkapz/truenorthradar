@@ -685,9 +685,18 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             </div>
             {rightPanel === 'open' && (
               <div style={{ marginTop: '8px', maxHeight: '280px', overflowY: 'auto' }}>
-                <div style={{ background: '#1e293b', padding: '9px', borderRadius: '6px', marginBottom: '8px', fontSize: '12px' }}>
-                  <div style={{ fontWeight: 700, color: riskInfo.color, marginBottom: '4px' }}>{riskInfo.level} — {riskInfo.summary}</div>
-                  <p style={{ margin: 0, color: '#cbd5e1' }}>{selectedRegion.briefingSummary}</p>
+                <div style={{ background: '#1e293b', padding: '10px', borderRadius: '8px', border: '1px solid #334155', marginBottom: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '6px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 800, color: '#f8fafc' }}>REGIONAL INFRASTRUCTURE STATUS: {selectedRegion.threatScore}/100</span>
+                    <a href="#index-guide" title="View Risk Score Guide" style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '4px', background: riskInfo.color, color: '#090d16', textDecoration: 'none', whiteSpace: 'nowrap' }}>{riskInfo.level}</a>
+                  </div>
+                  {[{ l: 'Telecom', v: selectedRegion.telecomStatus }, { l: 'Supply Chain', v: selectedRegion.supplyChainStatus }, { l: 'Power/Water', v: selectedRegion.powerWaterStatus }, { l: 'Healthcare', v: selectedRegion.healthcareStatus }].map((r) => (
+                    <div key={r.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid #334155', fontSize: '11.5px' }}>
+                      <span>{r.l}</span><strong style={{ color: statusColor(r.v), textTransform: 'uppercase' }}>{r.v}</strong>
+                    </div>
+                  ))}
+                  <p style={{ fontSize: '12px', color: '#e2e8f0', margin: '8px 0', lineHeight: 1.45 }}>{selectedRegion.briefingSummary}</p>
+                  <button onClick={() => setModalOpen(true)} style={{ width: '100%', padding: '7px', background: '#0284c7', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 700, cursor: 'pointer', fontSize: '12px' }}>Full Briefing &amp; Guidance ↗</button>
                 </div>
                 {filteredIncidents.map((item) => (
                   <div key={item.id} style={{ padding: '8px', background: '#090d16', border: '1px solid #1e293b', borderRadius: '6px', marginBottom: '6px', fontSize: '12px' }}>
@@ -962,13 +971,10 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                 {rightPanel === 'open' && (
                   <div style={{ overflowY: 'auto', maxHeight: '340px', paddingRight: '2px' }}>
                     <div style={{ background: '#1e293b', padding: '8px', borderRadius: '7px', border: '1px solid #334155', marginBottom: '6px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 800, color: '#f8fafc' }}>REGIONAL INFRASTRUCTURE STATUS</span>
-                        <span style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '4px', background: riskInfo.color, color: '#090d16' }}>{riskInfo.level}</span>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '6px' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 800, color: '#f8fafc' }}>REGIONAL INFRASTRUCTURE STATUS: {selectedRegion.threatScore}/100</span>
+                        <a href="#index-guide" title="View Risk Score Guide" style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '4px', background: riskInfo.color, color: '#090d16', textDecoration: 'none', whiteSpace: 'nowrap' }}>{riskInfo.level}</a>
                       </div>
-                      <p style={{ fontSize: '11.5px', color: '#cbd5e1', margin: '4px 0 8px 0', lineHeight: 1.45 }}>
-                        {riskInfo.summary} <a href="#index-guide" style={{ color: '#38bdf8', textDecoration: 'underline' }}>How this score works</a>
-                      </p>
                       {[{ l: 'Telecom', v: selectedRegion.telecomStatus }, { l: 'Supply Chain', v: selectedRegion.supplyChainStatus }, { l: 'Power/Water', v: selectedRegion.powerWaterStatus }, { l: 'Healthcare', v: selectedRegion.healthcareStatus }].map((r) => (
                         <div key={r.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid #334155', fontSize: '11.5px' }}>
                           <span>{r.l}</span><strong style={{ color: statusColor(r.v), textTransform: 'uppercase' }}>{r.v}</strong>
