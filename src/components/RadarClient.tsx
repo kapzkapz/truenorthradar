@@ -179,6 +179,44 @@ function getCountryGuidance(regionCode: string, regionName: string) {
     ],
   }
 }
+function getRegionFlags(regionCode: string): { countryFlag: string; countryLabel: string; provincialFlagUrl?: string } {
+  if (regionCode.startsWith('CA-')) {
+    const provFlags: Record<string, string> = {
+      'CA-ON': 'https://wikimedia.org',
+      'CA-QC': 'https://wikimedia.org',
+      'CA-BC': 'https://wikimedia.org',
+      'CA-AB': 'https://wikimedia.org',
+      'CA-MB': 'https://wikimedia.org',
+      'CA-SK': 'https://wikimedia.org',
+      'CA-NS': 'https://wikimedia.org',
+      'CA-NB': 'https://wikimedia.org',
+      'CA-NL': 'https://wikimedia.org',
+      'CA-PE': 'https://wikimedia.org',
+      'CA-NT': 'https://wikimedia.org',
+      'CA-YT': 'https://wikimedia.org',
+      'CA-NU': 'https://wikimedia.org',
+    }
+    return {
+      countryFlag: '🇨🇦',
+      countryLabel: 'FEDERAL',
+      provincialFlagUrl: provFlags[regionCode],
+    }
+  }
+  const countryMap: Record<string, { flag: string; label: string }> = {
+    US: { flag: '🇺🇸', label: 'U.S. FEDERAL' },
+    GB: { flag: '🇬🇧', label: 'U.K. NATIONAL' },
+    DE: { flag: '🇩🇪', label: 'GERMANY FEDERAL' },
+    JP: { flag: '🇯🇵', label: 'JAPAN NATIONAL' },
+    IN: { flag: '🇮🇳', label: 'INDIA UNION' },
+    CN: { flag: '🇨🇳', label: 'CHINA NATIONAL' },
+    FR: { flag: '🇫🇷', label: 'FRANCE NATIONAL' },
+    IT: { flag: '🇮🇹', label: 'ITALY NATIONAL' },
+    BR: { flag: '🇧🇷', label: 'BRAZIL FEDERAL' },
+    KR: { flag: '🇰🇷', label: 'SOUTH KOREA NATIONAL' },
+  }
+  const c = countryMap[regionCode] || { flag: '🌐', label: 'NATIONAL' }
+  return { countryFlag: c.flag, countryLabel: c.label }
+}
 export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: RegionItem[]; cmsIncidents: IncidentItem[] }) {
   const baseRegions = cmsRegions?.length ? cmsRegions : FALLBACK_REGIONS; const regions = useMemo(() => { const codes = new Set(baseRegions.map((r) => r.regionCode)); return [...baseRegions, ...EXTRA_REGION_PRESETS.filter((p) => !codes.has(p.regionCode))] }, [baseRegions])
   const incidents = cmsIncidents?.length ? cmsIncidents : FALLBACK_EVENTS
@@ -489,6 +527,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
   const riskInfo = getRiskDetails(selectedRegion.threatScore)
   const countryGuidance = getCountryGuidance(selectedRegion.regionCode, selectedRegion.name)
+  const regionFlags = getRegionFlags(selectedRegion.regionCode)
 
 
   const streetZoomDelta = Math.max(0.03, 0.18 / zoomLevel)
@@ -1263,7 +1302,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               {/* CATEGORY 1: FEDERAL ADVISORIES */}
               <div style={{ background: '#090d16', border: '1px solid #1e293b', borderRadius: '10px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#38bdf8', letterSpacing: '0.04em', borderBottom: '1px solid #1e293b', paddingBottom: '8px' }}>
-                  🇨🇦 FEDERAL ADVISORIES
+                  {regionFlags.countryFlag} {regionFlags.countryLabel} ADVISORIES
                 </div>
                 {filteredIncidents.filter((i) => i.isOfficialGov && i.govLevel !== 'provincial').length > 0 ? (
                   filteredIncidents
@@ -1290,7 +1329,14 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               {/* CATEGORY 2: PROVINCIAL / REGIONAL ADVISORIES */}
               <div style={{ background: '#090d16', border: '1px solid #1e293b', borderRadius: '10px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#34d399', letterSpacing: '0.04em', borderBottom: '1px solid #1e293b', paddingBottom: '8px' }}>
-                  📍 PROVINCIAL &amp; REGIONAL ADVISORIES ({selectedRegion.name.split(',')[0].toUpperCase()})
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                    {regionFlags.provincialFlagUrl ? (
+                      <img src={regionFlags.provincialFlagUrl} alt={selectedRegion.name} width={22} height={14} style={{ borderRadius: '2px', border: '1px solid #334155', objectFit: 'cover' }} />
+                    ) : (
+                      <span>{regionFlags.countryFlag}</span>
+                    )}
+                    <span>PROVINCIAL &amp; REGIONAL ADVISORIES ({selectedRegion.name.split(',')[0].toUpperCase()})</span>
+                  </span>
                 </div>
                 {filteredIncidents.filter((i) => i.isOfficialGov && i.govLevel === 'provincial').length > 0 ? (
                   filteredIncidents
