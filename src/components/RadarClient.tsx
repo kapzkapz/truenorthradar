@@ -614,10 +614,10 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       `}</style>
 
       {/* TOP BAR WITH TIGHT, ZERO-GAP LOGO & NATURAL MAPLE LEAF */}
-      <header style={{ position: 'sticky', top: 0, zIndex: 50, background: '#0f172a', borderBottom: '1px solid #1e293b', padding: '10px 16px' }}>
+      <header style={{ position: 'sticky', top: 0, zIndex: 50, background: '#0f172a', borderBottom: '1px solid #1e293b', padding: isMobile ? '10px 16px' : '16px 22px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-          <a href="#radar" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-            <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+          <a href="#radar" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: isMobile ? '8px' : '12px' }}>
+            <svg width={isMobile ? '30' : '40'} height={isMobile ? '30' : '40'} viewBox="0 0 32 32" fill="none">
               <circle cx="16" cy="16" r="14.5" fill="#090d16" stroke="#38bdf8" strokeWidth="2" />
               <circle cx="16" cy="16" r="9.5" stroke="#1e293b" strokeWidth="1.2" />
               <circle cx="16" cy="16" r="4.5" stroke="#334155" strokeWidth="1.2" />
@@ -628,12 +628,12 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               <circle cx="16" cy="16" r="2.5" fill="#38bdf8" />
             </svg>
             <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0px', fontSize: isMobile ? '19px' : '22px', fontWeight: 800, letterSpacing: '-0.03em', color: '#f8fafc', lineHeight: 1 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0px', fontSize: isMobile ? '19px' : '26px', fontWeight: 800, letterSpacing: '-0.03em', color: '#f8fafc', lineHeight: 1 }}>
                 <span>TrueNorth</span>
-                <span style={{ fontSize: isMobile ? '22px' : '25px', lineHeight: 1, margin: '0 1px' }} role="img" aria-label="Maple Leaf">&#x1F341;</span>
+                <span style={{ fontSize: isMobile ? '22px' : '29px', lineHeight: 1, margin: '0 1px' }} role="img" aria-label="Maple Leaf">&#x1F341;</span>
                 <span style={{ color: '#38bdf8' }}>Radar</span>
               </span>
-              <span style={{ fontSize: isMobile ? '10.5px' : '11.5px', fontWeight: 500, color: '#94a3b8', letterSpacing: '0.01em', lineHeight: 1.15 }}>
+              <span style={{ fontSize: isMobile ? '10.5px' : '13px', fontWeight: 500, color: '#cbd5e1', letterSpacing: '0.01em', lineHeight: 1.25, marginTop: isMobile ? '0px' : '2px' }}>
                 Real-Time Cyber, Outage &amp; Infrastructure Radar
               </span>
             </span>
