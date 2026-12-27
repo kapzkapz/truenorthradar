@@ -82,6 +82,28 @@ function getRiskDetails(score: number) {
   return { level: 'High Alert', color: '#ef4444', summary: 'Major disruption or government emergency active. Follow official provincial guidance.' }
 }
 
+const READINESS_ITEMS = [
+  { id: 'cash', label: 'Small backup cash ($100–$200 in small bills) in case debit/credit terminals go offline.' },
+  { id: 'water_food', label: '72-hour supply of water (2L per person/day) and non-perishable food.' },
+  { id: 'power_bank', label: 'Fully charged portable power banks and vehicle phone charging cables.' },
+  { id: 'radio', label: 'Battery-powered or hand-crank radio for emergency broadcasts during internet/cell drops.' },
+  { id: 'contacts_meds', label: 'Printed list of emergency contacts, prescriptions, and key account numbers.' },
+  { id: 'flashlight', label: 'Flashlights, extra batteries, and a stocked household first-aid kit.' },
+  { id: 'offline_plan', label: 'Local utility outage phone numbers saved offline and a family meeting plan.' },
+]
+
+const PROVINCIAL_GUIDES: Record<string, { label: string; url: string }> = {
+  'CA-ON': { label: 'Ontario Emergency Preparedness Guide', url: 'https://ontario.ca' },
+  'CA-QC': { label: 'Québec Sécurité Publique — Emergency Kit', url: 'https://quebec.ca' },
+  'CA-BC': { label: 'PreparedBC — Household Emergency Guide', url: 'https://gov.bc.ca' },
+  'CA-AB': { label: 'Alberta Emergency Preparedness', url: 'https://alberta.ca' },
+  'CA-MB': { label: 'Manitoba Emergency Measures Guide', url: 'https://gov.mb.ca' },
+  'CA-SK': { label: 'Saskatchewan Public Safety Agency', url: 'https://saskpublicsafety.ca' },
+  'CA-NS': { label: 'Nova Scotia Emergency Management', url: 'https://novascotia.ca' },
+  'CA-NB': { label: 'New Brunswick Emergency Measures', url: 'https://gnb.ca' },
+  'CA-NL': { label: 'Newfoundland & Labrador Be Prepared', url: 'https://gov.nl.ca' },
+  'CA-PE': { label: 'PEI Emergency Measures Organization', url: 'https://princeedwardisland.ca' },
+}
 export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: RegionItem[]; cmsIncidents: IncidentItem[] }) {
   const baseRegions = cmsRegions?.length ? cmsRegions : FALLBACK_REGIONS; const regions = useMemo(() => { const codes = new Set(baseRegions.map((r) => r.regionCode)); return [...baseRegions, ...EXTRA_REGION_PRESETS.filter((p) => !codes.has(p.regionCode))] }, [baseRegions])
   const incidents = cmsIncidents?.length ? cmsIncidents : FALLBACK_EVENTS
@@ -95,6 +117,34 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [showMoreRegions, setShowMoreRegions] = useState<boolean>(false)
   const [modalOpen, setModalOpen] = useState<boolean>(false)
+  const [checkedIds, setCheckedIds] = useState<string[]>([])
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('tnr_readiness_checklist_v1')
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed)) setCheckedIds(parsed)
+      }
+    } catch {}
+  }, [])
+
+  const toggleChecklistItem = (id: string) => {
+    setCheckedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      try {
+        window.localStorage.setItem('tnr_readiness_checklist_v1', JSON.stringify(next))
+      } catch {}
+      return next
+    })
+  }
+
+  const resetChecklist = () => {
+    setCheckedIds([])
+    try {
+      window.localStorage.removeItem('tnr_readiness_checklist_v1')
+    } catch {}
+  }
   const [isMobile, setIsMobile] = useState<boolean>(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false)
 
@@ -1125,14 +1175,83 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
         {/* CITIZEN GUIDE & VERIFIED SOURCES */}
         <div id="preparedness" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '24px' }}>
-            <h2 style={{ fontSize: '19px', fontWeight: 700, color: '#38bdf8', margin: '0 0 10px 0' }}>🛡️ Citizen Guide — Practical Readiness Checklist</h2>
-            <ul style={{ margin: 0, paddingLeft: '18px', color: '#cbd5e1', fontSize: '14px', lineHeight: 1.8 }}>
-              <li>Keep a small amount of backup cash in case local debit or credit networks go offline.</li>
-              <li>Save offline copies of important phone numbers, prescriptions, and household emergency plans.</li>
-              <li>Keep a battery-powered radio and charged power bank ready during severe weather or grid advisories.</li>
-              <li>Always confirm local evacuations or emergencies through official provincial and municipal emergency channels.</li>
-            </ul>
+          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <h2 style={{ fontSize: '19px', fontWeight: 800, color: '#38bdf8', margin: 0 }}>🛡️ Interactive Citizen Readiness Checklist</h2>
+              <span style={{ fontSize: '12px', fontWeight: 700, padding: '3px 9px', borderRadius: '12px', background: checkedIds.length === READINESS_ITEMS.length ? 'rgba(16, 185, 129, 0.2)' : 'rgba(56, 189, 248, 0.15)', color: checkedIds.length === READINESS_ITEMS.length ? '#34d399' : '#38bdf8' }}>
+                {checkedIds.length}/{READINESS_ITEMS.length} Ready ({Math.round((checkedIds.length / READINESS_ITEMS.length) * 100)}%)
+              </span>
+            </div>
+
+            {/* Visual Readiness Progress Bar */}
+            <div style={{ width: '100%', height: '6px', background: '#090d16', borderRadius: '4px', overflow: 'hidden', border: '1px solid #1e293b' }}>
+              <div style={{ width: `${(checkedIds.length / READINESS_ITEMS.length) * 100}%`, height: '100%', background: checkedIds.length === READINESS_ITEMS.length ? '#10b981' : '#38bdf8', transition: 'width 0.25s ease' }} />
+            </div>
+
+            {/* Saveable Interactive Checklist Items */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+              {READINESS_ITEMS.map((item) => {
+                const isChecked = checkedIds.includes(item.id)
+                return (
+                  <label
+                    key={item.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '10px',
+                      padding: '8px 10px',
+                      borderRadius: '7px',
+                      background: isChecked ? 'rgba(16, 185, 129, 0.08)' : '#090d16',
+                      border: isChecked ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid #1e293b',
+                      cursor: 'pointer',
+                      fontSize: '13.5px',
+                      color: isChecked ? '#94a3b8' : '#e2e8f0',
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => toggleChecklistItem(item.id)}
+                      style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#10b981', cursor: 'pointer', flexShrink: 0 }}
+                    />
+                    <span style={{ textDecoration: isChecked ? 'line-through' : 'none' }}>{item.label}</span>
+                  </label>
+                )
+              })}
+            </div>
+
+            {/* Official Provincial & Federal Emergency Kit Links + Reset */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px', paddingTop: '6px', borderTop: '1px solid #1e293b', fontSize: '12.5px' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                {PROVINCIAL_GUIDES[selectedRegion.regionCode] && (
+                  <a
+                    href={PROVINCIAL_GUIDES[selectedRegion.regionCode].url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}
+                  >
+                    📋 {PROVINCIAL_GUIDES[selectedRegion.regionCode].label} ↗
+                  </a>
+                )}
+                <a
+                  href="https://getprepared.gc.ca"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ color: '#cbd5e1', fontWeight: 600, textDecoration: 'none' }}
+                >
+                  🇨🇦 Get Prepared Canada Kit Guide ↗
+                </a>
+              </div>
+              {checkedIds.length > 0 && (
+                <button
+                  onClick={resetChecklist}
+                  style={{ background: 'transparent', border: '1px solid #334155', color: '#94a3b8', borderRadius: '5px', padding: '3px 8px', fontSize: '11.5px', cursor: 'pointer' }}
+                >
+                  Reset
+                </button>
+              )}
+            </div>
           </div>
           <div id="sources" style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '24px' }}>
             <h2 style={{ fontSize: '19px', fontWeight: 700, color: '#38bdf8', margin: '0 0 10px 0' }}>📊 Verified Reputable Sources</h2>
