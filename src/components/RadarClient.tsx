@@ -521,7 +521,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   }
 
   return (
-    <div style={{ background: '#090d16', color: '#f8fafc', fontFamily: 'system-ui, -apple-system, sans-serif', minHeight: '100vh' }}>
+    <div style={{ background: '#090d16', color: '#f8fafc', fontFamily: 'system-ui, -apple-system, sans-serif', minHeight: '100vh', width: '100%', maxWidth: '100vw', overflowX: 'hidden' }}>
       <style>{`
         @keyframes tnrDash {
           from { stroke-dashoffset: 36; }
@@ -993,8 +993,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                         <div style={{ fontSize: '12.5px', fontWeight: 800, letterSpacing: '0.02em', color: '#f8fafc', whiteSpace: 'nowrap', marginBottom: '6px', WebkitFontSmoothing: 'antialiased' }}>
                           REGIONAL INFRASTRUCTURE STATUS
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', width: '100%', overflow: 'hidden' }}>
-                          <span style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '6px 6px', borderRadius: '5px', background: riskInfo.color, color: '#090d16', fontSize: '12px', fontWeight: 800, whiteSpace: 'nowrap', lineHeight: 1.2 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '5px', width: '100%', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
+                          <span style={{ flex: '1 1 auto', minWidth: 0, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '6px 6px', borderRadius: '5px', background: riskInfo.color, color: '#090d16', fontSize: '11px', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>
                             {riskInfo.level} • {selectedRegion.threatScore}/100
                           </span>
                           <a
@@ -1004,7 +1004,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                               document.getElementById('index-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                             }}
                             title="Jump to Score Guide"
-                            style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '6px 9px', borderRadius: '5px', background: '#0284c7', color: '#ffffff', border: 'none', fontSize: '12px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', lineHeight: 1.2, cursor: 'pointer' }}
+                            style={{ flex: '0 1 auto', minWidth: 0, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '6px 8px', borderRadius: '5px', background: '#0284c7', color: '#ffffff', border: 'none', fontSize: '11px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', lineHeight: 1.2, cursor: 'pointer' }}
                           >
                             Score Guide ↓
                           </a>
