@@ -191,13 +191,17 @@ export async function GET(req: Request) {
       )
     } else if (regionCode === 'DE') {
       officialFeeds.push(
-        { name: 'BSI Germany Federal Cyber', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuYnNpLmJ1bmQuZGUvU2l0ZUdsb2JhbHMvRnVuY3Rpb25zL1JTU0ZlZWQvUlNTTmV3c2ZlZWQvUlNTTmV3c2ZlZWRfV0lELnhtbA=='), govLevel: 'federal' },
+        { name: 'BSI Germany Federal Cyber', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:bsi.bund.de')}&hl=en&gl=DE&ceid=DE:en`, govLevel: 'federal' },
         { name: 'DW Germany Regional Wire', category: 'outage', url: ['https://', 'rss.', 'dw.', 'com', '/rdf/rss-en-ger'].join(''), govLevel: 'provincial' }
       )
     } else if (regionCode === 'JP') {
       officialFeeds.push(
-        { name: 'JPCERT/CC Japan Cyber', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuanBjZXJ0Lm9yLmpwL2VuZ2xpc2gvcnNzL2pwY2VydC1lbi5yZGY='), govLevel: 'federal' },
+        { name: 'JPCERT/CC Japan Cyber', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:jpcert.or.jp')}&hl=en&gl=JP&ceid=JP:en`, govLevel: 'federal' },
         { name: 'NHK World Japan Wire', category: 'outage', url: ['https://', 'www3.', 'nhk.', 'or.jp', '/rss/news/cat0.xml'].join(''), govLevel: 'provincial' }
+      )
+    } else if (regionCode === 'CN') {
+      officialFeeds.push(
+        { name: 'Gov.cn Official Public Notices', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:gov.cn (emergency OR infrastructure OR grid OR cyber OR safety)')}&hl=en&gl=US&ceid=US:en`, govLevel: 'federal' }
       )
     } else if (regionCode === 'IN') {
       officialFeeds.push(
@@ -209,7 +213,7 @@ export async function GET(req: Request) {
         { name: 'France 24 Regional Wire', category: 'outage', url: ['https://', 'www.', 'france24.', 'com', '/en/france/rss'].join(''), govLevel: 'provincial' }
       )
     } else if (regionCode === 'IT') {
-      officialFeeds.push({ name: 'CSIRT Italia Gov', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuY3NpcnQuZ292Lml0L2RhdGEvcnNzL2ZlZWQueG1s'), govLevel: 'federal' })
+      officialFeeds.push({ name: 'CSIRT Italia Gov', category: 'emergency', url: ${gnewsHost}?q=&hl=en&gl=IT&ceid=IT:en, govLevel: 'federal' })
     } else if (regionCode === 'BR') {
       officialFeeds.push({ name: 'CERT.br Brazil', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuY2VydC5ici9yc3MvY2VydGJyLXJzcy54bWw='), govLevel: 'federal' })
     } else if (regionCode === 'KR') {
