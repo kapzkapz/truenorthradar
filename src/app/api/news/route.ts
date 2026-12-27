@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server'
 
 export const dynamic = 'force-dynamic'
 
+const REGION_CACHE = new Map<string, { expires: number; payload: unknown }>()
+const CACHE_TTL_MS = 180_000
+
 function cleanText(raw: string): string {
   return raw
     .replace(/<!\[CDATA\[|\]\]>/g, '')
@@ -43,6 +46,13 @@ export async function GET(req: Request) {
   const primaryLocation = parts[0] || 'Ontario'
   const secondaryLocation = parts[1] || ''
   const isCanada = regionCode.startsWith('CA-')
+
+  const cached = REGION_CACHE.get(regionCode)
+  if (cached && cached.expires > Date.now()) {
+    return NextResponse.json(cached.payload, {
+      headers: { 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300' },
+    })
+  }
 
   const results: Array<{
     id: string
@@ -201,7 +211,7 @@ export async function GET(req: Request) {
         const res = await fetch(feed.url, {
           headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
           cache: 'no-store',
-          signal: AbortSignal.timeout(4500),
+          signal: AbortSignal.timeout(2200),
         })
         if (!res.ok) return
         const xml = await res.text()
@@ -238,7 +248,7 @@ export async function GET(req: Request) {
     const res = await fetch(fullUrl, {
       headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
       cache: 'no-store',
-      signal: AbortSignal.timeout(4500),
+      signal: AbortSignal.timeout(2200),
     })
     if (res.ok) {
       const json = await res.json()
@@ -259,8 +269,12 @@ export async function GET(req: Request) {
     }
   } catch {}
 
-  return NextResponse.json(
-    { regionCode, regionName, items: results.slice(0, 14) },
-    { headers: { 'Cache-Control': 'no-store, max-age=0' } }
-  )
+  const payload = { regionCode, regionName, items: results.slice(0, 14) }
+  if (results.length > 0) {
+    REGION_CACHE.set(regionCode, { expires: Date.now() + CACHE_TTL_MS, payload })
+  }
+
+  return NextResponse.json(payload, {
+    headers: { 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300' },
+  })
 }
