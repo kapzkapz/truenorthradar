@@ -110,7 +110,7 @@ function getCountryGuidance(regionCode: string, regionName: string) {
   if (regionCode.startsWith('CA-')) {
     return {
       agencySummary: 'Canadian Centre for Cyber Security (CCCS), Environment & Climate Change Canada, Public Safety Canada, Transport Canada, and Health Canada / CFIA',
-      portalLabel: '<span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><CanadaFlagIcon width={18} height={12} /><span>Get Prepared Canada</span></span> Official Portal',
+      portalLabel: 'Get Prepared Canada Official Portal',
       portalUrl: ['https://', 'www.', 'getprepared.gc.ca', '/cnt/kts/index-en.aspx'].join(''),
       secondaryLabel: '🔐 CCCS Cyber Alerts',
       secondaryUrl: ['https://', 'www.', 'cyber.gc.ca', '/en/alerts-advisories'].join(''),
