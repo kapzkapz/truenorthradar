@@ -691,7 +691,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       `}</style>
 
       {/* TOP BAR WITH TIGHT, ZERO-GAP LOGO & NATURAL MAPLE LEAF */}
-      <header style={{ position: 'sticky', top: 0, zIndex: 50, background: '#0f172a', borderBottom: '1px solid #1e293b', padding: isMobile ? '10px 16px' : '20px 24px', minHeight: isMobile ? 'auto' : '88px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+      <header style={{ position: 'sticky', top: 0, zIndex: 50, background: '#0f172a', borderBottom: '1px solid #1e293b', padding: isMobile ? '10px 16px' : '12px 24px', minHeight: isMobile ? 'auto' : '66px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
           <a href="#radar" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: isMobile ? '8px' : '12px' }}>
             <svg width={isMobile ? '30' : '48'} height={isMobile ? '30' : '48'} viewBox="0 0 32 32" fill="none" style={{ flexShrink: 0 }}>
