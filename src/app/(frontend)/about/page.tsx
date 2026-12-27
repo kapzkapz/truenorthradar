@@ -645,50 +645,128 @@ export default function AboutFounderPage() {
                 For me, technology leadership is about curiosity, vision, collaboration and execution. The ultimate goal is not simply to build something new, but to create something useful, accessible and valuable.
               </p>
             </div>
-
-            <div
-              style={{
-                backgroundColor: '#090d16',
-                border: '1px solid #1e293b',
-                borderLeft: '3px solid #38bdf8',
-                borderRadius: '8px',
-                padding: '14px 16px',
-                fontSize: '13.5px',
-                color: '#94a3b8',
-                lineHeight: 1.6,
-              }}
-            >
-              <strong style={{ color: '#e2e8f0' }}>Independence &amp; Disclaimer:</strong> TrueNorthRadar is an independent, community-built open-data initiative created by Kapil Mehta. It is not affiliated with or endorsed by any government agency.
-            </div>
           </div>
         </section>
 
-        {/* BOTTOM CTA BAR */}
-        <div
+        {/* THE INITIATIVE CARD AT THE BOTTOM */}
+        <section
           style={{
+            backgroundColor: '#0f172a',
+            border: '1px solid #1e293b',
+            borderRadius: '14px',
+            padding: '28px',
             display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '12px',
-            paddingTop: '8px',
+            flexDirection: 'column',
+            gap: '16px',
           }}
         >
-          <a
-            href="/"
+          <div>
+            <span
+              style={{
+                fontSize: '12px',
+                fontWeight: 800,
+                color: '#38bdf8',
+                letterSpacing: '0.08em',
+              }}
+            >
+              THE INITIATIVE
+            </span>
+            <h2
+              style={{
+                fontSize: '23px',
+                fontWeight: 800,
+                margin: '6px 0 12px 0',
+                color: '#f8fafc',
+              }}
+            >
+              🇨🇦 About This Website — Why I Built TrueNorthRadar
+            </h2>
+            <p
+              style={{
+                fontSize: '15.5px',
+                color: '#cbd5e1',
+                margin: 0,
+                lineHeight: 1.75,
+              }}
+            >
+              <strong style={{ color: '#f8fafc' }}>TrueNorthRadar</strong> was created to bridge the gap between technical cyber and network alerts and clear, practical situational awareness for everyday Canadian families, small businesses, and communities. When internet providers experience routing drops, municipal systems face cyber disruptions, or severe events impact regional utilities and supply chains, this platform brings open-source telemetry together in one accessible place.
+            </p>
+          </div>
+
+          <div
             style={{
-              padding: '10px 18px',
-              borderRadius: '8px',
-              backgroundColor: '#0284c7',
-              color: '#ffffff',
-              textDecoration: 'none',
-              fontSize: '14px',
-              fontWeight: 700,
+              backgroundColor: '#090d16',
+              border: '1px solid #1e293b',
+              borderLeft: '4px solid #38bdf8',
+              borderRadius: '10px',
+              padding: '18px 20px',
             }}
           >
-            Return to Live Canadian &amp; Global Radar →
-          </a>
-        </div>
+            <h3
+              style={{
+                fontSize: '16px',
+                fontWeight: 800,
+                margin: '0 0 8px 0',
+                color: '#f8fafc',
+              }}
+            >
+              ℹ️ Independence &amp; Disclaimer
+            </h3>
+            <p
+              style={{
+                fontSize: '14px',
+                color: '#cbd5e1',
+                margin: 0,
+                lineHeight: 1.65,
+              }}
+            >
+              TrueNorthRadar is an independent, community-built open-data initiative created by Kapil Mehta. It is not affiliated with, endorsed by, or an official portal of any federal, provincial, or municipal government agency. All telemetry is aggregated from publicly available open-intelligence sources for informational and situational awareness purposes only.
+            </p>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '12px',
+              paddingTop: '4px',
+            }}
+          >
+            <a
+              href="https://github.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                padding: '10px 18px',
+                borderRadius: '8px',
+                backgroundColor: '#1e293b',
+                border: '1px solid #334155',
+                color: '#e2e8f0',
+                textDecoration: 'none',
+                fontSize: '14px',
+                fontWeight: 700,
+              }}
+            >
+              GitHub Repository ↗
+            </a>
+            <a
+              href="/"
+              style={{
+                padding: '10px 18px',
+                borderRadius: '8px',
+                backgroundColor: '#0284c7',
+                color: '#ffffff',
+                textDecoration: 'none',
+                fontSize: '14px',
+                fontWeight: 700,
+              }}
+            >
+              Return to Live Canadian &amp; Global Radar →
+            </a>
+          </div>
+        </section>
       </main>
 
       <footer
