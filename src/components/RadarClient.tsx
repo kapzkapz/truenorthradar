@@ -627,10 +627,15 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               </g>
               <circle cx="16" cy="16" r="2.5" fill="#38bdf8" />
             </svg>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0px', fontSize: isMobile ? '19px' : '22px', fontWeight: 800, letterSpacing: '-0.03em', color: '#f8fafc', lineHeight: 1 }}>
-              <span>TrueNorth</span>
-              <span style={{ fontSize: isMobile ? '22px' : '25px', lineHeight: 1, margin: '0 1px' }} role="img" aria-label="Maple Leaf">&#x1F341;</span>
-              <span style={{ color: '#38bdf8' }}>Radar</span>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0px', fontSize: isMobile ? '19px' : '22px', fontWeight: 800, letterSpacing: '-0.03em', color: '#f8fafc', lineHeight: 1 }}>
+                <span>TrueNorth</span>
+                <span style={{ fontSize: isMobile ? '22px' : '25px', lineHeight: 1, margin: '0 1px' }} role="img" aria-label="Maple Leaf">&#x1F341;</span>
+                <span style={{ color: '#38bdf8' }}>Radar</span>
+              </span>
+              <span style={{ fontSize: isMobile ? '10.5px' : '11.5px', fontWeight: 500, color: '#94a3b8', letterSpacing: '0.01em', lineHeight: 1.15 }}>
+                Real-Time Cyber, Outage &amp; Infrastructure Radar
+              </span>
             </span>
           </a>
 
@@ -1265,7 +1270,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       </section>
 
       <footer style={{ borderTop: '1px solid #1e293b', background: '#0f172a', padding: '20px', textAlign: 'center', fontSize: '13px', color: '#94a3b8' }}>
-        TrueNorthRadar — Public Cyber &amp; Infrastructure Situational Awareness • Created by Kapil Mehta
+        TrueNorthRadar — Real-Time Cyber, Outage &amp; Infrastructure Radar • Created by Kapil Mehta
       </footer>
 
       {modalOpen && (
