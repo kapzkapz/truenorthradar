@@ -932,7 +932,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
         {/* BOTH FLOATING MENUS STACKED VERTICALLY ON LEFT SIDE OF DESKTOP */}
         {!isMobile && (
-          <div style={{ position: 'absolute', top: '14px', left: '14px', zIndex: 35, width: '285px', maxHeight: 'calc(100% - 28px)', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto', paddingRight: '2px' }}>
+          <div style={{ position: 'absolute', top: '14px', left: '14px', zIndex: 35, width: '285px', maxHeight: 'calc(100% - 28px)', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto', overflowX: 'hidden', paddingRight: '2px' }}>
             {/* TOP LEFT FLOATING CARD: COMPACT REGIONS + MORE REGIONS EXPANDER */}
             {leftPanel === 'closed' ? (
               <button onClick={() => setLeftPanel('open')} style={{ padding: '8px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #38bdf8', color: '#f8fafc', fontSize: '12px', fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}>☰ Open Regions Menu</button>
@@ -987,14 +987,14 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                   </div>
                 </div>
                 {rightPanel === 'open' && (
-                  <div style={{ overflowY: 'auto', maxHeight: '340px', paddingRight: '2px' }}>
+                  <div style={{ overflowY: 'auto', overflowX: 'hidden', maxHeight: '340px', paddingRight: '2px' }}>
                     <div style={{ background: '#1e293b', padding: '8px', borderRadius: '7px', border: '1px solid #334155', marginBottom: '6px' }}>
                       <div style={{ marginBottom: '8px' }}>
                         <div style={{ fontSize: '12.5px', fontWeight: 800, letterSpacing: '0.02em', color: '#f8fafc', whiteSpace: 'nowrap', marginBottom: '6px', WebkitFontSmoothing: 'antialiased' }}>
                           REGIONAL INFRASTRUCTURE STATUS
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '6px 10px', borderRadius: '5px', background: riskInfo.color, color: '#090d16', fontSize: '11.5px', fontWeight: 800, whiteSpace: 'nowrap', lineHeight: 1.2 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', width: '100%', overflow: 'hidden' }}>
+                          <span style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '6px 6px', borderRadius: '5px', background: riskInfo.color, color: '#090d16', fontSize: '12px', fontWeight: 800, whiteSpace: 'nowrap', lineHeight: 1.2 }}>
                             {riskInfo.level} • {selectedRegion.threatScore}/100
                           </span>
                           <a
@@ -1003,10 +1003,10 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                               e.preventDefault()
                               document.getElementById('index-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                             }}
-                            title="Jump to How This Score Works"
-                            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '6px 10px', borderRadius: '5px', background: '#0284c7', color: '#ffffff', border: 'none', fontSize: '11.5px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', lineHeight: 1.2, cursor: 'pointer' }}
+                            title="Jump to Score Guide"
+                            style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '6px 9px', borderRadius: '5px', background: '#0284c7', color: '#ffffff', border: 'none', fontSize: '12px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', lineHeight: 1.2, cursor: 'pointer' }}
                           >
-                            How This Score Works ↓
+                            Score Guide ↓
                           </a>
                         </div>
                       </div>
