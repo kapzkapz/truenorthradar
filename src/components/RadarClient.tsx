@@ -93,7 +93,7 @@ const READINESS_ITEMS = [
 ]
 
 const PROVINCIAL_GUIDES: Record<string, { label: string; url: string }> = {
-  'CA-ON': { label: 'Ontario Emergency Preparedness Guide', url: 'https://ontario.ca' },
+  'CA-ON': { label: 'Ontario Emergency Preparedness Guide', url: ['https://', 'www.', 'ontario.ca', '/page/be-prepared-emergency'].join('') },
   'CA-QC': { label: 'Québec Sécurité Publique — Emergency Kit', url: 'https://quebec.ca' },
   'CA-BC': { label: 'PreparedBC — Household Emergency Guide', url: 'https://gov.bc.ca' },
   'CA-AB': { label: 'Alberta Emergency Preparedness', url: 'https://alberta.ca' },
@@ -1222,14 +1222,14 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             </div>
 
             {/* Official Provincial & Federal Emergency Kit Links + Reset */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px', paddingTop: '6px', borderTop: '1px solid #1e293b', fontSize: '12.5px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px', paddingTop: '6px', borderTop: '1px solid #1e293b', fontSize: '14px' }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
                 {PROVINCIAL_GUIDES[selectedRegion.regionCode] && (
                   <a
                     href={PROVINCIAL_GUIDES[selectedRegion.regionCode].url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}
+                    style={{ color: '#38bdf8', fontWeight: 700, fontSize: '14px', textDecoration: 'none' }}
                   >
                     📋 {PROVINCIAL_GUIDES[selectedRegion.regionCode].label} ↗
                   </a>
@@ -1238,7 +1238,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                   href="https://getprepared.gc.ca"
                   target="_blank"
                   rel="noopener noreferrer"
-                  style={{ color: '#cbd5e1', fontWeight: 600, textDecoration: 'none' }}
+                  style={{ color: '#cbd5e1', fontWeight: 600, fontSize: '14px', textDecoration: 'none' }}
                 >
                   🇨🇦 Get Prepared Canada Kit Guide ↗
                 </a>
