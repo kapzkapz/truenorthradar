@@ -989,22 +989,26 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                 {rightPanel === 'open' && (
                   <div style={{ overflowY: 'auto', maxHeight: '340px', paddingRight: '2px' }}>
                     <div style={{ background: '#1e293b', padding: '8px', borderRadius: '7px', border: '1px solid #334155', marginBottom: '6px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '6px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 800, color: '#f8fafc' }}>REGIONAL INFRASTRUCTURE STATUS: {selectedRegion.threatScore}/100</span>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '4px', background: riskInfo.color, color: '#090d16', whiteSpace: 'nowrap' }}>{riskInfo.level}</span>
-                      <a
-                        href="#index-guide"
-                        onClick={(e) => {
-                          e.preventDefault()
-                          document.getElementById('index-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                        }}
-                        title="Jump to How This Score Works"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '10.5px', fontWeight: 700, padding: '2px 7px', borderRadius: '4px', background: '#090d16', border: '1px solid #38bdf8', color: '#38bdf8', textDecoration: 'none', whiteSpace: 'nowrap', cursor: 'pointer' }}
-                      >
-                        How This Score Works ↓
-                      </a>
-                    </div>
+                      <div style={{ marginBottom: '8px' }}>
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, letterSpacing: '0.02em', color: '#f8fafc', whiteSpace: 'nowrap', marginBottom: '6px', WebkitFontSmoothing: 'antialiased' }}>
+                          REGIONAL INFRASTRUCTURE STATUS
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '6px 10px', borderRadius: '5px', background: riskInfo.color, color: '#090d16', fontSize: '11.5px', fontWeight: 800, whiteSpace: 'nowrap', lineHeight: 1.2 }}>
+                            {riskInfo.level} • {selectedRegion.threatScore}/100
+                          </span>
+                          <a
+                            href="#index-guide"
+                            onClick={(e) => {
+                              e.preventDefault()
+                              document.getElementById('index-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                            }}
+                            title="Jump to How This Score Works"
+                            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '6px 10px', borderRadius: '5px', background: '#0284c7', color: '#ffffff', border: 'none', fontSize: '11.5px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', lineHeight: 1.2, cursor: 'pointer' }}
+                          >
+                            How This Score Works ↓
+                          </a>
+                        </div>
                       </div>
                       {[{ l: 'Telecom', v: selectedRegion.telecomStatus }, { l: 'Supply Chain', v: selectedRegion.supplyChainStatus }, { l: 'Power/Water', v: selectedRegion.powerWaterStatus }, { l: 'Healthcare', v: selectedRegion.healthcareStatus }].map((r) => (
                         <div key={r.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid #334155', fontSize: '11.5px' }}>
