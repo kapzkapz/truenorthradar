@@ -179,6 +179,25 @@ function getCountryGuidance(regionCode: string, regionName: string) {
     ],
   }
 }
+function CanadaFlagIcon({ width = 20, height = 13 }: { width?: number; height?: number }) {
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox="0 0 24 15"
+      style={{ borderRadius: '2px', border: '1px solid #475569', flexShrink: 0, display: 'inline-block', verticalAlign: 'middle' }}
+      aria-label="Canada Flag"
+    >
+      <rect width="24" height="15" fill="#ffffff" />
+      <rect width="6" height="15" fill="#d80621" />
+      <rect x="18" width="6" height="15" fill="#d80621" />
+      <path
+        d="M12 2.4L13.1 5.2L15.6 4.7L14.5 7.2L16.3 8.5L13.6 9.3L13.9 11.1H12.4V13.2H11.6V11.1H10.1L10.4 9.3L7.7 8.5L9.5 7.2L8.4 4.7L10.9 5.2Z"
+        fill="#d80621"
+      />
+    </svg>
+  )
+}
 function ProvincialFlagIcon({ code }: { code: string }) {
   const norm = (code || '').trim().toUpperCase()
   const s: React.CSSProperties = { borderRadius: '2px', border: '1px solid #475569', flexShrink: 0, display: 'inline-block', verticalAlign: 'middle' }
@@ -892,7 +911,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                 <a href="/about" style={{ color: '#38bdf8', textDecoration: 'none' }}>👤 Founder &amp; Creator</a>
               </nav>
               <div style={{ display: 'flex', gap: '7px', alignItems: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                <button onClick={() => resetCamera('Canada')} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #334155', background: viewScope === 'Canada' ? '#0284c7' : '#1e293b', color: '#fff', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}>🇨🇦 Canada</button>
+                <button onClick={() => resetCamera('Canada')} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #334155', background: viewScope === 'Canada' ? '#0284c7' : '#1e293b', color: '#fff', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><CanadaFlagIcon width={18} height={12} /><span>Canada</span></span></button>
                 <button onClick={() => resetCamera('Global')} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #334155', background: viewScope === 'Global' ? '#0284c7' : '#1e293b', color: '#fff', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}>🌍 Global</button>
                 <a href="/admin" style={{ padding: '6px 11px', fontSize: '12px', color: '#cbd5e1', textDecoration: 'none', border: '1px solid #334155', borderRadius: '6px', background: '#1e293b' }}>Admin ↗</a>
               </div>
@@ -908,7 +927,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             <a href="#preparedness" onClick={() => setMobileMenuOpen(false)} style={{ color: '#94a3b8', textDecoration: 'none' }}>🛡️ Citizen Guide</a>
             <a href="/about" style={{ color: '#38bdf8', textDecoration: 'none' }}>👤 Founder &amp; Creator</a>
             <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
-              <button onClick={() => { resetCamera('Canada'); setMobileMenuOpen(false) }} style={{ flex: 1, padding: '7px', borderRadius: '6px', border: '1px solid #334155', background: viewScope === 'Canada' ? '#0284c7' : '#1e293b', color: '#fff', fontSize: '12px', fontWeight: 600 }}>🇨🇦 Canada</button>
+              <button onClick={() => { resetCamera('Canada'); setMobileMenuOpen(false) }} style={{ flex: 1, padding: '7px', borderRadius: '6px', border: '1px solid #334155', background: viewScope === 'Canada' ? '#0284c7' : '#1e293b', color: '#fff', fontSize: '12px', fontWeight: 600 }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><CanadaFlagIcon width={18} height={12} /><span>Canada</span></span></button>
               <button onClick={() => { resetCamera('Global'); setMobileMenuOpen(false) }} style={{ flex: 1, padding: '7px', borderRadius: '6px', border: '1px solid #334155', background: viewScope === 'Global' ? '#0284c7' : '#1e293b', color: '#fff', fontSize: '12px', fontWeight: 600 }}>🌍 Global</button>
               <a href="/admin" style={{ padding: '7px 12px', fontSize: '12px', color: '#cbd5e1', textDecoration: 'none', border: '1px solid #334155', borderRadius: '6px', background: '#1e293b' }}>Admin ↗</a>
             </div>
@@ -950,7 +969,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         <div style={{ padding: '10px 12px', background: '#0b1120', borderBottom: '1px solid #1e293b', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div style={{ background: '#0f172a', border: '1px solid #334155', borderRadius: '8px', padding: '10px' }}>
             <div onClick={() => setLeftPanel(leftPanel === 'open' ? 'minimized' : 'open')} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
-              <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8' }}>🇨🇦 REGIONS ({selectedRegion.name}) {autoDetected ? '• Auto-Detected' : ''}</span>
+              <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><CanadaFlagIcon /><span>REGIONS</span></span> ({selectedRegion.name}) {autoDetected ? '• Auto-Detected' : ''}</span>
               <span style={{ fontSize: '12px', color: '#cbd5e1', fontWeight: 700 }}>{leftPanel === 'open' ? '▲ Hide' : '▼ Select'}</span>
             </div>
             {leftPanel === 'open' && (
@@ -1239,7 +1258,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             ) : (
               <aside style={{ background: 'rgba(15, 23, 42, 0.93)', backdropFilter: 'blur(8px)', border: '1px solid #334155', borderRadius: '10px', padding: '8px', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: leftPanel === 'open' ? '8px' : 0 }}>
-                  <span style={{ fontSize: '14px', fontWeight: 800, color: '#38bdf8' }}>🇨🇦 REGIONS {autoDetected ? '(AUTO-DETECTED)' : ''}</span>
+                  <span style={{ fontSize: '14px', fontWeight: 800, color: '#38bdf8' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><CanadaFlagIcon /><span>REGIONS</span></span> {autoDetected ? '(AUTO-DETECTED)' : ''}</span>
                   <div style={{ display: 'flex', gap: '4px' }}>
                     <button onClick={() => setLeftPanel(leftPanel === 'minimized' ? 'open' : 'minimized')} title="Minimize" style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer' }}>{leftPanel === 'minimized' ? '+' : '−'}</button>
                     <button onClick={() => setLeftPanel('closed')} title="Close" style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer', fontSize: '14px' }}>✕</button>
@@ -1424,7 +1443,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               {/* CATEGORY 1: FEDERAL ADVISORIES */}
               <div style={{ background: '#090d16', border: '1px solid #1e293b', borderRadius: '10px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#38bdf8', letterSpacing: '0.04em', borderBottom: '1px solid #1e293b', paddingBottom: '8px' }}>
-                  {regionFlags.countryFlag} {regionFlags.countryLabel} ADVISORIES
+                  {regionFlags.isCanadianProvince ? <CanadaFlagIcon width={22} height={14} /> : regionFlags.countryFlag} {regionFlags.countryLabel} ADVISORIES
                 </div>
                 {filteredIncidents.filter((i) => i.isOfficialGov && i.govLevel !== 'provincial').length > 0 ? (
                   filteredIncidents
@@ -1454,7 +1473,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
                     {regionFlags.isCanadianProvince ? (
                       <>
-                        <span>🇨🇦</span>
+                        <CanadaFlagIcon width={22} height={14} />
                         <ProvincialFlagIcon code={selectedRegion.regionCode} />
                       </>
                     ) : (

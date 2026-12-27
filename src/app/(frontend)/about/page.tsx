@@ -679,7 +679,7 @@ export default function AboutFounderPage() {
                 color: '#f8fafc',
               }}
             >
-              🇨🇦 About This Website — Why I Built TrueNorthRadar
+              <svg width="24" height="15" viewBox="0 0 24 15" style={{ borderRadius: '2px', border: '1px solid #475569', display: 'inline-block', verticalAlign: 'middle', marginRight: '8px' }} aria-label="Canada Flag"><rect width="24" height="15" fill="#ffffff" /><rect width="6" height="15" fill="#d80621" /><rect x="18" width="6" height="15" fill="#d80621" /><path d="M12 2.4L13.1 5.2L15.6 4.7L14.5 7.2L16.3 8.5L13.6 9.3L13.9 11.1H12.4V13.2H11.6V11.1H10.1L10.4 9.3L7.7 8.5L9.5 7.2L8.4 4.7L10.9 5.2Z" fill="#d80621" /></svg> About This Website — Why I Built TrueNorthRadar
             </h2>
             <p
               style={{
