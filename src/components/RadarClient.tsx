@@ -1189,6 +1189,11 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       {/* OFFICIAL NATIONAL & REGIONAL AGENCY TELEMETRY (DIRECTLY BELOW MAP, ABOVE STATUS GUIDE) */}
       <section style={{ maxWidth: '1140px', margin: '0 auto', padding: '20px 20px 0 20px' }}>
         {/* DEDICATED OFFICIAL GOVERNMENT & MINISTRY ALERTS CARD (DIRECTLY AFTER 4 BENEFIT CARDS) */}
+        
+      </section>
+
+      {/* COMPACT REGIONAL INFRASTRUCTURE STATUS EXPLANATION */}
+      <section style={{ maxWidth: '1140px', margin: '0 auto', padding: '20px 20px 0 20px' }}>
         <div
           id="ministry-alerts"
           style={{
@@ -1324,7 +1329,6 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         </div>
       </section>
 
-      {/* COMPACT REGIONAL INFRASTRUCTURE STATUS EXPLANATION */}
       <section id="index-guide" style={{ maxWidth: '1140px', margin: '0 auto', padding: '20px 20px 0 20px', scrollMarginTop: '72px' }}>
         <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '16px 20px' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px', marginBottom: '6px' }}>
