@@ -50,6 +50,8 @@ const EXTRA_REGION_PRESETS: RegionItem[] = [
   { id: 'kr', regionCode: 'KR', name: 'South Korea', regionGroup: 'Asia-Pacific', lat: 37.5665, lng: 126.978, threatScore: 35, emergencyStatus: 'normal', telecomStatus: 'normal', supplyChainStatus: 'normal', powerWaterStatus: 'normal', healthcareStatus: 'normal', briefingSummary: 'Monitoring high-speed fiber backbones, semiconductor logistics, and power grids.' },
   { id: 'au', regionCode: 'AU', name: 'Australia', regionGroup: 'Oceania', lat: -33.8688, lng: 151.2093, threatScore: 34, emergencyStatus: 'normal', telecomStatus: 'normal', supplyChainStatus: 'normal', powerWaterStatus: 'normal', healthcareStatus: 'normal', briefingSummary: 'Monitoring Australian national telecom networks, energy grids, and Indo-Pacific submarine cables.' },
   { id: 'nz', regionCode: 'NZ', name: 'New Zealand', regionGroup: 'Oceania', lat: -41.2865, lng: 174.7762, threatScore: 28, emergencyStatus: 'normal', telecomStatus: 'normal', supplyChainStatus: 'normal', powerWaterStatus: 'normal', healthcareStatus: 'normal', briefingSummary: 'Monitoring New Zealand national power transmission, fiber links, and emergency civil defence.' },
+  { id: 'au', regionCode: 'AU', name: 'Australia', regionGroup: 'Oceania', lat: -33.8688, lng: 151.2093, threatScore: 34, emergencyStatus: 'normal', telecomStatus: 'normal', supplyChainStatus: 'normal', powerWaterStatus: 'normal', healthcareStatus: 'normal', briefingSummary: 'Monitoring Australian national telecom networks, energy grids, and Indo-Pacific submarine cables.' },
+  { id: 'nz', regionCode: 'NZ', name: 'New Zealand', regionGroup: 'Oceania', lat: -41.2865, lng: 174.7762, threatScore: 28, emergencyStatus: 'normal', telecomStatus: 'normal', supplyChainStatus: 'normal', powerWaterStatus: 'normal', healthcareStatus: 'normal', briefingSummary: 'Monitoring New Zealand national power transmission, fiber links, and emergency civil defence.' },
 ]
 
 const FALLBACK_REGIONS: RegionItem[] = [
@@ -756,11 +758,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     let cancelled = false
     setLoadingRegionalNews(true)
     setTickerIdx(0)
-    const params = new URLSearchParams({
-      regionCode: viewScope === 'Global' && selectedRegion.regionCode.startsWith('CA-') ? 'GLOBAL' : selectedRegion.regionCode,
-      regionName: viewScope === 'Global' && selectedRegion.regionCode.startsWith('CA-') ? 'Global' : selectedRegion.name,
-      _t: String(Date.now()),
-    })
+    const isGlobalScope = viewScope === 'Global'; const params = new URLSearchParams({ regionCode: isGlobalScope ? 'GLOBAL' : selectedRegion.regionCode, regionName: isGlobalScope ? 'Global' : selectedRegion.name, _t: String(Date.now()) })
     fetch(`/api/news?${params.toString()}`, { cache: 'no-store' })
       .then((res) => res.json())
       .then((data: { items?: IncidentItem[] }) => {
@@ -782,15 +780,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const [tickerPaused, setTickerPaused] = useState<boolean>(false)
 
   const geoFilteredIncidents = useMemo(() => {
-    const liveForExactRegion = liveRegionalItems.filter(
-      (inc) => inc.regionCode === selectedRegion.regionCode
-    )
-    const storedForExactRegion = relevantIncidents.filter(
-      (inc) =>
-        inc.regionCode === selectedRegion.regionCode &&
-        (activeFilter === 'all' || inc.category === activeFilter)
-    )
-    const combined = [...liveForExactRegion, ...storedForExactRegion]
+    const isGlobalMode = viewScope === 'Global'; const countryPrefix = selectedRegion.regionCode.includes('-') ? selectedRegion.regionCode.split('-')[0] : selectedRegion.regionCode; const topicMatch = (inc: IncidentItem) => { if (activeFilter === 'all') return true; const t = (inc.title + ' ' + inc.category + ' ' + (inc.sourceFeed || '')).toLowerCase(); if (activeFilter === 'cyber') return inc.category === 'ddos' || t.includes('cyber') || t.includes('ransomware') || t.includes('malware'); if (activeFilter === 'outage') return inc.category === 'outage' || t.includes('outage') || t.includes('power') || t.includes('grid') || t.includes('internet'); if (activeFilter === 'emergency') return inc.category === 'emergency' || Boolean(inc.isOfficialGov); if (activeFilter === 'supply_chain') return inc.category === 'supply_chain' || t.includes('supply') || t.includes('port') || t.includes('transit'); return inc.category === activeFilter; }; const combined = [...liveRegionalItems, ...relevantIncidents].filter((inc) => { if (!topicMatch(inc)) return false; if (isGlobalMode) return true; if (selectedRegion.regionCode.includes('-')) return inc.regionCode === selectedRegion.regionCode || inc.regionCode === countryPrefix || inc.regionCode.startsWith(countryPrefix + '-'); return inc.regionCode === selectedRegion.regionCode || inc.regionCode.startsWith(selectedRegion.regionCode + '-'); })
     const seen = new Set<string>()
     return combined.filter((item) => {
       const normalized = plainEnglishHeadline(item.title)
@@ -1469,7 +1459,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                 </div>
                 {rightPanel === 'open' && (
                   <div style={{ overflowY: 'visible', overflowX: 'hidden', paddingRight: '2px' }}>
-                    <div style={{ background: '#1e293b', padding: '8px', borderRadius: '7px', border: '1px solid #334155', marginBottom: '6px' }}>
+                    <div style={{ background: '#1e293b', padding: '5px 8px', borderRadius: '7px', border: '1px solid #334155', marginBottom: '5px' }}>
                       <div style={{ marginBottom: '8px' }}>
                         <div style={{ fontSize: '14px', fontWeight: 800, letterSpacing: '0.02em', color: '#f8fafc', whiteSpace: 'nowrap', marginBottom: '6px', WebkitFontSmoothing: 'antialiased' }}>
                           REGIONAL INFRASTRUCTURE STATUS
@@ -1500,7 +1490,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                      <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#94a3b8' }}>VERIFIED FEED ({filteredIncidents.length})</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}><div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px' }}>{['all','cyber','outage','emergency','supply_chain'].map((t) => (<button key={t} onClick={() => setActiveFilter(t)} style={{ padding: '2px 6px', borderRadius: '4px', border: '1px solid #334155', background: activeFilter === t ? '#0284c7' : '#090d16', color: '#fff', fontSize: '10.5px', fontWeight: 700, cursor: 'pointer' }}>{t === 'all' ? 'All' : t === 'supply_chain' ? 'Supply' : t[0].toUpperCase() + t.slice(1)}</button>))}</div><span style={{ fontSize: '11.5px', fontWeight: 700, color: '#94a3b8' }}>{viewScope === 'Global' ? 'GLOBAL ALERTS' : 'REGIONAL FEED'} ({filteredIncidents.length})</span></div>
                       <div style={{ display: 'flex', gap: '4px' }}>
                         <button onClick={() => setTrustedOnly(true)} style={{ padding: '2px 6px', borderRadius: '4px', border: '1px solid #334155', background: trustedOnly ? '#0284c7' : '#1e293b', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>🛡️ Trusted</button>
                         <button onClick={() => setTrustedOnly(false)} style={{ padding: '2px 6px', borderRadius: '4px', border: '1px solid #334155', background: !trustedOnly ? '#0284c7' : '#1e293b', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>All</button>
