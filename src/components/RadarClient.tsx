@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { geoMercator, geoNaturalEarth1, geoOrthographic, geoPath } from 'd3-geo'
+import { geoInterpolate, geoMercator, geoNaturalEarth1, geoOrthographic, geoPath } from 'd3-geo'
 import * as topojson from 'topojson-client'
 import worldAtlas from 'world-atlas/countries-110m.json'
 
@@ -174,19 +174,19 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   }, [])
 
   const projection = useMemo(() => {
-    const centerX = isMobile ? 500 : 620
+    const centerX = isMobile ? 500 : 585
     if (mapMode === 'globe') {
       return geoOrthographic()
-        .scale((viewScope === 'Canada' ? 280 : 205) * zoomLevel)
+        .scale((viewScope === 'Canada' ? 255 : 210) * zoomLevel)
         .translate([centerX + panOffset.x, 260 + panOffset.y])
         .rotate([globeYaw, globePitch])
         .clipAngle(90)
     }
     return geoNaturalEarth1()
-      .scale((viewScope === 'Canada' ? 490 : 175) * zoomLevel)
+      .scale((viewScope === 'Canada' ? 470 : 175) * zoomLevel)
       .translate([
-        (viewScope === 'Canada' ? centerX + 460 : centerX) + panOffset.x,
-        (viewScope === 'Canada' ? 600 : 260) + panOffset.y,
+        (viewScope === 'Canada' ? centerX + 430 : centerX) + panOffset.x,
+        (viewScope === 'Canada' ? 585 : 260) + panOffset.y,
       ])
   }, [mapMode, viewScope, zoomLevel, panOffset, globeYaw, globePitch, isMobile])
 
@@ -404,7 +404,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     if (mapMode === 'street') {
       const peerHubs = regions
         .filter((r) => r.regionCode !== selectedRegion.regionCode && ['US', 'GB', 'DE', 'JP', 'IN', 'CN', 'BR', 'CA-BC', 'CA-QC'].includes(r.regionCode))
-        .slice(0, 5)
+        .slice(0, 6)
       const sPt = streetProjection([selectedRegion.lng, selectedRegion.lat])
       if (!sPt) return null
       const [x1, y1] = sPt
@@ -435,49 +435,70 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       })
     }
 
-    const waveSources =
-      filteredIncidents.length > 0
-        ? filteredIncidents.map((inc, idx) => {
-            const fallbackHubs: Array<[number, number]> = [
-              [-0.1278, 51.5074],
-              [13.405, 52.52],
-              [139.6503, 35.6762],
-              [-74.006, 40.7128],
-              [77.209, 28.6139],
-            ]
-            const fb = fallbackHubs[idx % fallbackHubs.length]
-            const validSrc =
-              inc.sourceLng !== undefined &&
-              inc.sourceLat !== undefined &&
-              (inc.sourceLng !== selectedRegion.lng || inc.sourceLat !== selectedRegion.lat)
-            return {
-              id: inc.id,
-              sLng: validSrc ? inc.sourceLng! : fb[0],
-              sLat: validSrc ? inc.sourceLat! : fb[1],
-              tLng: inc.targetLng ?? selectedRegion.lng,
-              tLat: inc.targetLat ?? selectedRegion.lat,
-              category: inc.category,
-            }
-          })
-        : [
-            { id: 'telemetry-1', sLng: -0.1278, sLat: 51.5074, tLng: selectedRegion.lng, tLat: selectedRegion.lat, category: 'ddos' },
-            { id: 'telemetry-2', sLng: 13.405, sLat: 52.52, tLng: selectedRegion.lng, tLat: selectedRegion.lat, category: 'outage' },
-            { id: 'telemetry-3', sLng: 139.6503, sLat: 35.6762, tLng: selectedRegion.lng, tLat: selectedRegion.lat, category: 'supply_chain' },
-          ]
+    // 6 omni-directional radar origins surrounding the selected location (NW, N, NE, SE, S, SW)
+    const directionalOffsets: Array<{ dLng: number; dLat: number; cat: string }> = [
+      { dLng: -38, dLat: 16, cat: 'ddos' },
+      { dLng: 0, dLat: 24, cat: 'emergency' },
+      { dLng: 42, dLat: 15, cat: 'outage' },
+      { dLng: 46, dLat: -16, cat: 'supply_chain' },
+      { dLng: -6, dLat: -26, cat: 'outage' },
+      { dLng: -44, dLat: -14, cat: 'ddos' },
+    ]
 
-    return waveSources.map((w) => {
+    const wrapLng = (lng: number) => ((((lng + 180) % 360) + 360) % 360) - 180
+    const clampLat = (lat: number) => Math.max(-75, Math.min(78, lat))
+
+    const directionalSources = directionalOffsets.map((off, idx) => {
+      const inc = filteredIncidents[idx]
+      const sLng = wrapLng(selectedRegion.lng + off.dLng)
+      const sLat = clampLat(selectedRegion.lat + off.dLat)
+      return {
+        id: inc ? `${inc.id}-dir-${idx}` : `dir-${selectedRegion.regionCode}-${idx}`,
+        sLng,
+        sLat,
+        tLng: selectedRegion.lng,
+        tLat: selectedRegion.lat,
+        category: inc?.category || off.cat,
+      }
+    })
+
+    return directionalSources.map((w) => {
+      const c = w.category === 'emergency' ? '#ef4444' : w.category === 'outage' ? '#f97316' : '#38bdf8'
+
+      if (mapMode === 'globe') {
+        const interp = geoInterpolate([w.sLng, w.sLat], [w.tLng, w.tLat])
+        const coords = [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => interp(t))
+        const pathD = pathGenerator({ type: 'LineString', coordinates: coords } as never)
+        const sPt = projection([w.sLng, w.sLat])
+        const tPt = projection([w.tLng, w.tLat])
+        if (!pathD) return null
+        return (
+          <g key={w.id}>
+            <path d={pathD} fill="none" stroke={c} strokeWidth="2.1" className="tnr-wave-arc">
+              <animate attributeName="stroke-dashoffset" from="36" to="0" dur="1.1s" repeatCount="indefinite" />
+            </path>
+            {sPt && <circle cx={sPt[0]} cy={sPt[1]} r="3" fill="#94a3b8" stroke="#ffffff" strokeWidth="0.8" />}
+            {tPt && (
+              <circle cx={tPt[0]} cy={tPt[1]} r="4.5" fill={c}>
+                <animate attributeName="opacity" values="1;0.25;1" dur="1.3s" repeatCount="indefinite" />
+              </circle>
+            )}
+          </g>
+        )
+      }
+
       const sPt = projection([w.sLng, w.sLat])
       const tPt = projection([w.tLng, w.tLat])
       if (!sPt || !tPt) return null
       const [x1, y1] = sPt
       const [x2, y2] = tPt
-      const c = w.category === 'emergency' ? '#ef4444' : w.category === 'outage' ? '#f97316' : '#38bdf8'
+      const lift = Math.max(24, Math.abs(x2 - x1) * 0.18)
       return (
         <g key={w.id}>
-          <path d={`M ${x1} ${y1} Q ${(x1 + x2) / 2} ${Math.min(y1, y2) - 42} ${x2} ${y2}`} fill="none" stroke={c} strokeWidth="2.2" className="tnr-wave-arc">
+          <path d={`M ${x1} ${y1} Q ${(x1 + x2) / 2} ${Math.min(y1, y2) - lift} ${x2} ${y2}`} fill="none" stroke={c} strokeWidth="2.1" className="tnr-wave-arc">
             <animate attributeName="stroke-dashoffset" from="36" to="0" dur="1.1s" repeatCount="indefinite" />
           </path>
-          <circle cx={x1} cy={y1} r="3.2" fill="#94a3b8" stroke="#ffffff" strokeWidth="0.8" />
+          <circle cx={x1} cy={y1} r="3" fill="#94a3b8" stroke="#ffffff" strokeWidth="0.8" />
           <circle cx={x2} cy={y2} r="4.5" fill={c}>
             <animate attributeName="opacity" values="1;0.25;1" dur="1.3s" repeatCount="indefinite" />
           </circle>
@@ -592,7 +613,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       <div
         onMouseEnter={() => setTickerPaused(true)}
         onMouseLeave={() => setTickerPaused(false)}
-        style={{ display: 'flex', alignItems: 'stretch', background: '#0c1322', borderBottom: '1px solid #1e293b', minHeight: isMobile ? '54px' : '38px', height: isMobile ? 'auto' : '38px', overflow: 'hidden', fontSize: isMobile ? '12.5px' : '13px' }}
+        style={{ display: 'flex', alignItems: 'stretch', background: '#0c1322', borderBottom: '1px solid #1e293b', minHeight: isMobile ? '56px' : '38px', height: isMobile ? 'auto' : '38px', overflow: isMobile ? 'visible' : 'hidden', fontSize: isMobile ? '12.5px' : '13px' }}
       >
         <div style={{ background: 'rgba(239, 68, 68, 0.16)', borderRight: '1px solid rgba(239, 68, 68, 0.35)', borderLeft: '3px solid #ef4444', color: '#fecaca', fontWeight: 700, padding: isMobile ? '8px 10px' : '0 12px', display: 'flex', alignItems: 'center', gap: '6px', letterSpacing: '0.04em', flexShrink: 0 }}>
           <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#ef4444' }} />
@@ -602,14 +623,14 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           {tickerItems.length > 0 && (() => {
             const current = tickerItems[tickerIdx % tickerItems.length]
             return (
-              <div key={current.id + '-' + tickerIdx} className="tnr-headline-stage" style={{ display: isMobile ? '-webkit-box' : 'inline-flex', WebkitLineClamp: isMobile ? 2 : undefined, WebkitBoxOrient: isMobile ? 'vertical' : undefined, alignItems: 'center', gap: '8px', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap', lineHeight: isMobile ? 1.35 : 1.2 }}>
+              <div key={current.id + '-' + tickerIdx} className="tnr-headline-stage" style={{ display: isMobile ? 'block' : 'inline-flex', alignItems: 'center', gap: '8px', width: '100%', maxWidth: '100%', overflow: isMobile ? 'visible' : 'hidden', textOverflow: isMobile ? 'clip' : 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap', wordBreak: 'break-word', lineHeight: isMobile ? 1.4 : 1.2 }}>
                 <span style={{ color: '#38bdf8', fontWeight: 700, fontSize: '11.5px', flexShrink: 0 }}>[{current.tag}]</span>
                 {current.url ? (
-                  <a href={current.url} target="_blank" rel="noopener noreferrer" style={{ color: '#f1f5f9', textDecoration: 'none', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap' }}>
+                  <a href={current.url} target="_blank" rel="noopener noreferrer" style={{ color: '#f1f5f9', textDecoration: 'none', fontWeight: 500, overflow: isMobile ? 'visible' : 'hidden', textOverflow: isMobile ? 'clip' : 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap', wordBreak: 'break-word' }}>
                     {current.text} ↗
                   </a>
                 ) : (
-                  <span style={{ color: '#f1f5f9', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap' }}>{current.text}</span>
+                  <span style={{ color: '#f1f5f9', fontWeight: 500, overflow: isMobile ? 'visible' : 'hidden', textOverflow: isMobile ? 'clip' : 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap', wordBreak: 'break-word' }}>{current.text}</span>
                 )}
               </div>
             )
@@ -738,7 +759,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               pointerRef.current.dragging = false
               pinchDistRef.current = null
             }}
-            style={{ width: '100%', height: '100%', touchAction: 'none', cursor: 'grab', background: '#070d19' }}
+            style={{ width: '100%', height: '100%', touchAction: 'pan-y', cursor: 'grab', background: '#070d19' }}
             preserveAspectRatio="xMidYMid meet"
           >
             <defs>
@@ -846,11 +867,11 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               pinchDistRef.current = null
               setIsHovered(false)
             }}
-            style={{ width: '100%', height: '100%', touchAction: 'none', cursor: 'grab' }}
+            style={{ width: '100%', height: '100%', touchAction: 'pan-y', cursor: 'grab' }}
             preserveAspectRatio="xMidYMid meet"
           >
             <rect width="1000" height="520" fill="#060911" />
-            {mapMode === 'globe' && <circle cx={(isMobile ? 500 : 620) + panOffset.x} cy={260 + panOffset.y} r={(viewScope === 'Canada' ? 280 : 205) * zoomLevel} fill="#0b1324" stroke="#1e293b" strokeWidth="1.5" />}
+            {mapMode === 'globe' && <circle cx={(isMobile ? 500 : 585) + panOffset.x} cy={260 + panOffset.y} r={(viewScope === 'Canada' ? 255 : 210) * zoomLevel} fill="#0b1324" stroke="#1e293b" strokeWidth="1.5" />}
             <g fill="#162238" stroke="#2d4369" strokeWidth="0.9">
               {countries.map((f, i) => {
                 const d = pathGenerator(f as never)
