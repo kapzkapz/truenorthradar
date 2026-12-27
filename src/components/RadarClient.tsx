@@ -729,7 +729,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       )}
 
       {/* CENTERED FULL-VIEWPORT INTERACTIVE MAP */}
-      <section id="radar" style={{ position: 'relative', width: '100%', height: isMobile ? '460px' : 'calc(100vh - 96px)', minHeight: '460px', overflow: 'hidden', background: '#060911', borderBottom: '1px solid #1e293b' }}>
+      <section id="radar" style={{ position: 'relative', width: '100%', height: isMobile ? '460px' : (showMoreRegions ? '850px' : 'calc(100vh - 96px)'), minHeight: isMobile ? '460px' : (showMoreRegions ? '850px' : '460px'), overflow: 'hidden', background: '#060911', borderBottom: '1px solid #1e293b' }}>
         <div style={{ position: 'absolute', top: '12px', left: isMobile ? '50%' : 'calc(50% + 120px)', transform: 'translateX(-50%)', zIndex: 30, display: 'flex', gap: '4px', background: 'rgba(15, 23, 42, 0.94)', padding: '4px', borderRadius: '8px', border: '1px solid #334155', whiteSpace: 'nowrap' }}>
           {[
             { id: 'vector', label: '🗺️ 2D Vector' },
@@ -962,7 +962,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                       </button>
                     )}
                     {showMoreRegions && (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '3px', marginTop: '5px' }}>
+                      <div style={{ maxHeight: '180px', overflowY: 'auto', overflowX: 'hidden', marginTop: '6px', paddingRight: '4px', borderTop: '1px solid #1e293b', paddingTop: '4px' }}>
                         {extraRegions.map((reg) => (
                           <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '3px', padding: '3px 5px', borderRadius: '4px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'rgba(9, 13, 22, 0.55)', border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent', fontSize: '11px', overflow: 'hidden' }}>
                             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '').replace('Newfoundland & Labrador', 'Nfld').replace('Northwest Territories', 'NWT').replace('Prince Edward Island', 'PEI').replace('United Kingdom', 'UK').replace('South Korea', 'S. Korea').replace('Saskatchewan', 'Sask.').replace('New Brunswick', 'N.B.').replace('Nova Scotia', 'N.S.')}</span>
