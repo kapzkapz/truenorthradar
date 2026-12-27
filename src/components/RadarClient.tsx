@@ -716,10 +716,16 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                   <p style={{ fontSize: '12px', color: '#e2e8f0', margin: '8px 0', lineHeight: 1.45 }}>{selectedRegion.briefingSummary}</p>
                   <button onClick={() => setModalOpen(true)} style={{ width: '100%', padding: '7px', background: '#0284c7', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 700, cursor: 'pointer', fontSize: '12px' }}>Full Briefing &amp; Guidance ↗</button>
                 </div>
+                {loadingRegionalNews && filteredIncidents.length === 0 && (
+                  <div style={{ padding: '10px', fontSize: '13px', color: '#94a3b8' }}>Loading latest reports for {selectedRegion.name}...</div>
+                )}
                 {filteredIncidents.map((item) => (
-                  <div key={item.id} style={{ padding: '8px', background: '#090d16', border: '1px solid #1e293b', borderRadius: '6px', marginBottom: '6px', fontSize: '12px' }}>
-                    <div style={{ color: '#38bdf8', fontSize: '10px', fontWeight: 700 }}>[{item.regionCode}] • {item.sourceFeed}</div>
-                    <div style={{ fontWeight: 600 }}>{plainEnglishHeadline(item.title)}</div>
+                  <div key={item.id} style={{ padding: '10px 11px', background: '#090d16', border: '1px solid #1e293b', borderRadius: '7px', marginBottom: '8px' }}>
+                    <div style={{ color: '#38bdf8', fontSize: '11px', fontWeight: 700, marginBottom: '4px', wordBreak: 'break-word' }}>[{item.regionCode}] • {item.sourceFeed}</div>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#f1f5f9', lineHeight: 1.45, wordBreak: 'break-word' }}>{plainEnglishHeadline(item.title)}</div>
+                    {item.externalUrl && (
+                      <a href={item.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '5px', fontSize: '12px', color: '#38bdf8', textDecoration: 'none', fontWeight: 600 }}>Read Official Report ↗</a>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1028,13 +1034,16 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                       </div>
                     </div>
 
+                    {loadingRegionalNews && filteredIncidents.length === 0 && (
+                      <div style={{ padding: '8px', fontSize: '12.5px', color: '#94a3b8' }}>Loading latest reports for {selectedRegion.name}...</div>
+                    )}
                     {filteredIncidents.map((item) => (
-                      <div key={item.id} style={{ padding: '8px', background: '#090d16', border: '1px solid #1e293b', borderRadius: '6px', marginBottom: '6px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: '#38bdf8', marginBottom: '3px' }}>
-                          <span>[{item.regionCode}]</span><span>{item.sourceFeed}</span>
+                      <div key={item.id} style={{ padding: '9px 10px', background: '#090d16', border: '1px solid #1e293b', borderRadius: '7px', marginBottom: '7px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '11px', color: '#38bdf8', fontWeight: 700, marginBottom: '4px' }}>
+                          <span>[{item.regionCode}]</span><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.sourceFeed}</span>
                         </div>
-                        <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#f1f5f9', lineHeight: 1.4 }}>{plainEnglishHeadline(item.title)}</div>
-                        {item.externalUrl && <a href={item.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '3px', fontSize: '10.5px', color: '#38bdf8', textDecoration: 'none' }}>Read Official Report ↗</a>}
+                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#f1f5f9', lineHeight: 1.45, wordBreak: 'break-word' }}>{plainEnglishHeadline(item.title)}</div>
+                        {item.externalUrl && <a href={item.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '4px', fontSize: '11.5px', color: '#38bdf8', textDecoration: 'none', fontWeight: 600 }}>Read Official Report ↗</a>}
                       </div>
                     ))}
                   </div>
