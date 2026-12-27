@@ -932,7 +932,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
         {/* BOTH FLOATING MENUS STACKED VERTICALLY ON LEFT SIDE OF DESKTOP */}
         {!isMobile && (
-          <div style={{ position: 'absolute', top: '14px', left: '14px', zIndex: 35, width: '310px', maxHeight: 'calc(100% - 28px)', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto', overflowX: 'hidden', paddingRight: '2px' }}>
+          <div style={{ position: 'absolute', top: '14px', left: '14px', zIndex: 35, width: '310px', maxHeight: 'calc(100% - 28px)', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto', overflowX: 'hidden', paddingRight: '4px' }}>
             {/* TOP LEFT FLOATING CARD: COMPACT REGIONS + MORE REGIONS EXPANDER */}
             {leftPanel === 'closed' ? (
               <button onClick={() => setLeftPanel('open')} style={{ padding: '8px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #38bdf8', color: '#f8fafc', fontSize: '12px', fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}>☰ Open Regions Menu</button>
@@ -960,7 +960,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                       </button>
                     )}
                     {showMoreRegions && (
-                      <div style={{ maxHeight: '155px', overflowY: 'auto', overflowX: 'hidden', marginTop: '6px', paddingRight: '4px' }}>
+                      <div style={{ marginTop: '6px', paddingRight: '2px' }}>
                         {extraRegions.map((reg) => (
                           <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 8px', marginBottom: '2px', borderRadius: '5px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'transparent', fontSize: '12px' }}>
                             <span>{reg.name.replace(', Canada', '')}</span>
@@ -987,7 +987,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                   </div>
                 </div>
                 {rightPanel === 'open' && (
-                  <div style={{ overflowY: 'auto', overflowX: 'hidden', maxHeight: '340px', paddingRight: '2px' }}>
+                  <div style={{ overflowY: 'visible', overflowX: 'hidden', paddingRight: '2px' }}>
                     <div style={{ background: '#1e293b', padding: '8px', borderRadius: '7px', border: '1px solid #334155', marginBottom: '6px' }}>
                       <div style={{ marginBottom: '8px' }}>
                         <div style={{ fontSize: '12.5px', fontWeight: 800, letterSpacing: '0.02em', color: '#f8fafc', whiteSpace: 'nowrap', marginBottom: '6px', WebkitFontSmoothing: 'antialiased' }}>
