@@ -1398,7 +1398,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         </div>
 
                 {/* CITIZEN GUIDE & UPDATED VERIFIED REPUTABLE SOURCES */}
-        <div id="preparedness" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
+        <div id="preparedness" style={{ display: 'grid', gridTemplateColumns: selectedRegion.regionCode.startsWith('CA-') ? 'repeat(auto-fit, minmax(300px, 1fr))' : '1fr', gap: '20px' }}>
+          {selectedRegion.regionCode.startsWith('CA-') && (
           <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
               <h2 style={{ fontSize: '19px', fontWeight: 800, color: '#38bdf8', margin: 0 }}>🛡️ Interactive Citizen Readiness Checklist</h2>
@@ -1474,6 +1475,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               )}
             </div>
           </div>
+          )}
 
           <div id="sources" style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '24px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '14px' }}>
             <div>
