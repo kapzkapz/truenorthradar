@@ -172,6 +172,7 @@ export async function GET(req: Request) {
         const res = await fetch(feed.url, {
           headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
           cache: 'no-store',
+          signal: AbortSignal.timeout(4500),
         })
         if (!res.ok) return
         const xml = await res.text()
@@ -207,6 +208,7 @@ export async function GET(req: Request) {
     const res = await fetch(fullUrl, {
       headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
       cache: 'no-store',
+      signal: AbortSignal.timeout(4500),
     })
     if (res.ok) {
       const json = await res.json()

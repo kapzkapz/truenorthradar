@@ -652,6 +652,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           from { stroke-dashoffset: 36; }
           to { stroke-dashoffset: 0; }
         }
+        @keyframes tnrPulseLoad { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+        .tnr-loading-pill { animation: tnrPulseLoad 1.2s ease-in-out infinite; }
         @keyframes tnrSpin {
           from { transform: rotate(0deg); }
           to { transform: rotate(360deg); }
@@ -708,7 +710,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                 <span style={{ fontSize: isMobile ? '22px' : '33px', lineHeight: 1, margin: '0 1px' }} role="img" aria-label="Maple Leaf">&#x1F341;</span>
                 <span style={{ color: '#38bdf8' }}>Radar</span>
               </span>
-              <span style={{ fontSize: isMobile ? '10.5px' : '14.5px', fontWeight: 600, color: '#cbd5e1', letterSpacing: '0.01em', lineHeight: 1.25, marginTop: isMobile ? '0px' : '4px' }}>
+              <span style={{ fontSize: isMobile ? '10.5px' : '13px', fontWeight: 600, color: '#cbd5e1', letterSpacing: '0.01em', lineHeight: 1.2, marginTop: isMobile ? '0px' : '3px', whiteSpace: isMobile ? 'normal' : 'nowrap' }}>
                 Real-Time Cyber, Outage &amp; Infrastructure Radar
               </span>
             </span>
@@ -720,14 +722,14 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             </button>
           ) : (
             <>
-              <nav style={{ display: 'flex', gap: '14px', fontSize: '13px', fontWeight: 600 }}>
+              <nav style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>
                 <a href="#radar" style={{ color: '#e2e8f0', textDecoration: 'none' }}>📡 Live Radar</a>
                 <a href="#index-guide" style={{ color: '#94a3b8', textDecoration: 'none' }}>📊 Index Guide</a>
                 <a href="#about" style={{ color: '#94a3b8', textDecoration: 'none' }}>💡 About &amp; Benefits</a>
                 <a href="#preparedness" style={{ color: '#94a3b8', textDecoration: 'none' }}>🛡️ Citizen Guide</a>
                 <a href="/about" style={{ color: '#38bdf8', textDecoration: 'none' }}>👤 Founder &amp; Creator</a>
               </nav>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: '7px', alignItems: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>
                 <button onClick={() => resetCamera('Canada')} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #334155', background: viewScope === 'Canada' ? '#0284c7' : '#1e293b', color: '#fff', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}>🇨🇦 Canada</button>
                 <button onClick={() => resetCamera('Global')} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #334155', background: viewScope === 'Global' ? '#0284c7' : '#1e293b', color: '#fff', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}>🌍 Global</button>
                 <a href="/admin" style={{ padding: '6px 11px', fontSize: '12px', color: '#cbd5e1', textDecoration: 'none', border: '1px solid #334155', borderRadius: '6px', background: '#1e293b' }}>Admin ↗</a>
@@ -1337,6 +1339,26 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                     )}
                   </div>
                 ))
+            ) : loadingRegionalNews ? (
+              <div
+                className="tnr-loading-pill"
+                style={{
+                  gridColumn: '1 / -1',
+                  background: '#090d16',
+                  border: '1px solid #38bdf8',
+                  borderRadius: '8px',
+                  padding: '14px 16px',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  color: '#38bdf8',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                }}
+              >
+                <span>⏳</span>
+                <span>Fetching live official government &amp; ministry feeds for {selectedRegion.name}...</span>
+              </div>
             ) : (
               <div
                 style={{
@@ -1512,7 +1534,13 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                   ))}
                 </div>
               ) : (
+                {loadingRegionalNews ? (
+                <div className="tnr-loading-pill" style={{ padding: '12px', borderRadius: '6px', background: '#0f172a', border: '1px solid #38bdf8', color: '#38bdf8', fontSize: '13.5px', fontWeight: 600 }}>
+                  ⏳ Fetching live official agency &amp; regional advisories for {selectedRegion.name}...
+                </div>
+              ) : (
                 <p style={{ fontSize: '13.5px', color: '#94a3b8', margin: 0 }}>No urgent active warnings reported for this region.</p>
+              )}
               )}
             </div>
 
