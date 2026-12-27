@@ -329,9 +329,14 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     const combined = [...liveForExactRegion, ...storedForExactRegion]
     const seen = new Set<string>()
     return combined.filter((item) => {
-      const key = item.title.toLowerCase().slice(0, 55)
-      if (seen.has(key)) return false
-      seen.add(key)
+      const normalized = plainEnglishHeadline(item.title)
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 50)
+      if (!normalized || seen.has(normalized)) return false
+      seen.add(normalized)
       return true
     })
   }, [liveRegionalItems, relevantIncidents, activeFilter, selectedRegion.regionCode])
@@ -688,7 +693,20 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                 <div style={{ background: '#1e293b', padding: '10px', borderRadius: '8px', border: '1px solid #334155', marginBottom: '8px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '6px' }}>
                     <span style={{ fontSize: '11px', fontWeight: 800, color: '#f8fafc' }}>REGIONAL INFRASTRUCTURE STATUS: {selectedRegion.threatScore}/100</span>
-                    <a href="#index-guide" title="View Risk Score Guide" style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '4px', background: riskInfo.color, color: '#090d16', textDecoration: 'none', whiteSpace: 'nowrap' }}>{riskInfo.level}</a>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '4px', background: riskInfo.color, color: '#090d16', whiteSpace: 'nowrap' }}>{riskInfo.level}</span>
+                      <a
+                        href="#index-guide"
+                        onClick={(e) => {
+                          e.preventDefault()
+                          document.getElementById('index-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                        }}
+                        title="Jump to How This Score Works"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '10.5px', fontWeight: 700, padding: '2px 7px', borderRadius: '4px', background: '#090d16', border: '1px solid #38bdf8', color: '#38bdf8', textDecoration: 'none', whiteSpace: 'nowrap', cursor: 'pointer' }}
+                      >
+                        How This Score Works ↓
+                      </a>
+                    </div>
                   </div>
                   {[{ l: 'Telecom', v: selectedRegion.telecomStatus }, { l: 'Supply Chain', v: selectedRegion.supplyChainStatus }, { l: 'Power/Water', v: selectedRegion.powerWaterStatus }, { l: 'Healthcare', v: selectedRegion.healthcareStatus }].map((r) => (
                     <div key={r.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid #334155', fontSize: '11.5px' }}>
@@ -973,7 +991,20 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                     <div style={{ background: '#1e293b', padding: '8px', borderRadius: '7px', border: '1px solid #334155', marginBottom: '6px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '6px' }}>
                         <span style={{ fontSize: '11px', fontWeight: 800, color: '#f8fafc' }}>REGIONAL INFRASTRUCTURE STATUS: {selectedRegion.threatScore}/100</span>
-                        <a href="#index-guide" title="View Risk Score Guide" style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '4px', background: riskInfo.color, color: '#090d16', textDecoration: 'none', whiteSpace: 'nowrap' }}>{riskInfo.level}</a>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '4px', background: riskInfo.color, color: '#090d16', whiteSpace: 'nowrap' }}>{riskInfo.level}</span>
+                      <a
+                        href="#index-guide"
+                        onClick={(e) => {
+                          e.preventDefault()
+                          document.getElementById('index-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                        }}
+                        title="Jump to How This Score Works"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '10.5px', fontWeight: 700, padding: '2px 7px', borderRadius: '4px', background: '#090d16', border: '1px solid #38bdf8', color: '#38bdf8', textDecoration: 'none', whiteSpace: 'nowrap', cursor: 'pointer' }}
+                      >
+                        How This Score Works ↓
+                      </a>
+                    </div>
                       </div>
                       {[{ l: 'Telecom', v: selectedRegion.telecomStatus }, { l: 'Supply Chain', v: selectedRegion.supplyChainStatus }, { l: 'Power/Water', v: selectedRegion.powerWaterStatus }, { l: 'Healthcare', v: selectedRegion.healthcareStatus }].map((r) => (
                         <div key={r.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid #334155', fontSize: '11.5px' }}>
@@ -1009,7 +1040,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       </section>
 
       {/* COMPACT REGIONAL INFRASTRUCTURE STATUS EXPLANATION */}
-      <section id="index-guide" style={{ maxWidth: '1140px', margin: '0 auto', padding: '20px 20px 0 20px' }}>
+      <section id="index-guide" style={{ maxWidth: '1140px', margin: '0 auto', padding: '20px 20px 0 20px', scrollMarginTop: '72px' }}>
         <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '16px 20px' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px', marginBottom: '6px' }}>
             <h2 style={{ fontSize: '24px', fontWeight: 800, margin: 0, color: '#f8fafc', fontFamily: 'inherit' }}>
