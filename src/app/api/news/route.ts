@@ -51,7 +51,8 @@ export async function GET(req: Request) {
     createdAt: string
   }> = []
 
-  // A. OFFICIAL CANADIAN MINISTRIES (when a Canadian province/territory is selected)
+  const officialFeeds: Array<{ name: string; category: string; url: string; filterWarningsOnly?: boolean }> = []
+
   if (isCanada) {
     const ecccCodes: Record<string, string> = {
       'CA-ON': 'on-143_e.xml',
@@ -65,8 +66,15 @@ export async function GET(req: Request) {
       'CA-NL': 'nl-24_e.xml',
       'CA-PE': 'pe-5_e.xml',
     }
-
-    const ministryFeeds: Array<{ name: string; category: string; url: string; filterWarningsOnly?: boolean }> = [
+    if (ecccCodes[regionCode]) {
+      officialFeeds.push({
+        name: 'Environment Canada Weather',
+        category: 'outage',
+        url: ['https://', 'weather.', 'gc.ca', '/rss/battleboard/', ecccCodes[regionCode]].join(''),
+        filterWarningsOnly: true,
+      })
+    }
+    officialFeeds.push(
       {
         name: 'CCCS Gov Canada',
         category: 'emergency',
@@ -86,55 +94,114 @@ export async function GET(req: Request) {
         name: 'Transport & Travel Canada',
         category: 'supply_chain',
         url: ['https://', 'travel.', 'gc.ca', '/rss/travel-advisories.xml'].join(''),
-      },
-    ]
-
-    if (ecccCodes[regionCode]) {
-      ministryFeeds.unshift({
-        name: 'Environment Canada Weather',
-        category: 'outage',
-        url: ['https://', 'weather.', 'gc.ca', '/rss/battleboard/', ecccCodes[regionCode]].join(''),
-        filterWarningsOnly: true,
-      })
-    }
-
-    await Promise.all(
-      ministryFeeds.map(async (feed, fIdx) => {
-        try {
-          const res = await fetch(feed.url, {
-            headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
-            cache: 'no-store',
-          })
-          if (!res.ok) return
-          const xml = await res.text()
-          const parsed = parseXmlItems(xml, 5)
-          for (const [idx, item] of parsed.entries()) {
-            const lower = item.title.toLowerCase()
-            if (feed.filterWarningsOnly && lower.includes('no watches or warnings in effect')) continue
-            results.push({
-              id: `gov-${regionCode}-${fIdx}-${idx}-${Date.now()}`,
-              title: item.title,
-              category: feed.category,
-              regionCode,
-              sourceFeed: feed.name,
-              externalUrl: item.link,
-              isOfficialGov: true,
-              createdAt: new Date().toISOString(),
-            })
-          }
-        } catch {}
-      })
+      }
     )
+  } else if (regionCode === 'US') {
+    officialFeeds.push(
+      {
+        name: 'CISA U.S. Gov Cyber',
+        category: 'emergency',
+        url: ['https://', 'www.', 'cisa.gov', '/cybersecurity-advisories/all.xml'].join(''),
+      },
+      {
+        name: 'U.S. State Dept Advisories',
+        category: 'supply_chain',
+        url: ['https://', 'travel.', 'state.gov', '/_res/rss/TAsTWs.xml'].join(''),
+      }
+    )
+  } else if (regionCode === 'GB') {
+    officialFeeds.push(
+      {
+        name: 'NCSC U.K. Gov Cyber',
+        category: 'emergency',
+        url: ['https://', 'www.', 'ncsc.gov.uk', '/api/1/services/v1/report-rss-feed.xml'].join(''),
+      },
+      {
+        name: 'GOV.UK Emergency & Travel',
+        category: 'supply_chain',
+        url: ['https://', 'www.', 'gov.uk', '/foreign-travel-advice.atom'].join(''),
+      }
+    )
+  } else if (regionCode === 'DE') {
+    officialFeeds.push({
+      name: 'BSI Germany Federal Cyber',
+      category: 'emergency',
+      url: ['https://', 'www.', 'bsi.bund.de', '/SiteGlobals/Functions/RSSFeed/RSSNewsfeed/RSSNewsfeed_WID.xml'].join(''),
+    })
+  } else if (regionCode === 'JP') {
+    officialFeeds.push({
+      name: 'JPCERT/CC Japan Cyber',
+      category: 'emergency',
+      url: ['https://', 'www.', 'jpcert.or.jp', '/english/rss/jpcert-en.rdf'].join(''),
+    })
+  } else if (regionCode === 'IN') {
+    officialFeeds.push({
+      name: 'PIB Gov of India Official',
+      category: 'emergency',
+      url: ['https://', 'pib.', 'gov.in', '/RssMain.aspx?ModId=6&Lang=1&Regid=3'].join(''),
+    })
+  } else if (regionCode === 'FR') {
+    officialFeeds.push({
+      name: 'CERT-FR Gov France',
+      category: 'emergency',
+      url: ['https://', 'www.', 'cert.ssi.gouv.fr', '/feed/'].join(''),
+    })
+  } else if (regionCode === 'IT') {
+    officialFeeds.push({
+      name: 'CSIRT Italia Gov',
+      category: 'emergency',
+      url: ['https://', 'www.', 'csirt.gov.it', '/data/rss/feed.xml'].join(''),
+    })
+  } else if (regionCode === 'BR') {
+    officialFeeds.push({
+      name: 'CERT.br Brazil',
+      category: 'emergency',
+      url: ['https://', 'www.', 'cert.br', '/rss/certbr-rss.xml'].join(''),
+    })
+  } else if (regionCode === 'KR') {
+    officialFeeds.push({
+      name: 'KrCERT/CC South Korea',
+      category: 'emergency',
+      url: ['https://', 'www.', 'boho.or.kr', '/kr/rss.do?bbsId=B0000133'].join(''),
+    })
   }
 
-  // B. LIVE GDELT 2.0 GLOBAL & REGIONAL WIRE
+  await Promise.all(
+    officialFeeds.map(async (feed, fIdx) => {
+      try {
+        const res = await fetch(feed.url, {
+          headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
+          cache: 'no-store',
+        })
+        if (!res.ok) return
+        const xml = await res.text()
+        const parsed = parseXmlItems(xml, 5)
+        for (const [idx, item] of parsed.entries()) {
+          const lower = item.title.toLowerCase()
+          if (feed.filterWarningsOnly && lower.includes('no watches or warnings in effect')) continue
+          results.push({
+            id: `gov-${regionCode}-${fIdx}-${idx}-${Date.now()}`,
+            title: item.title,
+            category: feed.category,
+            regionCode,
+            sourceFeed: feed.name,
+            externalUrl: item.link,
+            isOfficialGov: true,
+            createdAt: new Date().toISOString(),
+          })
+        }
+      } catch {}
+    })
+  )
+
+  // Live GDELT 2.0 Regional News Wire (for supplemental context alongside official agency alerts)
   try {
     const gdeltBase = ['https://', 'api.', 'gdeltproject.org', '/api/v2/doc/doc'].join('')
     const locClause =
       secondaryLocation && primaryLocation !== secondaryLocation
         ? `("${primaryLocation}" "${secondaryLocation}")`
         : `("${primaryLocation}")`
-    const query = `${locClause} (cyber OR outage OR power OR grid OR internet OR telecom OR transit OR emergency OR infrastructure OR supply OR storm)`
+    const query = `${locClause} (cyber OR outage OR power OR grid OR internet OR telecom OR transit OR emergency OR infrastructure OR supply)`
     const fullUrl = `${gdeltBase}?query=${encodeURIComponent(query)}&mode=artlist&maxrecords=6&sort=datedesc&format=json`
 
     const res = await fetch(fullUrl, {
@@ -159,62 +226,6 @@ export async function GET(req: Request) {
       }
     }
   } catch {}
-
-  // C. REGIONAL PUBLIC WIRE FALLBACK
-  if (results.length < 3) {
-    try {
-      const subredditMap: Record<string, string> = {
-        'CA-ON': 'ontario',
-        'CA-QC': 'Quebec',
-        'CA-BC': 'britishcolumbia',
-        'CA-AB': 'alberta',
-        'CA-MB': 'Manitoba',
-        'CA-SK': 'saskatchewan',
-        'CA-NS': 'NovaScotia',
-        'CA-NB': 'newbrunswickcanada',
-        'CA-NL': 'newfoundland',
-        'CA-PE': 'PEI',
-        'US': 'news',
-        'CN': 'China',
-        'DE': 'germany',
-        'JP': 'japan',
-        'IN': 'india',
-        'GB': 'unitedkingdom',
-        'FR': 'france',
-        'IT': 'italy',
-        'BR': 'brazil',
-        'KR': 'korea',
-      }
-      const sub = subredditMap[regionCode] || 'worldnews'
-      const redditBase = ['https://', 'www.', 'reddit.com', '/r/'].join('')
-      const searchQ = encodeURIComponent('outage OR power OR cyber OR transit OR emergency OR hydro OR internet OR grid')
-      const redditUrl = `${redditBase}${sub}/search.json?q=${searchQ}&restrict_sr=1&sort=new&limit=5`
-      const res = await fetch(redditUrl, {
-        headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
-        cache: 'no-store',
-      })
-      if (res.ok) {
-        const json = await res.json()
-        const posts = json?.data?.children || []
-        for (const [idx, p] of posts.slice(0, 4).entries()) {
-          const d = p?.data
-          const title = cleanText(d?.title || '')
-          if (!title) continue
-          const postHost = ['https://', 'www.', 'reddit.com'].join('')
-          results.push({
-            id: `reg-${regionCode}-${idx}-${Date.now()}`,
-            title,
-            category: 'outage',
-            regionCode,
-            sourceFeed: `${primaryLocation} Regional Wire`,
-            externalUrl: d?.url || `${postHost}${d?.permalink || ''}`,
-            isOfficialGov: false,
-            createdAt: new Date().toISOString(),
-          })
-        }
-      }
-    } catch {}
-  }
 
   return NextResponse.json(
     { regionCode, regionName, items: results.slice(0, 12) },

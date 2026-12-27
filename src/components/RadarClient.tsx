@@ -105,6 +105,79 @@ const PROVINCIAL_GUIDES: Record<string, { label: string; url: string }> = {
   'CA-NL': { label: 'Newfoundland & Labrador Be Prepared', url: 'https://gov.nl.ca' },
   'CA-PE': { label: 'PEI Emergency Measures Organization', url: 'https://princeedwardisland.ca' },
 }
+function getCountryGuidance(regionCode: string, regionName: string) {
+  if (regionCode.startsWith('CA-')) {
+    return {
+      agencySummary: 'Canadian Centre for Cyber Security (CCCS), Environment & Climate Change Canada, Public Safety Canada, Transport Canada, and Health Canada / CFIA',
+      portalLabel: '🇨🇦 Get Prepared Canada Official Portal',
+      portalUrl: ['https://', 'www.', 'getprepared.gc.ca', '/cnt/kts/index-en.aspx'].join(''),
+      secondaryLabel: '🔐 CCCS Cyber Alerts',
+      secondaryUrl: ['https://', 'www.', 'cyber.gc.ca', '/en/alerts-advisories'].join(''),
+      steps: [
+        'Follow official Canadian provincial emergency management instructions and Alert Ready broadcasts during severe weather or grid events.',
+        'Apply critical software security updates promptly when CCCS issues federal vulnerability advisories.',
+        'Keep charged power banks, a 72-hour emergency kit, and small backup cash in case local Interac/payment terminals go offline.',
+      ],
+    }
+  }
+  if (regionCode === 'US') {
+    return {
+      agencySummary: 'U.S. Cybersecurity & Infrastructure Security Agency (CISA), National Weather Service (NWS), FEMA / Ready.gov, and U.S. Department of State',
+      portalLabel: '🇺🇸 Ready.gov Official U.S. Emergency Guide',
+      portalUrl: ['https://', 'www.', 'ready.gov', '/kit'].join(''),
+      secondaryLabel: '🛡️ CISA Cybersecurity Advisories',
+      secondaryUrl: ['https://', 'www.', 'cisa.gov', '/news-events/cybersecurity-advisories'].join(''),
+      steps: [
+        'Monitor Wireless Emergency Alerts (WEA) and NOAA Weather Radio during regional power or severe storm advisories.',
+        'Patch enterprise and home devices promptly in response to CISA Known Exploited Vulnerabilities (KEV) advisories.',
+        'Maintain a 3-day supply of water, backup battery power, and physical cash in case regional payment networks experience outages.',
+      ],
+    }
+  }
+  if (regionCode === 'GB') {
+    return {
+      agencySummary: 'U.K. National Cyber Security Centre (NCSC), GOV.UK Emergency Preparedness, and the U.K. Met Office',
+      portalLabel: '🇬🇧 GOV.UK Prepare for Emergencies',
+      portalUrl: ['https://', 'prepare.', 'campaign.gov.uk'].join(''),
+      secondaryLabel: '🛡️ NCSC U.K. Advisories & Guidance',
+      secondaryUrl: ['https://', 'www.', 'ncsc.gov.uk', '/section/keep-up-to-date/ncsc-news'].join(''),
+      steps: [
+        'Follow official GOV.UK and Met Office warnings during severe weather, transport, or National Grid advisories.',
+        'Apply NCSC UK security guidance and multi-factor authentication across critical accounts and business systems.',
+        'Keep a battery torch, portable phone charger, and essential medications accessible in case of localized power cuts.',
+      ],
+    }
+  }
+  const agencyMap: Record<string, { summary: string; label: string; url: string; secLabel: string; secUrl: string }> = {
+    DE: { summary: 'German Federal Office for Information Security (BSI) and Federal Office of Civil Protection (BBK)', label: '🇩🇪 BBK Germany Emergency Guide', url: ['https://', 'www.', 'bbk.bund.de'].join(''), secLabel: '🛡️ BSI Cyber Advisories', secUrl: ['https://', 'www.', 'bsi.bund.de'].join('') },
+    JP: { summary: 'Japan Computer Emergency Response Team (JPCERT/CC) and Cabinet Office Disaster Management', label: '🇯🇵 Japan Disaster Prevention Portal', url: ['https://', 'www.', 'bousai.go.jp'].join(''), secLabel: '🛡️ JPCERT/CC Advisories', secUrl: ['https://', 'www.', 'jpcert.or.jp', '/english/'].join('') },
+    IN: { summary: 'Government of India Press Information Bureau (PIB), CERT-In, and National Disaster Management Authority (NDMA)', label: '🇮🇳 NDMA India Preparedness', url: ['https://', 'ndma.', 'gov.in'].join(''), secLabel: '🏛️ PIB Gov of India Releases', secUrl: ['https://', 'pib.', 'gov.in'].join('') },
+    FR: { summary: 'French National Cybersecurity Agency (ANSSI / CERT-FR) and Ministère de l’Intérieur', label: '🇫🇷 Gouvernement.fr Risques', url: ['https://', 'www.', 'gouvernement.fr', '/risques'].join(''), secLabel: '🛡️ CERT-FR Advisories', secUrl: ['https://', 'www.', 'cert.ssi.gouv.fr'].join('') },
+    IT: { summary: 'CSIRT Italia (National Cybersecurity Agency) and Dipartimento della Protezione Civile', label: '🇮🇹 Protezione Civile Italia', url: ['https://', 'www.', 'protezionecivile.gov.it'].join(''), secLabel: '🛡️ CSIRT Italia Alerts', secUrl: ['https://', 'www.', 'csirt.gov.it'].join('') },
+    BR: { summary: 'CERT.br (Brazilian National Computer Emergency Response Team) and Defesa Civil Nacional', label: '🇧🇷 Gov.br Defesa Civil', url: ['https://', 'www.', 'gov.br'].join(''), secLabel: '🛡️ CERT.br Advisories', secUrl: ['https://', 'www.', 'cert.br'].join('') },
+    KR: { summary: 'KrCERT/CC (Korea Internet & Security Agency) and Ministry of the Interior and Safety', label: '🇰🇷 Korea Safety Portal', url: ['https://', 'www.', 'safekorea.go.kr'].join(''), secLabel: '🛡️ KrCERT/CC Alerts', secUrl: ['https://', 'www.', 'boho.or.kr'].join('') },
+    CN: { summary: 'National Emergency Management & Public Infrastructure Telemetry Monitoring', label: '🇨🇳 Gov.cn Public Notices', url: ['https://', 'english.', 'www.gov.cn'].join(''), secLabel: '🌐 Global Infrastructure Wire', secUrl: ['https://', 'www.', 'gdacs.org'].join('') },
+  }
+  const info = agencyMap[regionCode] || {
+    summary: `Official national cyber, emergency management, and infrastructure authorities for ${regionName}`,
+    label: `🌐 ${regionName} Official Portal`,
+    url: ['https://', 'www.', 'gdacs.org'].join(''),
+    secLabel: '🛡️ Global Cyber & Infrastructure Telemetry',
+    secUrl: ['https://', 'www.', 'cisa.gov'].join(''),
+  }
+  return {
+    agencySummary: info.summary,
+    portalLabel: info.label,
+    portalUrl: info.url,
+    secondaryLabel: info.secLabel,
+    secondaryUrl: info.secUrl,
+    steps: [
+      `Follow official national civil protection and emergency alerts issued by authorities in ${regionName}.`,
+      'Keep mobile devices charged, backup power available, and critical contact numbers saved offline.',
+      'Apply vendor security patches promptly in response to national CERT cybersecurity advisories.',
+    ],
+  }
+}
 export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: RegionItem[]; cmsIncidents: IncidentItem[] }) {
   const baseRegions = cmsRegions?.length ? cmsRegions : FALLBACK_REGIONS; const regions = useMemo(() => { const codes = new Set(baseRegions.map((r) => r.regionCode)); return [...baseRegions, ...EXTRA_REGION_PRESETS.filter((p) => !codes.has(p.regionCode))] }, [baseRegions])
   const incidents = cmsIncidents?.length ? cmsIncidents : FALLBACK_EVENTS
@@ -414,6 +487,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     : sortedAllRegions.filter((r) => !keyCodes.includes(r.regionCode))
 
   const riskInfo = getRiskDetails(selectedRegion.threatScore)
+  const countryGuidance = getCountryGuidance(selectedRegion.regionCode, selectedRegion.name)
 
 
   const streetZoomDelta = Math.max(0.03, 0.18 / zoomLevel)
@@ -1197,7 +1271,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
             <div>
               <span style={{ fontSize: '12px', fontWeight: 800, color: '#fca5a5', letterSpacing: '0.07em' }}>
-                FEDERAL &amp; PROVINCIAL TELEMETRY
+                OFFICIAL NATIONAL &amp; REGIONAL AGENCY TELEMETRY
               </span>
               <h2 style={{ fontSize: '21px', fontWeight: 800, color: '#f8fafc', margin: '4px 0 0 0' }}>
                 🏛️ Official Government &amp; Ministry Alerts ({selectedRegion.name})
@@ -1221,7 +1295,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           </div>
 
           <p style={{ fontSize: '14.5px', color: '#cbd5e1', margin: 0, lineHeight: 1.6 }}>
-            Live advisories aggregated directly from the <strong style={{ color: '#f8fafc' }}>Canadian Centre for Cyber Security (CCCS)</strong>, <strong style={{ color: '#f8fafc' }}>Environment &amp; Climate Change Canada</strong>, <strong style={{ color: '#f8fafc' }}>Public Safety Canada</strong>, <strong style={{ color: '#f8fafc' }}>Transport Canada</strong>, and <strong style={{ color: '#f8fafc' }}>Health Canada / CFIA</strong>.
+            Active official advisories monitored for <strong style={{ color: '#f8fafc' }}>{selectedRegion.name}</strong> from: <strong style={{ color: '#e2e8f0' }}>{countryGuidance.agencySummary}</strong>.
           </p>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px' }}>
@@ -1275,24 +1349,22 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                   color: '#cbd5e1',
                 }}
               >
-                No urgent federal or provincial ministry emergency warnings active for <strong style={{ color: '#f8fafc' }}>{selectedRegion.name}</strong> at this moment. Routine federal monitoring continues.
+                No urgent government ministry emergency warnings active for <strong style={{ color: '#f8fafc' }}>{selectedRegion.name}</strong> at this moment. Routine official telemetry monitoring continues.
               </div>
             )}
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', paddingTop: '6px', borderTop: '1px solid #1e293b', fontSize: '13px' }}>
-            <a href="https://cyber.gc.ca" target="_blank" rel="noopener noreferrer" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
-              🔐 CCCS Cyber Alerts ↗
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', paddingTop: '8px', borderTop: '1px solid #1e293b', fontSize: '13.5px' }}>
+            <a href={countryGuidance.portalUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
+              {countryGuidance.portalLabel} ↗
             </a>
-            <a href="https://weather.gc.ca" target="_blank" rel="noopener noreferrer" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
-              ⛈️ Environment Canada Warnings ↗
+            <a href={countryGuidance.secondaryUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
+              {countryGuidance.secondaryLabel} ↗
             </a>
-            <a href="https://canada.ca" target="_blank" rel="noopener noreferrer" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
-              🇨🇦 Canada.ca Advisories ↗
-            </a>
-            <a href="https://canada.ca" target="_blank" rel="noopener noreferrer" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
-              🏥 Health &amp; CFIA Recalls ↗
-            </a>
+          </div>
+
+          <div style={{ background: '#090d16', border: '1px solid #1e293b', borderLeft: '3px solid #38bdf8', borderRadius: '6px', padding: '10px 12px', fontSize: '12.5px', color: '#94a3b8', lineHeight: 1.55 }}>
+            <strong style={{ color: '#e2e8f0' }}>Official Source Disclaimer:</strong> All government alerts shown above are retrieved directly from each country&apos;s official ministry, cybersecurity centre, or meteorological agency public feeds without editorial alteration. Always verify local emergency orders on the linked official government portal.
           </div>
         </div>
 
@@ -1355,12 +1427,12 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                   </a>
                 )}
                 <a
-                  href="https://getprepared.gc.ca"
+                  href={countryGuidance.portalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ color: '#cbd5e1', fontWeight: 600, fontSize: '14px', textDecoration: 'none' }}
                 >
-                  🇨🇦 Get Prepared Canada Kit Guide ↗
+                  {countryGuidance.portalLabel} ↗
                 </a>
               </div>
               {checkedIds.length > 0 && (
@@ -1374,15 +1446,21 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             </div>
           </div>
 
-          <div id="sources" style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '24px' }}>
-            <h2 style={{ fontSize: '19px', fontWeight: 800, color: '#38bdf8', margin: '0 0 12px 0' }}>📊 Verified Reputable Sources</h2>
-            <ul style={{ margin: 0, paddingLeft: '18px', color: '#cbd5e1', fontSize: '14.5px', lineHeight: 1.85 }}>
-              <li><strong>Government of Canada (CCCS):</strong> Official federal cyber alerts &amp; public safety advisories.</li>
-              <li><strong>CBC News, CTV News &amp; Global News:</strong> Canadian &amp; GTA regional breaking infrastructure reports.</li>
-              <li><strong>BBC News &amp; Georgia Tech IODA:</strong> Global breaking alerts &amp; internet outage telemetry.</li>
-              <li><strong>Environment &amp; Climate Change Canada:</strong> Provincial severe weather &amp; grid warning feeds.</li>
-              <li><strong>Health Canada &amp; Transport Canada:</strong> National safety recalls, supply chain &amp; travel advisories.</li>
-            </ul>
+          <div id="sources" style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '24px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '14px' }}>
+            <div>
+              <h2 style={{ fontSize: '19px', fontWeight: 800, color: '#38bdf8', margin: '0 0 12px 0' }}>📊 Verified Reputable Sources</h2>
+              <ul style={{ margin: 0, paddingLeft: '18px', color: '#cbd5e1', fontSize: '14px', lineHeight: 1.8 }}>
+                <li><strong>Government of Canada (CCCS):</strong> Official federal cyber alerts &amp; public safety advisories.</li>
+                <li><strong>CISA (U.S.) &amp; NCSC (U.K.):</strong> Official cyber and critical infrastructure advisories when viewing the United States or United Kingdom (plus BSI Germany, JPCERT Japan, CERT-FR &amp; PIB India).</li>
+                <li><strong>CBC News, CTV News &amp; Global News:</strong> Canadian &amp; GTA regional breaking infrastructure reports.</li>
+                <li><strong>BBC News &amp; Georgia Tech IODA:</strong> Global breaking alerts &amp; internet outage telemetry.</li>
+                <li><strong>Environment &amp; Climate Change Canada:</strong> Provincial severe weather &amp; grid warning feeds.</li>
+                <li><strong>Health Canada &amp; Transport Canada:</strong> National safety recalls, supply chain &amp; travel advisories.</li>
+              </ul>
+            </div>
+            <div style={{ background: '#090d16', border: '1px solid #1e293b', borderLeft: '3px solid #38bdf8', borderRadius: '6px', padding: '10px 12px', fontSize: '12.5px', color: '#94a3b8', lineHeight: 1.55 }}>
+              <strong style={{ color: '#e2e8f0' }}>Direct-From-Ministry Verification:</strong> Official government advisories are pulled directly from published government and ministry feeds for situational awareness only. TrueNorthRadar is independent and not affiliated with any government agency.
+            </div>
           </div>
         </div>
       </section>
@@ -1438,14 +1516,17 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               )}
             </div>
 
-            {/* Section C: Citizen Action Guidance */}
+            {/* Section C: Country-Specific Citizen Action Guidance */}
             <div style={{ background: '#090d16', border: '1px solid #1e293b', borderLeft: '3px solid #10b981', borderRadius: '8px', padding: '14px' }}>
-              <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', marginBottom: '6px' }}>3. RECOMMENDED CITIZEN ACTION STEPS</div>
-              <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.7 }}>
-                <li>Keep devices charged and maintain small backup cash in case local payment terminals experience slowdowns.</li>
-                <li>Install official security updates promptly when CCCS issues critical software advisories.</li>
-                <li>Verify local emergency instructions via official provincial portals before travelling during severe weather alerts.</li>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', marginBottom: '6px' }}>3. RECOMMENDED CITIZEN ACTION STEPS ({selectedRegion.name.toUpperCase()})</div>
+              <ul style={{ margin: '0 0 10px 0', paddingLeft: '18px', fontSize: '13.5px', color: '#cbd5e1', lineHeight: 1.7 }}>
+                {countryGuidance.steps.map((step, sIdx) => (
+                  <li key={sIdx}>{step}</li>
+                ))}
               </ul>
+              <a href={countryGuidance.portalUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '13px', fontWeight: 700, color: '#38bdf8', textDecoration: 'none' }}>
+                {countryGuidance.portalLabel} ↗
+              </a>
             </div>
           </div>
         </div>
