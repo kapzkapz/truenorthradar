@@ -176,17 +176,21 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const projection = useMemo(() => {
     const centerX = isMobile ? 500 : 585
     if (mapMode === 'globe') {
+      const mobileGlobeScale = viewScope === 'Canada' ? 375 : 310
+      const desktopGlobeScale = viewScope === 'Canada' ? 255 : 210
       return geoOrthographic()
-        .scale((viewScope === 'Canada' ? 255 : 210) * zoomLevel)
+        .scale((isMobile ? mobileGlobeScale : desktopGlobeScale) * zoomLevel)
         .translate([centerX + panOffset.x, 260 + panOffset.y])
         .rotate([globeYaw, globePitch])
         .clipAngle(90)
     }
+    const mobile2DScale = viewScope === 'Canada' ? 680 : 250
+    const desktop2DScale = viewScope === 'Canada' ? 470 : 175
     return geoNaturalEarth1()
-      .scale((viewScope === 'Canada' ? 470 : 175) * zoomLevel)
+      .scale((isMobile ? mobile2DScale : desktop2DScale) * zoomLevel)
       .translate([
-        (viewScope === 'Canada' ? centerX + 430 : centerX) + panOffset.x,
-        (viewScope === 'Canada' ? 585 : 260) + panOffset.y,
+        (viewScope === 'Canada' ? (isMobile ? 1120 : centerX + 430) : centerX) + panOffset.x,
+        (viewScope === 'Canada' ? (isMobile ? 740 : 585) : 260) + panOffset.y,
       ])
   }, [mapMode, viewScope, zoomLevel, panOffset, globeYaw, globePitch, isMobile])
 
@@ -393,12 +397,12 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   }, [selectedRegion, viewScope, activeFilter])
 
   useEffect(() => {
-    if (tickerPaused || tickerItems.length <= 1) return
-    const timer = setInterval(() => {
+    if (tickerItems.length <= 1) return
+    const timer = setTimeout(() => {
       setTickerIdx((prev) => (prev + 1) % tickerItems.length)
-    }, 6400)
-    return () => clearInterval(timer)
-  }, [tickerPaused, tickerItems.length])
+    }, tickerPaused ? 9000 : 5400)
+    return () => clearTimeout(timer)
+  }, [tickerIdx, tickerPaused, tickerItems.length])
 
   const renderWaves = () => {
     if (mapMode === 'street') {
@@ -519,10 +523,10 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           to { transform: rotate(360deg); }
         }
         @keyframes tnrSlideCenterPause {
-          0% { opacity: 0.25; transform: translateX(24px); }
-          12% { opacity: 1; transform: translateX(0px); }
-          88% { opacity: 1; transform: translateX(0px); }
-          100% { opacity: 0.25; transform: translateX(-24px); }
+          0% { opacity: 1; transform: translateX(18px); }
+          10% { opacity: 1; transform: translateX(0px); }
+          90% { opacity: 1; transform: translateX(0px); }
+          100% { opacity: 1; transform: translateX(-18px); }
         }
         .tnr-headline-stage {
           animation: tnrSlideCenterPause 6.4s ease-in-out forwards;
@@ -613,7 +617,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       <div
         onMouseEnter={() => setTickerPaused(true)}
         onMouseLeave={() => setTickerPaused(false)}
-        style={{ display: 'flex', alignItems: 'stretch', background: '#0c1322', borderBottom: '1px solid #1e293b', minHeight: isMobile ? '56px' : '38px', height: isMobile ? 'auto' : '38px', overflow: isMobile ? 'visible' : 'hidden', fontSize: isMobile ? '12.5px' : '13px' }}
+        style={{ display: 'flex', alignItems: 'stretch', background: '#0c1322', borderBottom: '1px solid #1e293b', minHeight: isMobile ? '48px' : '38px', maxHeight: isMobile ? '58px' : '38px', height: isMobile ? 'auto' : '38px', overflow: 'hidden', fontSize: isMobile ? '11.5px' : '13px' }}
       >
         <div style={{ background: 'rgba(239, 68, 68, 0.16)', borderRight: '1px solid rgba(239, 68, 68, 0.35)', borderLeft: '3px solid #ef4444', color: '#fecaca', fontWeight: 700, padding: isMobile ? '8px 10px' : '0 12px', display: 'flex', alignItems: 'center', gap: '6px', letterSpacing: '0.04em', flexShrink: 0 }}>
           <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#ef4444' }} />
@@ -623,7 +627,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           {tickerItems.length > 0 && (() => {
             const current = tickerItems[tickerIdx % tickerItems.length]
             return (
-              <div key={current.id + '-' + tickerIdx} className="tnr-headline-stage" style={{ display: isMobile ? 'block' : 'inline-flex', alignItems: 'center', gap: '8px', width: '100%', maxWidth: '100%', overflow: isMobile ? 'visible' : 'hidden', textOverflow: isMobile ? 'clip' : 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap', wordBreak: 'break-word', lineHeight: isMobile ? 1.4 : 1.2 }}>
+              <div key={current.id + '-' + tickerIdx} className="tnr-headline-stage" style={{ display: isMobile ? '-webkit-box' : 'inline-flex', WebkitLineClamp: isMobile ? 2 : undefined, WebkitBoxOrient: isMobile ? 'vertical' : undefined, alignItems: 'center', gap: '8px', width: '100%', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap', wordBreak: 'break-word', lineHeight: isMobile ? 1.3 : 1.2 }}>
                 <span style={{ color: '#38bdf8', fontWeight: 700, fontSize: '11.5px', flexShrink: 0 }}>[{current.tag}]</span>
                 {current.url ? (
                   <a href={current.url} target="_blank" rel="noopener noreferrer" style={{ color: '#f1f5f9', textDecoration: 'none', fontWeight: 500, overflow: isMobile ? 'visible' : 'hidden', textOverflow: isMobile ? 'clip' : 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap', wordBreak: 'break-word' }}>
@@ -871,7 +875,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             preserveAspectRatio="xMidYMid meet"
           >
             <rect width="1000" height="520" fill="#060911" />
-            {mapMode === 'globe' && <circle cx={(isMobile ? 500 : 585) + panOffset.x} cy={260 + panOffset.y} r={(viewScope === 'Canada' ? 255 : 210) * zoomLevel} fill="#0b1324" stroke="#1e293b" strokeWidth="1.5" />}
+            {mapMode === 'globe' && <circle cx={(isMobile ? 500 : 585) + panOffset.x} cy={260 + panOffset.y} r={(isMobile ? (viewScope === 'Canada' ? 375 : 310) : (viewScope === 'Canada' ? 255 : 210)) * zoomLevel} fill="#0b1324" stroke="#1e293b" strokeWidth="1.5" />}
             <g fill="#162238" stroke="#2d4369" strokeWidth="0.9">
               {countries.map((f, i) => {
                 const d = pathGenerator(f as never)
