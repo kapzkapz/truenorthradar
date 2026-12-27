@@ -33,6 +33,7 @@ export interface IncidentItem {
   targetLng?: number
   externalUrl?: string
   isOfficialGov?: boolean
+  govLevel?: 'federal' | 'provincial'
   createdAt: string
 }
 
@@ -1205,16 +1206,16 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             marginBottom: '0px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '14px',
+            gap: '16px',
           }}
         >
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
             <div>
               <span style={{ fontSize: '12px', fontWeight: 800, color: '#fca5a5', letterSpacing: '0.07em' }}>
-                OFFICIAL NATIONAL &amp; REGIONAL AGENCY TELEMETRY
+                OFFICIAL NATIONAL &amp; PROVINCIAL AGENCY TELEMETRY
               </span>
               <h2 style={{ fontSize: '21px', fontWeight: 800, color: '#f8fafc', margin: '4px 0 0 0' }}>
-                🏛️ Official Government &amp; Ministry Alerts ({selectedRegion.name})
+                🏛️ Official Government &amp; Ministry Alerts
               </h2>
             </div>
             <button
@@ -1235,84 +1236,85 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           </div>
 
           <p style={{ fontSize: '14.5px', color: '#cbd5e1', margin: 0, lineHeight: 1.6 }}>
-            Active official advisories monitored for <strong style={{ color: '#f8fafc' }}>{selectedRegion.name}</strong> from: <strong style={{ color: '#e2e8f0' }}>{countryGuidance.agencySummary}</strong>.
+            Live official advisories aggregated directly from federal cybersecurity, public safety, meteorological, and provincial emergency channels.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px' }}>
-            {filteredIncidents.filter((i) => i.isOfficialGov).length > 0 ? (
-              filteredIncidents
-                .filter((i) => i.isOfficialGov)
-                .slice(0, 6)
-                .map((gov) => (
-                  <div
-                    key={`gov-card-${gov.id}`}
-                    style={{
-                      background: '#090d16',
-                      border: '1px solid #1e293b',
-                      borderRadius: '8px',
-                      padding: '13px 15px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      gap: '8px',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', marginBottom: '4px' }}>
-                        🏛️ {gov.sourceFeed}
+          {loadingRegionalNews ? (
+            <div
+              className="tnr-loading-pill"
+              style={{
+                background: '#090d16',
+                border: '1px solid #38bdf8',
+                borderRadius: '8px',
+                padding: '14px 16px',
+                fontSize: '14px',
+                fontWeight: 600,
+                color: '#38bdf8',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+              }}
+            >
+              <span>⏳</span>
+              <span>Fetching live federal &amp; provincial ministry advisories for {selectedRegion.name}...</span>
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '16px' }}>
+              {/* CATEGORY 1: FEDERAL ADVISORIES */}
+              <div style={{ background: '#090d16', border: '1px solid #1e293b', borderRadius: '10px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#38bdf8', letterSpacing: '0.04em', borderBottom: '1px solid #1e293b', paddingBottom: '8px' }}>
+                  🇨🇦 FEDERAL ADVISORIES
+                </div>
+                {filteredIncidents.filter((i) => i.isOfficialGov && i.govLevel !== 'provincial').length > 0 ? (
+                  filteredIncidents
+                    .filter((i) => i.isOfficialGov && i.govLevel !== 'provincial')
+                    .slice(0, 4)
+                    .map((gov) => (
+                      <div key={`fed-${gov.id}`} style={{ padding: '10px', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '7px' }}>
+                        <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', marginBottom: '3px' }}>🏛️ {gov.sourceFeed}</div>
+                        <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#f1f5f9', lineHeight: 1.45 }}>{plainEnglishHeadline(gov.title)}</div>
+                        {gov.externalUrl && (
+                          <a href={gov.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '4px', fontSize: '12px', fontWeight: 700, color: '#38bdf8', textDecoration: 'none' }}>
+                            Read Official Notice ↗
+                          </a>
+                        )}
                       </div>
-                      <div style={{ fontSize: '14px', fontWeight: 600, color: '#f1f5f9', lineHeight: 1.45 }}>
-                        {plainEnglishHeadline(gov.title)}
+                    ))
+                ) : (
+                  <p style={{ fontSize: '13.5px', color: '#94a3b8', margin: 0, lineHeight: 1.5 }}>
+                    No urgent federal emergency warnings active right now. Routine national monitoring continues.
+                  </p>
+                )}
+              </div>
+
+              {/* CATEGORY 2: PROVINCIAL / REGIONAL ADVISORIES */}
+              <div style={{ background: '#090d16', border: '1px solid #1e293b', borderRadius: '10px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#34d399', letterSpacing: '0.04em', borderBottom: '1px solid #1e293b', paddingBottom: '8px' }}>
+                  📍 PROVINCIAL &amp; REGIONAL ADVISORIES ({selectedRegion.name.split(',')[0].toUpperCase()})
+                </div>
+                {filteredIncidents.filter((i) => i.isOfficialGov && i.govLevel === 'provincial').length > 0 ? (
+                  filteredIncidents
+                    .filter((i) => i.isOfficialGov && i.govLevel === 'provincial')
+                    .slice(0, 4)
+                    .map((prov) => (
+                      <div key={`prov-${prov.id}`} style={{ padding: '10px', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '7px' }}>
+                        <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#34d399', marginBottom: '3px' }}>📍 {prov.sourceFeed}</div>
+                        <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#f1f5f9', lineHeight: 1.45 }}>{plainEnglishHeadline(prov.title)}</div>
+                        {prov.externalUrl && (
+                          <a href={prov.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '4px', fontSize: '12px', fontWeight: 700, color: '#38bdf8', textDecoration: 'none' }}>
+                            Read Provincial Notice ↗
+                          </a>
+                        )}
                       </div>
-                    </div>
-                    {gov.externalUrl && (
-                      <a
-                        href={gov.externalUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ fontSize: '12.5px', fontWeight: 700, color: '#38bdf8', textDecoration: 'none' }}
-                      >
-                        Read Official Notice ↗
-                      </a>
-                    )}
-                  </div>
-                ))
-            ) : loadingRegionalNews ? (
-              <div
-                className="tnr-loading-pill"
-                style={{
-                  gridColumn: '1 / -1',
-                  background: '#090d16',
-                  border: '1px solid #38bdf8',
-                  borderRadius: '8px',
-                  padding: '14px 16px',
-                  fontSize: '14px',
-                  fontWeight: 600,
-                  color: '#38bdf8',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                }}
-              >
-                <span>⏳</span>
-                <span>Fetching live official government &amp; ministry feeds for {selectedRegion.name}...</span>
+                    ))
+                ) : (
+                  <p style={{ fontSize: '13.5px', color: '#94a3b8', margin: 0, lineHeight: 1.5 }}>
+                    No urgent provincial weather or emergency warnings active for <strong style={{ color: '#e2e8f0' }}>{selectedRegion.name}</strong>.
+                  </p>
+                )}
               </div>
-            ) : (
-              <div
-                style={{
-                  gridColumn: '1 / -1',
-                  background: '#090d16',
-                  border: '1px solid #1e293b',
-                  borderRadius: '8px',
-                  padding: '14px 16px',
-                  fontSize: '14px',
-                  color: '#cbd5e1',
-                }}
-              >
-                No urgent government ministry emergency warnings active for <strong style={{ color: '#f8fafc' }}>{selectedRegion.name}</strong> at this moment. Routine official telemetry monitoring continues.
-              </div>
-            )}
-          </div>
+            </div>
+          )}
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', paddingTop: '8px', borderTop: '1px solid #1e293b', fontSize: '13.5px' }}>
             <a href={countryGuidance.portalUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
@@ -1324,7 +1326,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           </div>
 
           <div style={{ background: '#090d16', border: '1px solid #1e293b', borderLeft: '3px solid #38bdf8', borderRadius: '6px', padding: '10px 12px', fontSize: '12.5px', color: '#94a3b8', lineHeight: 1.55 }}>
-            <strong style={{ color: '#e2e8f0' }}>Official Source Disclaimer:</strong> All government alerts shown above are retrieved directly from each country&apos;s official ministry, cybersecurity centre, or meteorological agency public feeds without editorial alteration. Always verify local emergency orders on the linked official government portal.
+            <strong style={{ color: '#e2e8f0' }}>Official Source Disclaimer:</strong> All government alerts shown above are retrieved directly from each country&apos;s official federal ministry, cybersecurity centre, or provincial meteorological/emergency agency public feeds without editorial alteration. Always verify local emergency orders on the linked official government portal.
           </div>
         </div>
       </section>

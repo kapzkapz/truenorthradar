@@ -48,12 +48,20 @@ export async function GET(req: Request) {
     sourceFeed: string
     externalUrl?: string
     isOfficialGov?: boolean
+    govLevel?: 'federal' | 'provincial'
     createdAt: string
   }> = []
 
-  const officialFeeds: Array<{ name: string; category: string; url: string; filterWarningsOnly?: boolean }> = []
+  const officialFeeds: Array<{
+    name: string
+    category: string
+    url: string
+    govLevel: 'federal' | 'provincial'
+    filterWarningsOnly?: boolean
+  }> = []
 
   if (isCanada) {
+    // 1. PROVINCIAL FEEDS (Environment Canada Provincial Warnings + Provincial Gov Emergency/News Feeds)
     const ecccCodes: Record<string, string> = {
       'CA-ON': 'on-143_e.xml',
       'CA-QC': 'qc-147_e.xml',
@@ -65,105 +73,94 @@ export async function GET(req: Request) {
       'CA-NB': 'nb-29_e.xml',
       'CA-NL': 'nl-24_e.xml',
       'CA-PE': 'pe-5_e.xml',
+      'CA-NT': 'nt-24_e.xml',
+      'CA-YT': 'yt-11_e.xml',
+      'CA-NU': 'nu-21_e.xml',
     }
+
     if (ecccCodes[regionCode]) {
       officialFeeds.push({
-        name: 'Environment Canada Weather',
+        name: `Environment Canada (${primaryLocation})`,
         category: 'outage',
         url: ['https://', 'weather.', 'gc.ca', '/rss/battleboard/', ecccCodes[regionCode]].join(''),
+        govLevel: 'provincial',
         filterWarningsOnly: true,
       })
     }
+
+    const provincialNewsFeeds: Record<string, { name: string; url: string }> = {
+      'CA-ON': { name: 'Ontario Newsroom', url: ['https://', 'news.', 'ontario.ca', '/en/rss/all'].join('') },
+      'CA-BC': { name: 'BC Gov News & Emergency', url: ['https://', 'news.', 'gov.bc.ca', '/feed'].join('') },
+      'CA-AB': { name: 'Alberta Emergency Alert', url: ['https://', 'www.', 'emergencyalert.alberta.ca', '/aeapublic/feed.atom'].join('') },
+      'CA-QC': { name: 'Gouvernement du Québec', url: ['https://', 'www.', 'quebec.ca', '/en/rss'].join('') },
+      'CA-NS': { name: 'Nova Scotia Gov Releases', url: ['https://', 'novascotia.ca', '/news/rss/'].join('') },
+      'CA-NB': { name: 'New Brunswick Gov News', url: ['https://', 'www2.', 'gnb.ca', '/content/gnb/en/news/rss.xml'].join('') },
+      'CA-MB': { name: 'Manitoba Gov News', url: ['https://', 'news.', 'gov.mb.ca', '/news/index.rss'].join('') },
+      'CA-SK': { name: 'Saskatchewan Gov News', url: ['https://', 'www.', 'saskatchewan.ca', '/rss/news'].join('') },
+      'CA-PE': { name: 'PEI Gov News', url: ['https://', 'www.', 'princeedwardisland.ca', '/en/news/rss'].join('') },
+      'CA-NL': { name: 'Newfoundland & Labrador Releases', url: ['https://', 'www.', 'gov.nl.ca', '/releases/feed/'].join('') },
+    }
+
+    if (provincialNewsFeeds[regionCode]) {
+      officialFeeds.push({
+        name: provincialNewsFeeds[regionCode].name,
+        category: 'emergency',
+        url: provincialNewsFeeds[regionCode].url,
+        govLevel: 'provincial',
+      })
+    }
+
+    // 2. FEDERAL FEEDS (Across All of Canada)
     officialFeeds.push(
       {
         name: 'CCCS Gov Canada',
         category: 'emergency',
         url: ['https://', 'www.', 'cyber.gc.ca', '/api/cccs/rss/v1/get?feed=alerts_advisories&lang=en'].join(''),
+        govLevel: 'federal',
       },
       {
         name: 'Public Safety Canada',
         category: 'emergency',
         url: ['https://', 'www.', 'canada.ca', '/en/public-safety-canada.atom.xml'].join(''),
+        govLevel: 'federal',
       },
       {
         name: 'Health Canada & CFIA',
         category: 'supply_chain',
         url: ['https://', 'recalls-rappels.', 'canada.ca', '/en/feed/cfia-alerts-recalls'].join(''),
+        govLevel: 'federal',
       },
       {
         name: 'Transport & Travel Canada',
         category: 'supply_chain',
         url: ['https://', 'travel.', 'gc.ca', '/rss/travel-advisories.xml'].join(''),
+        govLevel: 'federal',
       }
     )
   } else if (regionCode === 'US') {
     officialFeeds.push(
-      {
-        name: 'CISA U.S. Gov Cyber',
-        category: 'emergency',
-        url: ['https://', 'www.', 'cisa.gov', '/cybersecurity-advisories/all.xml'].join(''),
-      },
-      {
-        name: 'U.S. State Dept Advisories',
-        category: 'supply_chain',
-        url: ['https://', 'travel.', 'state.gov', '/_res/rss/TAsTWs.xml'].join(''),
-      }
+      { name: 'CISA U.S. Gov Cyber', category: 'emergency', url: ['https://', 'www.', 'cisa.gov', '/cybersecurity-advisories/all.xml'].join(''), govLevel: 'federal' },
+      { name: 'U.S. State Dept Advisories', category: 'supply_chain', url: ['https://', 'travel.', 'state.gov', '/_res/rss/TAsTWs.xml'].join(''), govLevel: 'federal' }
     )
   } else if (regionCode === 'GB') {
     officialFeeds.push(
-      {
-        name: 'NCSC U.K. Gov Cyber',
-        category: 'emergency',
-        url: ['https://', 'www.', 'ncsc.gov.uk', '/api/1/services/v1/report-rss-feed.xml'].join(''),
-      },
-      {
-        name: 'GOV.UK Emergency & Travel',
-        category: 'supply_chain',
-        url: ['https://', 'www.', 'gov.uk', '/foreign-travel-advice.atom'].join(''),
-      }
+      { name: 'NCSC U.K. Gov Cyber', category: 'emergency', url: ['https://', 'www.', 'ncsc.gov.uk', '/api/1/services/v1/report-rss-feed.xml'].join(''), govLevel: 'federal' },
+      { name: 'GOV.UK Emergency & Travel', category: 'supply_chain', url: ['https://', 'www.', 'gov.uk', '/foreign-travel-advice.atom'].join(''), govLevel: 'federal' }
     )
   } else if (regionCode === 'DE') {
-    officialFeeds.push({
-      name: 'BSI Germany Federal Cyber',
-      category: 'emergency',
-      url: ['https://', 'www.', 'bsi.bund.de', '/SiteGlobals/Functions/RSSFeed/RSSNewsfeed/RSSNewsfeed_WID.xml'].join(''),
-    })
+    officialFeeds.push({ name: 'BSI Germany Federal Cyber', category: 'emergency', url: ['https://', 'www.', 'bsi.bund.de', '/SiteGlobals/Functions/RSSFeed/RSSNewsfeed/RSSNewsfeed_WID.xml'].join(''), govLevel: 'federal' })
   } else if (regionCode === 'JP') {
-    officialFeeds.push({
-      name: 'JPCERT/CC Japan Cyber',
-      category: 'emergency',
-      url: ['https://', 'www.', 'jpcert.or.jp', '/english/rss/jpcert-en.rdf'].join(''),
-    })
+    officialFeeds.push({ name: 'JPCERT/CC Japan Cyber', category: 'emergency', url: ['https://', 'www.', 'jpcert.or.jp', '/english/rss/jpcert-en.rdf'].join(''), govLevel: 'federal' })
   } else if (regionCode === 'IN') {
-    officialFeeds.push({
-      name: 'PIB Gov of India Official',
-      category: 'emergency',
-      url: ['https://', 'pib.', 'gov.in', '/RssMain.aspx?ModId=6&Lang=1&Regid=3'].join(''),
-    })
+    officialFeeds.push({ name: 'PIB Gov of India Official', category: 'emergency', url: ['https://', 'pib.', 'gov.in', '/RssMain.aspx?ModId=6&Lang=1&Regid=3'].join(''), govLevel: 'federal' })
   } else if (regionCode === 'FR') {
-    officialFeeds.push({
-      name: 'CERT-FR Gov France',
-      category: 'emergency',
-      url: ['https://', 'www.', 'cert.ssi.gouv.fr', '/feed/'].join(''),
-    })
+    officialFeeds.push({ name: 'CERT-FR Gov France', category: 'emergency', url: ['https://', 'www.', 'cert.ssi.gouv.fr', '/feed/'].join(''), govLevel: 'federal' })
   } else if (regionCode === 'IT') {
-    officialFeeds.push({
-      name: 'CSIRT Italia Gov',
-      category: 'emergency',
-      url: ['https://', 'www.', 'csirt.gov.it', '/data/rss/feed.xml'].join(''),
-    })
+    officialFeeds.push({ name: 'CSIRT Italia Gov', category: 'emergency', url: ['https://', 'www.', 'csirt.gov.it', '/data/rss/feed.xml'].join(''), govLevel: 'federal' })
   } else if (regionCode === 'BR') {
-    officialFeeds.push({
-      name: 'CERT.br Brazil',
-      category: 'emergency',
-      url: ['https://', 'www.', 'cert.br', '/rss/certbr-rss.xml'].join(''),
-    })
+    officialFeeds.push({ name: 'CERT.br Brazil', category: 'emergency', url: ['https://', 'www.', 'cert.br', '/rss/certbr-rss.xml'].join(''), govLevel: 'federal' })
   } else if (regionCode === 'KR') {
-    officialFeeds.push({
-      name: 'KrCERT/CC South Korea',
-      category: 'emergency',
-      url: ['https://', 'www.', 'boho.or.kr', '/kr/rss.do?bbsId=B0000133'].join(''),
-    })
+    officialFeeds.push({ name: 'KrCERT/CC South Korea', category: 'emergency', url: ['https://', 'www.', 'boho.or.kr', '/kr/rss.do?bbsId=B0000133'].join(''), govLevel: 'federal' })
   }
 
   await Promise.all(
@@ -176,18 +173,19 @@ export async function GET(req: Request) {
         })
         if (!res.ok) return
         const xml = await res.text()
-        const parsed = parseXmlItems(xml, 5)
+        const parsed = parseXmlItems(xml, 4)
         for (const [idx, item] of parsed.entries()) {
           const lower = item.title.toLowerCase()
           if (feed.filterWarningsOnly && lower.includes('no watches or warnings in effect')) continue
           results.push({
-            id: `gov-${regionCode}-${fIdx}-${idx}-${Date.now()}`,
+            id: `gov-${regionCode}-${feed.govLevel}-${fIdx}-${idx}-${Date.now()}`,
             title: item.title,
             category: feed.category,
             regionCode,
             sourceFeed: feed.name,
             externalUrl: item.link,
             isOfficialGov: true,
+            govLevel: feed.govLevel,
             createdAt: new Date().toISOString(),
           })
         }
@@ -195,7 +193,7 @@ export async function GET(req: Request) {
     })
   )
 
-  // Live GDELT 2.0 Regional News Wire (for supplemental context alongside official agency alerts)
+  // Live GDELT 2.0 Regional Wire
   try {
     const gdeltBase = ['https://', 'api.', 'gdeltproject.org', '/api/v2/doc/doc'].join('')
     const locClause =
@@ -230,7 +228,7 @@ export async function GET(req: Request) {
   } catch {}
 
   return NextResponse.json(
-    { regionCode, regionName, items: results.slice(0, 12) },
+    { regionCode, regionName, items: results.slice(0, 14) },
     { headers: { 'Cache-Control': 'no-store, max-age=0' } }
   )
 }
