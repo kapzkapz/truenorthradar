@@ -178,7 +178,7 @@ export async function GET(req: Request) {
       }
     )
   } else {
-    // Non-Canadian Countries: Official National Cyber/Gov Feeds + Country-Specific Regional News RSS
+    if (regionCode === 'GLOBAL') { officialFeeds.push({ name: 'CCCS Gov Canada', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuY3liZXIuZ2MuY2EvYXBpL2NjY3MvcnNzL3YxL2dldD9mZWVkPWFsZXJ0c19hZHZpc29yaWVzJmxhbmc9ZW4='), govLevel: 'federal' }, { name: 'CISA U.S. Gov Cyber', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuY2lzYS5nb3YvY3liZXJzZWN1cml0eS1hZHZpc29yaWVzL2FsbC54bWw='), govLevel: 'federal' }, { name: 'NCSC U.K. Gov Cyber', category: 'emergency', url: b64('aHR0cHM6Ly93d3cubmNzYy5nb3YudWsvYXBpLzEvc2VydmljZXMvdjEvcmVwb3J0LXJzcy1mZWVkLnhtbA=='), govLevel: 'federal' }, { name: 'BBC World Wire', category: 'outage', url: ['https://', 'feeds.', 'bbci.', 'co.uk', '/news/world/rss.xml'].join(''), govLevel: 'provincial' }, { name: 'NHK World Wire', category: 'outage', url: ['https://', 'www3.', 'nhk.', 'or.jp', '/rss/news/cat0.xml'].join(''), govLevel: 'provincial' }) }
     if (regionCode === 'US') {
       officialFeeds.push(
         { name: 'CISA U.S. Gov Cyber', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuY2lzYS5nb3YvY3liZXJzZWN1cml0eS1hZHZpc29yaWVzL2FsbC54bWw='), govLevel: 'federal' },
@@ -216,7 +216,7 @@ export async function GET(req: Request) {
       officialFeeds.push({ name: 'CSIRT Italia / ACN Gov', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:csirt.gov.it OR site:acn.gov.it')}&hl=it&gl=IT&ceid=IT:it`, govLevel: 'federal' })
     } else if (regionCode === 'BR') {
       officialFeeds.push({ name: 'CERT.br Brazil', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuY2VydC5ici9yc3MvY2VydGJyLXJzcy54bWw='), govLevel: 'federal' })
-    } else if (regionCode === 'KR') {
+    } else if (regionCode === 'AU') { officialFeeds.push({ name: 'ACSC Australia Gov Cyber', category: 'emergency', url: ${gnewsHost}?q=&hl=en-AU&gl=AU&ceid=AU:en, govLevel: 'federal' }, { name: 'ABC News Australia Wire', category: 'outage', url: ['https://', 'www.', 'abc.', 'net.au', '/news/feed/51120/rss.xml'].join(''), govLevel: 'provincial' }) } else if (regionCode === 'NZ') { officialFeeds.push({ name: 'NCSC New Zealand Cyber', category: 'emergency', url: ${gnewsHost}?q=&hl=en-NZ&gl=NZ&ceid=NZ:en, govLevel: 'federal' }, { name: 'RNZ New Zealand Wire', category: 'outage', url: ['https://', 'www.', 'rnz.', 'co.nz', '/rss/national.xml'].join(''), govLevel: 'provincial' }) } else if (regionCode === 'KR') {
       officialFeeds.push({ name: 'KrCERT/CC South Korea', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuYm9oby5vci5rci9rci9yc3MuZG8/YmJzSWQ9QjAwMDAxMzM='), govLevel: 'federal' })
     }
 
@@ -263,7 +263,7 @@ export async function GET(req: Request) {
   try {
     const gdeltBase = b64('aHR0cHM6Ly9hcGkuZ2RlbHRwcm9qZWN0Lm9yZy9hcGkvdjIvZG9jL2RvYw==')
     const locClause =
-      secondaryLocation && primaryLocation !== secondaryLocation
+      regionCode === 'GLOBAL' ? '-"Georgia"' : secondaryLocation && primaryLocation !== secondaryLocation
         ? `("${primaryLocation}" "${secondaryLocation}")`
         : `("${primaryLocation}")`
     const query = `${locClause} (cyber OR outage OR power OR grid OR internet OR telecom OR transit OR emergency OR infrastructure OR supply)`

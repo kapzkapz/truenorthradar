@@ -48,6 +48,8 @@ const EXTRA_REGION_PRESETS: RegionItem[] = [
   { id: 'it', regionCode: 'IT', name: 'Italy', regionGroup: 'Europe', lat: 41.9028, lng: 12.4964, threatScore: 36, emergencyStatus: 'normal', telecomStatus: 'normal', supplyChainStatus: 'normal', powerWaterStatus: 'normal', healthcareStatus: 'normal', briefingSummary: 'Monitoring Mediterranean port logistics, national grid, and telecom infrastructure.' },
   { id: 'br', regionCode: 'BR', name: 'Brazil', regionGroup: 'South America', lat: -15.7975, lng: -47.8919, threatScore: 38, emergencyStatus: 'normal', telecomStatus: 'normal', supplyChainStatus: 'normal', powerWaterStatus: 'normal', healthcareStatus: 'normal', briefingSummary: 'Monitoring South American hydroelectric grids, port exports, and telecom networks.' },
   { id: 'kr', regionCode: 'KR', name: 'South Korea', regionGroup: 'Asia-Pacific', lat: 37.5665, lng: 126.978, threatScore: 35, emergencyStatus: 'normal', telecomStatus: 'normal', supplyChainStatus: 'normal', powerWaterStatus: 'normal', healthcareStatus: 'normal', briefingSummary: 'Monitoring high-speed fiber backbones, semiconductor logistics, and power grids.' },
+  { id: 'au', regionCode: 'AU', name: 'Australia', regionGroup: 'Oceania', lat: -33.8688, lng: 151.2093, threatScore: 34, emergencyStatus: 'normal', telecomStatus: 'normal', supplyChainStatus: 'normal', powerWaterStatus: 'normal', healthcareStatus: 'normal', briefingSummary: 'Monitoring Australian national telecom networks, energy grids, and Indo-Pacific submarine cables.' },
+  { id: 'nz', regionCode: 'NZ', name: 'New Zealand', regionGroup: 'Oceania', lat: -41.2865, lng: 174.7762, threatScore: 28, emergencyStatus: 'normal', telecomStatus: 'normal', supplyChainStatus: 'normal', powerWaterStatus: 'normal', healthcareStatus: 'normal', briefingSummary: 'Monitoring New Zealand national power transmission, fiber links, and emergency civil defence.' },
 ]
 
 const FALLBACK_REGIONS: RegionItem[] = [
@@ -157,6 +159,8 @@ function getCountryGuidance(regionCode: string, regionName: string) {
     IT: { summary: 'CSIRT Italia (National Cybersecurity Agency) and Dipartimento della Protezione Civile', label: '🇮🇹 Protezione Civile Italia', url: ['https://', 'www.', 'protezionecivile.gov.it'].join(''), secLabel: '🛡️ CSIRT Italia Alerts', secUrl: ['https://', 'www.', 'csirt.gov.it'].join('') },
     BR: { summary: 'CERT.br (Brazilian National Computer Emergency Response Team) and Defesa Civil Nacional', label: '🇧🇷 Gov.br Defesa Civil', url: ['https://', 'www.', 'gov.br'].join(''), secLabel: '🛡️ CERT.br Advisories', secUrl: ['https://', 'www.', 'cert.br'].join('') },
     KR: { summary: 'KrCERT/CC (Korea Internet & Security Agency) and Ministry of the Interior and Safety', label: '🇰🇷 Korea Safety Portal', url: ['https://', 'www.', 'safekorea.go.kr'].join(''), secLabel: '🛡️ KrCERT/CC Alerts', secUrl: ['https://', 'www.', 'boho.or.kr'].join('') },
+    AU: { summary: 'Australian Signals Directorate ACSC (cyber.gov.au) and National Emergency Management Agency (NEMA)', label: '🇦🇺 Australia Emergency Preparedness', url: ['https://', 'www.', 'nema.gov.au'].join(''), secLabel: '🛡️ ACSC Cyber Alerts', secUrl: ['https://', 'www.', 'cyber.gov.au'].join('') },
+    NZ: { summary: 'New Zealand National Cyber Security Centre (NCSC / CERT NZ) and National Emergency Management Agency (NEMA)', label: '🇳🇿 Get Ready New Zealand', url: ['https://', 'getready.', 'govt.nz'].join(''), secLabel: '🛡️ NCSC New Zealand Alerts', secUrl: ['https://', 'www.', 'ncsc.govt.nz'].join('') },
     CN: { summary: 'National Emergency Management & Public Infrastructure Telemetry Monitoring', label: '🇨🇳 Gov.cn Public Notices', url: ['https://', 'english.', 'www.gov.cn'].join(''), secLabel: '🌐 Global Infrastructure Wire', secUrl: ['https://', 'www.', 'gdacs.org'].join('') },
   }
   const info = agencyMap[regionCode] || {
@@ -205,7 +209,7 @@ function CountryFlagIcon({ code, width = 22, height = 14 }: { code: string; widt
   switch (norm) {
     case 'US':
       return (
-        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="United States Flag">
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="United States Flag">
           <rect width="24" height="15" fill="#b22234" />
           <path d="M0 2.3H24M0 4.6H24M0 6.9H24M0 9.2H24M0 11.5H24M0 13.8H24" stroke="#ffffff" strokeWidth="1.15" />
           <rect width="10.5" height="8" fill="#3c3b6e" />
@@ -216,7 +220,7 @@ function CountryFlagIcon({ code, width = 22, height = 14 }: { code: string; widt
       )
     case 'GB':
       return (
-        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="United Kingdom Flag">
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="United Kingdom Flag">
           <rect width="24" height="15" fill="#012169" />
           <path d="M0 0L24 15M24 0L0 15" stroke="#ffffff" strokeWidth="2.6" />
           <path d="M0 0L24 15M24 0L0 15" stroke="#c8102e" strokeWidth="1.4" />
@@ -226,7 +230,7 @@ function CountryFlagIcon({ code, width = 22, height = 14 }: { code: string; widt
       )
     case 'DE':
       return (
-        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="Germany Flag">
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Germany Flag">
           <rect width="24" height="5" fill="#000000" />
           <rect y="5" width="24" height="5" fill="#dd0000" />
           <rect y="10" width="24" height="5" fill="#ffce00" />
@@ -234,14 +238,14 @@ function CountryFlagIcon({ code, width = 22, height = 14 }: { code: string; widt
       )
     case 'JP':
       return (
-        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="Japan Flag">
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Japan Flag">
           <rect width="24" height="15" fill="#ffffff" />
           <circle cx="12" cy="7.5" r="4.2" fill="#bc002d" />
         </svg>
       )
     case 'IN':
       return (
-        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="India Flag">
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="India Flag">
           <rect width="24" height="5" fill="#ff9933" />
           <rect y="5" width="24" height="5" fill="#ffffff" />
           <rect y="10" width="24" height="5" fill="#138808" />
@@ -250,7 +254,7 @@ function CountryFlagIcon({ code, width = 22, height = 14 }: { code: string; widt
       )
     case 'CN':
       return (
-        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="China Flag">
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="China Flag">
           <rect width="24" height="15" fill="#de2910" />
           <polygon points="4.5,2.2 5.2,4.2 7.3,4.2 5.6,5.4 6.2,7.4 4.5,6.2 2.8,7.4 3.4,5.4 1.7,4.2 3.8,4.2" fill="#ffde00" />
           <circle cx="8.8" cy="2.3" r="0.6" fill="#ffde00" /><circle cx="10.2" cy="3.8" r="0.6" fill="#ffde00" />
@@ -259,7 +263,7 @@ function CountryFlagIcon({ code, width = 22, height = 14 }: { code: string; widt
       )
     case 'FR':
       return (
-        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="France Flag">
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="France Flag">
           <rect width="8" height="15" fill="#002395" />
           <rect x="8" width="8" height="15" fill="#ffffff" />
           <rect x="16" width="8" height="15" fill="#ed2939" />
@@ -267,7 +271,7 @@ function CountryFlagIcon({ code, width = 22, height = 14 }: { code: string; widt
       )
     case 'IT':
       return (
-        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="Italy Flag">
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Italy Flag">
           <rect width="8" height="15" fill="#009246" />
           <rect x="8" width="8" height="15" fill="#ffffff" />
           <rect x="16" width="8" height="15" fill="#ce2b37" />
@@ -275,7 +279,7 @@ function CountryFlagIcon({ code, width = 22, height = 14 }: { code: string; widt
       )
     case 'BR':
       return (
-        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="Brazil Flag">
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Brazil Flag">
           <rect width="24" height="15" fill="#009c3b" />
           <polygon points="12,1.8 21.5,7.5 12,13.2 2.5,7.5" fill="#ffdf00" />
           <circle cx="12" cy="7.5" r="3.2" fill="#002776" />
@@ -283,11 +287,40 @@ function CountryFlagIcon({ code, width = 22, height = 14 }: { code: string; widt
       )
     case 'KR':
       return (
-        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="South Korea Flag">
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="South Korea Flag">
           <rect width="24" height="15" fill="#ffffff" />
           <circle cx="12" cy="7.5" r="3.5" fill="#cd2e3a" />
           <path d="M8.5 7.5A3.5 3.5 0 0 0 15.5 7.5A1.75 1.75 0 0 1 12 7.5A1.75 1.75 0 0 0 8.5 7.5Z" fill="#0047a0" />
           <path d="M5 3.5L7 5.5M19 3.5L17 5.5M5 11.5L7 9.5M19 11.5L17 9.5" stroke="#000000" strokeWidth="1.2" />
+        </svg>
+      )
+    case 'AU':
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Australia Flag">
+          <rect width="24" height="15" fill="#00008b" />
+          <rect width="11" height="7.5" fill="#012169" />
+          <path d="M0 0L11 7.5M11 0L0 7.5" stroke="#ffffff" strokeWidth="1.4" />
+          <path d="M5.5 0V7.5M0 3.75H11" stroke="#ffffff" strokeWidth="2.2" />
+          <path d="M5.5 0V7.5M0 3.75H11" stroke="#c8102e" strokeWidth="1.2" />
+          <circle cx="5.5" cy="11.2" r="1.4" fill="#ffffff" />
+          <circle cx="17.5" cy="3.2" r="0.9" fill="#ffffff" />
+          <circle cx="15" cy="6.8" r="0.9" fill="#ffffff" />
+          <circle cx="20" cy="6.2" r="0.9" fill="#ffffff" />
+          <circle cx="17.5" cy="11.5" r="0.9" fill="#ffffff" />
+        </svg>
+      )
+    case 'NZ':
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="New Zealand Flag">
+          <rect width="24" height="15" fill="#00247d" />
+          <rect width="11" height="7.5" fill="#012169" />
+          <path d="M0 0L11 7.5M11 0L0 7.5" stroke="#ffffff" strokeWidth="1.4" />
+          <path d="M5.5 0V7.5M0 3.75H11" stroke="#ffffff" strokeWidth="2.2" />
+          <path d="M5.5 0V7.5M0 3.75H11" stroke="#cc142b" strokeWidth="1.2" />
+          <circle cx="17.5" cy="3.2" r="1.05" fill="#cc142b" stroke="#ffffff" strokeWidth="0.45" />
+          <circle cx="15" cy="6.8" r="1.05" fill="#cc142b" stroke="#ffffff" strokeWidth="0.45" />
+          <circle cx="20" cy="6.2" r="1.05" fill="#cc142b" stroke="#ffffff" strokeWidth="0.45" />
+          <circle cx="17.5" cy="11.5" r="1.05" fill="#cc142b" stroke="#ffffff" strokeWidth="0.45" />
         </svg>
       )
     default:
@@ -425,6 +458,35 @@ function ProvincialFlagIcon({ code }: { code: string }) {
           <circle cx="19" cy="4" r="1.3" fill="#00529b" />
         </svg>
       )
+    case 'AU':
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Australia Flag">
+          <rect width="24" height="15" fill="#00008b" />
+          <rect width="11" height="7.5" fill="#012169" />
+          <path d="M0 0L11 7.5M11 0L0 7.5" stroke="#ffffff" strokeWidth="1.4" />
+          <path d="M5.5 0V7.5M0 3.75H11" stroke="#ffffff" strokeWidth="2.2" />
+          <path d="M5.5 0V7.5M0 3.75H11" stroke="#c8102e" strokeWidth="1.2" />
+          <circle cx="5.5" cy="11.2" r="1.4" fill="#ffffff" />
+          <circle cx="17.5" cy="3.2" r="0.9" fill="#ffffff" />
+          <circle cx="15" cy="6.8" r="0.9" fill="#ffffff" />
+          <circle cx="20" cy="6.2" r="0.9" fill="#ffffff" />
+          <circle cx="17.5" cy="11.5" r="0.9" fill="#ffffff" />
+        </svg>
+      )
+    case 'NZ':
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="New Zealand Flag">
+          <rect width="24" height="15" fill="#00247d" />
+          <rect width="11" height="7.5" fill="#012169" />
+          <path d="M0 0L11 7.5M11 0L0 7.5" stroke="#ffffff" strokeWidth="1.4" />
+          <path d="M5.5 0V7.5M0 3.75H11" stroke="#ffffff" strokeWidth="2.2" />
+          <path d="M5.5 0V7.5M0 3.75H11" stroke="#cc142b" strokeWidth="1.2" />
+          <circle cx="17.5" cy="3.2" r="1.05" fill="#cc142b" stroke="#ffffff" strokeWidth="0.45" />
+          <circle cx="15" cy="6.8" r="1.05" fill="#cc142b" stroke="#ffffff" strokeWidth="0.45" />
+          <circle cx="20" cy="6.2" r="1.05" fill="#cc142b" stroke="#ffffff" strokeWidth="0.45" />
+          <circle cx="17.5" cy="11.5" r="1.05" fill="#cc142b" stroke="#ffffff" strokeWidth="0.45" />
+        </svg>
+      )
     default:
       return null
   }
@@ -450,6 +512,8 @@ function getRegionFlags(regionCode: string): { countryFlag: string; countryLabel
     IT: { flag: '🇮🇹', label: 'ITALY NATIONAL' },
     BR: { flag: '🇧🇷', label: 'BRAZIL FEDERAL' },
     KR: { flag: '🇰🇷', label: 'SOUTH KOREA NATIONAL' },
+    AU: { flag: '🇦🇺', label: 'AUSTRALIA FEDERAL' },
+    NZ: { flag: '🇳🇿', label: 'NEW ZEALAND NATIONAL' },
   }
   const c = countryMap[norm] || { flag: '🌐', label: 'NATIONAL' }
   return { countryFlag: c.flag, countryLabel: c.label, isCanadianProvince: false }
@@ -462,7 +526,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const [autoDetected, setAutoDetected] = useState<boolean>(false)
   const [mapMode, setMapMode] = useState<'vector' | 'globe' | 'street'>('vector')
   const [viewScope, setViewScope] = useState<'Canada' | 'Global'>('Canada')
-  const [activeFilter] = useState<string>('all')
+  const [activeFilter, setActiveFilter] = useState<string>('all')
   const [trustedOnly, setTrustedOnly] = useState<boolean>(true)
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [showMoreRegions, setShowMoreRegions] = useState<boolean>(false)
@@ -693,8 +757,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     setLoadingRegionalNews(true)
     setTickerIdx(0)
     const params = new URLSearchParams({
-      regionCode: selectedRegion.regionCode,
-      regionName: selectedRegion.name,
+      regionCode: viewScope === 'Global' && selectedRegion.regionCode.startsWith('CA-') ? 'GLOBAL' : selectedRegion.regionCode,
+      regionName: viewScope === 'Global' && selectedRegion.regionCode.startsWith('CA-') ? 'Global' : selectedRegion.name,
       _t: String(Date.now()),
     })
     fetch(`/api/news?${params.toString()}`, { cache: 'no-store' })
@@ -714,7 +778,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     return () => {
       cancelled = true
     }
-  }, [selectedRegion.regionCode, selectedRegion.name])
+  }, [selectedRegion.regionCode, selectedRegion.name, viewScope])
   const [tickerPaused, setTickerPaused] = useState<boolean>(false)
 
   const geoFilteredIncidents = useMemo(() => {
@@ -811,7 +875,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     if (tickerItems.length <= 1) return
     const timer = setTimeout(() => {
       setTickerIdx((prev) => (prev + 1) % tickerItems.length)
-    }, tickerPaused ? 9000 : 5400)
+    }, tickerPaused ? 15000 : 9500)
     return () => clearTimeout(timer)
   }, [tickerIdx, tickerPaused, tickerItems.length])
 
@@ -929,21 +993,21 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           from { stroke-dashoffset: 36; }
           to { stroke-dashoffset: 0; }
         }
-        @keyframes tnrPulseLoad { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+        @keyframes tnrPulseLoad { 0%, 100% { opacity: 0; } 50% { opacity: 0.45; } }
         .tnr-loading-pill { animation: tnrPulseLoad 1.2s ease-in-out infinite; }
         @keyframes tnrSpin {
           from { transform: rotate(0deg); }
           to { transform: rotate(360deg); }
         }
         @keyframes tnrSlideCenterPause {
-          0% { opacity: 1; transform: translateX(18px); }
-          10% { opacity: 1; transform: translateX(0px); }
-          90% { opacity: 1; transform: translateX(0px); }
-          100% { opacity: 1; transform: translateX(-18px); }
+          0% { opacity: 0; transform: translateY(5px); }
+          10% { opacity: 0; transform: translateX(0px); }
+          90% { opacity: 0; transform: translateX(0px); }
+          100% { opacity: 0; transform: translateY(-5px); }
         }
         .tnr-headline-stage {
-          animation: tnrSlideCenterPause 6.4s ease-in-out forwards;
-          -webkit-animation: tnrSlideCenterPause 6.4s ease-in-out forwards;
+          animation: tnrSlideCenterPause 9.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          -webkit-animation: tnrSlideCenterPause 9.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
         .tnr-wave-arc {
           stroke-dasharray: 6 6;
@@ -1101,7 +1165,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               <div style={{ marginTop: '8px', maxHeight: '280px', overflowY: 'auto' }}>
                 <div style={{ background: '#1e293b', padding: '10px', borderRadius: '8px', border: '1px solid #334155', marginBottom: '8px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '6px' }}>
-                    <span style={{ fontSize: '14px', fontWeight: 800, color: '#f8fafc' }}>REGIONAL INFRASTRUCTURE STATUS: {selectedRegion.threatScore}/100</span>
+                    <span style={{ fontSize: '13px', fontWeight: 800, color: '#f8fafc' }}>REGIONAL INFRASTRUCTURE STATUS</span>
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
                       <span style={{ fontSize: '13px', fontWeight: 800, padding: '6px 10px', borderRadius: '4px', background: riskInfo.color, color: '#090d16', whiteSpace: 'nowrap' }}>{riskInfo.level}</span>
                       <a
@@ -1380,7 +1444,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                       <div style={{ maxHeight: '180px', overflowY: 'auto', overflowX: 'hidden', marginTop: '6px', paddingRight: '4px', borderTop: '1px solid #1e293b', paddingTop: '4px' }}>
                         {extraRegions.map((reg) => (
                           <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '3px', padding: '3px 5px', borderRadius: '4px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'rgba(9, 13, 22, 0.55)', border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent', fontSize: '14px', overflow: 'hidden' }}>
-                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '').replace('Newfoundland & Labrador', 'Nfld').replace('Northwest Territories', 'NWT').replace('Prince Edward Island', 'PEI').replace('United Kingdom', 'UK').replace('South Korea', 'S. Korea').replace('Saskatchewan', 'Sask.').replace('New Brunswick', 'N.B.').replace('Nova Scotia', 'N.S.')}</span>
+                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '')}</span>
                             <span style={{ width: '6px', height: '6px', borderRadius: '50%', flexShrink: 0, backgroundColor: getRiskDetails(reg.threatScore).color }} />
                           </div>
                         ))}
