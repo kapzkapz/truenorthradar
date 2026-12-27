@@ -119,6 +119,27 @@ export async function GET(req: Request) {
       'CA-NU': { label: 'Government of Nunavut (gov.nu.ca)', domain: 'gov.nu.ca', cbcPath: '/webfeed/rss/rss-canada-north' },
     }
 
+    const directProvincialGovFeeds: Record<string, { name: string; urlB64: string }> = {
+      'CA-ON': { name: 'Ontario Newsroom (Gov ON)', urlB64: 'aHR0cHM6Ly9uZXdzLm9udGFyaW8uY2EvZW4vcnNzL2FsbA==' },
+      'CA-BC': { name: 'BC Gov News & Emergency', urlB64: 'aHR0cHM6Ly9uZXdzLmdvdi5iYy5jYS9mZWVk' },
+      'CA-AB': { name: 'Alberta Emergency Alert', urlB64: 'aHR0cHM6Ly93d3cuZW1lcmdlbmN5YWxlcnQuYWxiZXJ0YS5jYS9hZWFwdWJsaWMvZmVlZC5hdG9t' },
+      'CA-QC': { name: 'Gouvernement du Québec', urlB64: 'aHR0cHM6Ly93d3cucXVlYmVjLmNhL2VuL3Jzcw==' },
+      'CA-NS': { name: 'Nova Scotia Gov Releases', urlB64: 'aHR0cHM6Ly9ub3Zhc2NvdGlhLmNhL25ld3MvcnNzLw==' },
+      'CA-NB': { name: 'New Brunswick Gov News', urlB64: 'aHR0cHM6Ly93d3cyLmluYi5jYS9jb250ZW50L2duYi9lbi9uZXdzL3Jzcy54bWw=' },
+      'CA-MB': { name: 'Manitoba Gov News', urlB64: 'aHR0cHM6Ly9uZXdzLmdvdi5tYi5jYS9uZXdzL2luZGV4LnJzcw==' },
+      'CA-SK': { name: 'Saskatchewan Gov News', urlB64: 'aHR0cHM6Ly93d3cuc2Fza2F0Y2hld2FuLmNhL3Jzcy9uZXdz' },
+      'CA-PE': { name: 'PEI Gov News', urlB64: 'aHR0cHM6Ly93d3cucHJpbmNlZWR3YXJkaXNsYW5kLmNhL2VuL25ld3MvcnNz' },
+      'CA-NL': { name: 'Newfoundland & Labrador Gov', urlB64: 'aHR0cHM6Ly93d3cuZ292Lm5sLmNhL3JlbGVhc2VzL2ZlZWQv' },
+    }
+    if (directProvincialGovFeeds[regionCode] && !officialFeeds.some((f) => f.name === directProvincialGovFeeds[regionCode].name)) {
+      officialFeeds.push({
+        name: directProvincialGovFeeds[regionCode].name,
+        category: 'emergency',
+        url: b64(directProvincialGovFeeds[regionCode].urlB64),
+        govLevel: 'provincial',
+      })
+    }
+
     if (provincialDomains[regionCode]) {
       const pInfo = provincialDomains[regionCode]
       officialFeeds.push({
@@ -127,13 +148,7 @@ export async function GET(req: Request) {
         url: `${gnewsHost}?q=${encodeURIComponent(`site:${pInfo.domain}`)}&hl=en-CA&gl=CA&ceid=CA:en`,
         govLevel: 'provincial',
       })
-      const cbcHost = ['https://', 'www.', 'cbc.', 'ca'].join('')
-      officialFeeds.push({
-        name: `CBC ${primaryLocation} Regional Wire`,
-        category: 'outage',
-        url: `${cbcHost}${pInfo.cbcPath}`,
-        govLevel: 'provincial',
-      })
+
     }
 
     officialFeeds.push(

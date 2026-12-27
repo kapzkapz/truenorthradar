@@ -434,7 +434,7 @@ function getRegionFlags(regionCode: string): { countryFlag: string; countryLabel
   const norm = (regionCode || '').trim().toUpperCase()
   if (norm.startsWith('CA-')) {
     return {
-      countryFlag: '🇨🇦',
+      countryFlag: 'CA',
       countryLabel: 'FEDERAL',
       isCanadianProvince: true,
     }
