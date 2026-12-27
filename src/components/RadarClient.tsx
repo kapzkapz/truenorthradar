@@ -198,6 +198,102 @@ function CanadaFlagIcon({ width = 20, height = 13 }: { width?: number; height?: 
     </svg>
   )
 }
+function CountryFlagIcon({ code, width = 22, height = 14 }: { code: string; width?: number; height?: number }) {
+  const norm = (code || '').trim().toUpperCase()
+  const s: React.CSSProperties = { borderRadius: '2px', border: '1px solid #475569', flexShrink: 0, display: 'inline-block', verticalAlign: 'middle' }
+  if (norm.startsWith('CA-')) return <CanadaFlagIcon width={width} height={height} />
+  switch (norm) {
+    case 'US':
+      return (
+        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="United States Flag">
+          <rect width="24" height="15" fill="#b22234" />
+          <path d="M0 2.3H24M0 4.6H24M0 6.9H24M0 9.2H24M0 11.5H24M0 13.8H24" stroke="#ffffff" strokeWidth="1.15" />
+          <rect width="10.5" height="8" fill="#3c3b6e" />
+          <circle cx="3" cy="2.5" r="0.7" fill="#ffffff" /><circle cx="5.5" cy="2.5" r="0.7" fill="#ffffff" /><circle cx="8" cy="2.5" r="0.7" fill="#ffffff" />
+          <circle cx="4.2" cy="4.2" r="0.7" fill="#ffffff" /><circle cx="6.8" cy="4.2" r="0.7" fill="#ffffff" />
+          <circle cx="3" cy="5.9" r="0.7" fill="#ffffff" /><circle cx="5.5" cy="5.9" r="0.7" fill="#ffffff" /><circle cx="8" cy="5.9" r="0.7" fill="#ffffff" />
+        </svg>
+      )
+    case 'GB':
+      return (
+        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="United Kingdom Flag">
+          <rect width="24" height="15" fill="#012169" />
+          <path d="M0 0L24 15M24 0L0 15" stroke="#ffffff" strokeWidth="2.6" />
+          <path d="M0 0L24 15M24 0L0 15" stroke="#c8102e" strokeWidth="1.4" />
+          <path d="M12 0V15M0 7.5H24" stroke="#ffffff" strokeWidth="4.2" />
+          <path d="M12 0V15M0 7.5H24" stroke="#c8102e" strokeWidth="2.4" />
+        </svg>
+      )
+    case 'DE':
+      return (
+        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="Germany Flag">
+          <rect width="24" height="5" fill="#000000" />
+          <rect y="5" width="24" height="5" fill="#dd0000" />
+          <rect y="10" width="24" height="5" fill="#ffce00" />
+        </svg>
+      )
+    case 'JP':
+      return (
+        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="Japan Flag">
+          <rect width="24" height="15" fill="#ffffff" />
+          <circle cx="12" cy="7.5" r="4.2" fill="#bc002d" />
+        </svg>
+      )
+    case 'IN':
+      return (
+        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="India Flag">
+          <rect width="24" height="5" fill="#ff9933" />
+          <rect y="5" width="24" height="5" fill="#ffffff" />
+          <rect y="10" width="24" height="5" fill="#138808" />
+          <circle cx="12" cy="7.5" r="2" fill="none" stroke="#000080" strokeWidth="0.9" />
+        </svg>
+      )
+    case 'CN':
+      return (
+        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="China Flag">
+          <rect width="24" height="15" fill="#de2910" />
+          <polygon points="4.5,2.2 5.2,4.2 7.3,4.2 5.6,5.4 6.2,7.4 4.5,6.2 2.8,7.4 3.4,5.4 1.7,4.2 3.8,4.2" fill="#ffde00" />
+          <circle cx="8.8" cy="2.3" r="0.6" fill="#ffde00" /><circle cx="10.2" cy="3.8" r="0.6" fill="#ffde00" />
+          <circle cx="10.2" cy="5.8" r="0.6" fill="#ffde00" /><circle cx="8.8" cy="7.3" r="0.6" fill="#ffde00" />
+        </svg>
+      )
+    case 'FR':
+      return (
+        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="France Flag">
+          <rect width="8" height="15" fill="#002395" />
+          <rect x="8" width="8" height="15" fill="#ffffff" />
+          <rect x="16" width="8" height="15" fill="#ed2939" />
+        </svg>
+      )
+    case 'IT':
+      return (
+        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="Italy Flag">
+          <rect width="8" height="15" fill="#009246" />
+          <rect x="8" width="8" height="15" fill="#ffffff" />
+          <rect x="16" width="8" height="15" fill="#ce2b37" />
+        </svg>
+      )
+    case 'BR':
+      return (
+        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="Brazil Flag">
+          <rect width="24" height="15" fill="#009c3b" />
+          <polygon points="12,1.8 21.5,7.5 12,13.2 2.5,7.5" fill="#ffdf00" />
+          <circle cx="12" cy="7.5" r="3.2" fill="#002776" />
+        </svg>
+      )
+    case 'KR':
+      return (
+        <svg width={width} height={height} viewBox="0 0 24 15" style={s} aria-label="South Korea Flag">
+          <rect width="24" height="15" fill="#ffffff" />
+          <circle cx="12" cy="7.5" r="3.5" fill="#cd2e3a" />
+          <path d="M8.5 7.5A3.5 3.5 0 0 0 15.5 7.5A1.75 1.75 0 0 1 12 7.5A1.75 1.75 0 0 0 8.5 7.5Z" fill="#0047a0" />
+          <path d="M5 3.5L7 5.5M19 3.5L17 5.5M5 11.5L7 9.5M19 11.5L17 9.5" stroke="#000000" strokeWidth="1.2" />
+        </svg>
+      )
+    default:
+      return <span style={{ fontSize: '14px' }}>🌐</span>
+  }
+}
 function ProvincialFlagIcon({ code }: { code: string }) {
   const norm = (code || '').trim().toUpperCase()
   const s: React.CSSProperties = { borderRadius: '2px', border: '1px solid #475569', flexShrink: 0, display: 'inline-block', verticalAlign: 'middle' }
@@ -1477,7 +1573,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                         <ProvincialFlagIcon code={selectedRegion.regionCode} />
                       </>
                     ) : (
-                      <span>{regionFlags.countryFlag}</span>
+                      <CountryFlagIcon code={selectedRegion.regionCode} width={22} height={14} />
                     )}
                     <span>PROVINCIAL &amp; REGIONAL ADVISORIES ({selectedRegion.name.split(',')[0].toUpperCase()})</span>
                   </span>
