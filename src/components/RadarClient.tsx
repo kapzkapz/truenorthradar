@@ -179,27 +179,147 @@ function getCountryGuidance(regionCode: string, regionName: string) {
     ],
   }
 }
-function getRegionFlags(regionCode: string): { countryFlag: string; countryLabel: string; provincialFlagUrl?: string } {
+function ProvincialFlagIcon({ code }: { code: string }) {
+  const s: React.CSSProperties = { borderRadius: '2px', border: '1px solid #475569', flexShrink: 0 }
+  switch (code) {
+    case 'CA-ON': // Ontario Red Ensign with Union Jack canton & green/gold shield
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Ontario Flag">
+          <rect width="24" height="15" fill="#c8102e" />
+          <rect width="11" height="7.5" fill="#012169" />
+          <path d="M0 0L11 7.5M11 0L0 7.5" stroke="#ffffff" strokeWidth="1.4" />
+          <path d="M5.5 0V7.5M0 3.75H11" stroke="#ffffff" strokeWidth="2.2" />
+          <path d="M5.5 0V7.5M0 3.75H11" stroke="#c8102e" strokeWidth="1.2" />
+          <rect x="15.5" y="4" width="4.5" height="6" rx="1" fill="#00843d" stroke="#facc15" strokeWidth="0.7" />
+          <rect x="15.5" y="4" width="4.5" height="2" fill="#ffffff" />
+        </svg>
+      )
+    case 'CA-QC': // Quebec Fleurdelisé (Blue with white cross & 4 fleurs-de-lis)
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Quebec Flag">
+          <rect width="24" height="15" fill="#003da5" />
+          <path d="M12 0V15M0 7.5H24" stroke="#ffffff" strokeWidth="2.6" />
+          <circle cx="5.5" cy="3.8" r="1.3" fill="#ffffff" />
+          <circle cx="18.5" cy="3.8" r="1.3" fill="#ffffff" />
+          <circle cx="5.5" cy="11.2" r="1.3" fill="#ffffff" />
+          <circle cx="18.5" cy="11.2" r="1.3" fill="#ffffff" />
+        </svg>
+      )
+    case 'CA-BC': // British Columbia (Union Jack + Crown top, white/blue wavy bars + setting sun bottom)
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="British Columbia Flag">
+          <rect width="24" height="7.5" fill="#012169" />
+          <path d="M0 0L24 7.5M24 0L0 7.5" stroke="#ffffff" strokeWidth="1.5" />
+          <path d="M12 0V7.5M0 3.75H24" stroke="#c8102e" strokeWidth="1.6" />
+          <circle cx="12" cy="3.75" r="1.5" fill="#facc15" />
+          <rect y="7.5" width="24" height="7.5" fill="#ffffff" />
+          <path d="M0 9.5H24M0 12H24M0 14.2H24" stroke="#003da5" strokeWidth="1.3" />
+          <circle cx="12" cy="13.5" r="3" fill="#facc15" />
+        </svg>
+      )
+    case 'CA-AB': // Alberta (Royal blue with St. George cross & wheat/mountains shield)
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Alberta Flag">
+          <rect width="24" height="15" fill="#00529b" />
+          <rect x="9.5" y="3" width="5" height="9" rx="1" fill="#ffffff" stroke="#facc15" strokeWidth="0.7" />
+          <path d="M12 3V6.2M9.5 4.6H14.5" stroke="#c8102e" strokeWidth="1.1" />
+          <rect x="9.8" y="6.3" width="4.4" height="2.6" fill="#38bdf8" />
+          <rect x="9.8" y="8.9" width="4.4" height="2.8" fill="#eab308" />
+        </svg>
+      )
+    case 'CA-MB': // Manitoba Red Ensign with bison shield
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Manitoba Flag">
+          <rect width="24" height="15" fill="#c8102e" />
+          <rect width="11" height="7.5" fill="#012169" />
+          <path d="M0 0L11 7.5M11 0L0 7.5" stroke="#ffffff" strokeWidth="1.4" />
+          <path d="M5.5 0V7.5M0 3.75H11" stroke="#c8102e" strokeWidth="1.3" />
+          <rect x="15.5" y="4" width="4.5" height="6" rx="1" fill="#00843d" stroke="#ffffff" strokeWidth="0.7" />
+        </svg>
+      )
+    case 'CA-SK': // Saskatchewan (Green top, gold bottom, red lily)
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Saskatchewan Flag">
+          <rect width="24" height="7.5" fill="#006a4e" />
+          <rect y="7.5" width="24" height="7.5" fill="#facc15" />
+          <rect x="4" y="2" width="3.5" height="4.5" rx="0.6" fill="#facc15" />
+          <circle cx="18" cy="8.5" r="2" fill="#ef4444" />
+        </svg>
+      )
+    case 'CA-NS': // Nova Scotia (White with blue saltire & gold/red lion shield)
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Nova Scotia Flag">
+          <rect width="24" height="15" fill="#ffffff" />
+          <path d="M0 0L24 15M24 0L0 15" stroke="#00529b" strokeWidth="2.5" />
+          <rect x="10.2" y="5" width="3.6" height="5" rx="0.8" fill="#facc15" stroke="#c8102e" strokeWidth="0.8" />
+        </svg>
+      )
+    case 'CA-NB': // New Brunswick (Gold with red lion top & lymphad ship bottom)
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="New Brunswick Flag">
+          <rect width="24" height="5" fill="#c8102e" />
+          <rect y="5" width="24" height="10" fill="#facc15" />
+          <line x1="6" y1="2.5" x2="18" y2="2.5" stroke="#facc15" strokeWidth="1.6" />
+          <path d="M7 10.5H17L15.5 13H8.5Z" fill="#0f172a" />
+        </svg>
+      )
+    case 'CA-NL': // Newfoundland & Labrador (Blue/white left, gold & red triangles right)
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Newfoundland & Labrador Flag">
+          <rect width="24" height="15" fill="#ffffff" />
+          <polygon points="1,1 10,7.5 1,14" fill="#003da5" />
+          <polygon points="13,2 23,7.5 13,13" fill="#ffffff" stroke="#c8102e" strokeWidth="1.6" />
+          <line x1="12" y1="7.5" x2="23" y2="7.5" stroke="#facc15" strokeWidth="1.5" />
+        </svg>
+      )
+    case 'CA-PE': // Prince Edward Island (White with red/white border, gold lion top & oak trees bottom)
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Prince Edward Island Flag">
+          <rect width="24" height="15" fill="#ffffff" />
+          <rect width="24" height="4.8" fill="#c8102e" />
+          <line x1="6" y1="2.4" x2="18" y2="2.4" stroke="#facc15" strokeWidth="1.6" />
+          <rect x="3" y="11" width="18" height="2.2" fill="#00843d" />
+          <circle cx="8" cy="8.8" r="2" fill="#00843d" />
+          <circle cx="15" cy="8.5" r="2.3" fill="#00843d" />
+        </svg>
+      )
+    case 'CA-NT': // Northwest Territories (Blue-white-blue vertical triband with shield)
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Northwest Territories Flag">
+          <rect width="24" height="15" fill="#00529b" />
+          <rect x="6" width="12" height="15" fill="#ffffff" />
+          <rect x="10" y="4.5" width="4" height="6" rx="0.8" fill="#c8102e" stroke="#00529b" strokeWidth="0.7" />
+        </svg>
+      )
+    case 'CA-YT': // Yukon (Green-white-blue vertical triband with malamute emblem)
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Yukon Flag">
+          <rect width="8" height="15" fill="#00843d" />
+          <rect x="8" width="8" height="15" fill="#ffffff" />
+          <rect x="16" width="8" height="15" fill="#00529b" />
+          <circle cx="12" cy="7.5" r="2.2" fill="#c8102e" />
+        </svg>
+      )
+    case 'CA-NU': // Nunavut (Yellow-white vertical with red inuksuk & blue star)
+      return (
+        <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Nunavut Flag">
+          <rect width="12" height="15" fill="#facc15" />
+          <rect x="12" width="12" height="15" fill="#ffffff" />
+          <path d="M12 3.5V12M9.5 6.5H14.5M10.2 10H13.8" stroke="#c8102e" strokeWidth="1.6" />
+          <circle cx="19" cy="4" r="1.3" fill="#00529b" />
+        </svg>
+      )
+    default:
+      return null
+  }
+}
+
+function getRegionFlags(regionCode: string): { countryFlag: string; countryLabel: string; isCanadianProvince: boolean } {
   if (regionCode.startsWith('CA-')) {
-    const provFlags: Record<string, string> = {
-      'CA-ON': 'https://wikimedia.org',
-      'CA-QC': 'https://wikimedia.org',
-      'CA-BC': 'https://wikimedia.org',
-      'CA-AB': 'https://wikimedia.org',
-      'CA-MB': 'https://wikimedia.org',
-      'CA-SK': 'https://wikimedia.org',
-      'CA-NS': 'https://wikimedia.org',
-      'CA-NB': 'https://wikimedia.org',
-      'CA-NL': 'https://wikimedia.org',
-      'CA-PE': 'https://wikimedia.org',
-      'CA-NT': 'https://wikimedia.org',
-      'CA-YT': 'https://wikimedia.org',
-      'CA-NU': 'https://wikimedia.org',
-    }
     return {
       countryFlag: '🇨🇦',
       countryLabel: 'FEDERAL',
-      provincialFlagUrl: provFlags[regionCode],
+      isCanadianProvince: true,
     }
   }
   const countryMap: Record<string, { flag: string; label: string }> = {
@@ -215,7 +335,7 @@ function getRegionFlags(regionCode: string): { countryFlag: string; countryLabel
     KR: { flag: '🇰🇷', label: 'SOUTH KOREA NATIONAL' },
   }
   const c = countryMap[regionCode] || { flag: '🌐', label: 'NATIONAL' }
-  return { countryFlag: c.flag, countryLabel: c.label }
+  return { countryFlag: c.flag, countryLabel: c.label, isCanadianProvince: false }
 }
 export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: RegionItem[]; cmsIncidents: IncidentItem[] }) {
   const baseRegions = cmsRegions?.length ? cmsRegions : FALLBACK_REGIONS; const regions = useMemo(() => { const codes = new Set(baseRegions.map((r) => r.regionCode)); return [...baseRegions, ...EXTRA_REGION_PRESETS.filter((p) => !codes.has(p.regionCode))] }, [baseRegions])
@@ -1329,9 +1449,12 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               {/* CATEGORY 2: PROVINCIAL / REGIONAL ADVISORIES */}
               <div style={{ background: '#090d16', border: '1px solid #1e293b', borderRadius: '10px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#34d399', letterSpacing: '0.04em', borderBottom: '1px solid #1e293b', paddingBottom: '8px' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
-                    {regionFlags.provincialFlagUrl ? (
-                      <img src={regionFlags.provincialFlagUrl} alt={selectedRegion.name} width={22} height={14} style={{ borderRadius: '2px', border: '1px solid #334155', objectFit: 'cover' }} />
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
+                    {regionFlags.isCanadianProvince ? (
+                      <>
+                        <span>🇨🇦</span>
+                        <ProvincialFlagIcon code={selectedRegion.regionCode} />
+                      </>
                     ) : (
                       <span>{regionFlags.countryFlag}</span>
                     )}
