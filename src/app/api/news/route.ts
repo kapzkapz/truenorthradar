@@ -213,7 +213,7 @@ export async function GET(req: Request) {
         { name: 'France 24 Regional Wire', category: 'outage', url: ['https://', 'www.', 'france24.', 'com', '/en/france/rss'].join(''), govLevel: 'provincial' }
       )
     } else if (regionCode === 'IT') {
-      officialFeeds.push({ name: 'CSIRT Italia Gov', category: 'emergency', url: ${gnewsHost}?q=&hl=en&gl=IT&ceid=IT:en, govLevel: 'federal' })
+      officialFeeds.push({ name: 'CSIRT Italia Gov', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:csirt.gov.it')}&hl=en&gl=IT&ceid=IT:en`, govLevel: 'federal' })
     } else if (regionCode === 'BR') {
       officialFeeds.push({ name: 'CERT.br Brazil', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuY2VydC5ici9yc3MvY2VydGJyLXJzcy54bWw='), govLevel: 'federal' })
     } else if (regionCode === 'KR') {
