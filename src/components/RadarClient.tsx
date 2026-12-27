@@ -1533,14 +1533,12 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                     </div>
                   ))}
                 </div>
-              ) : (
-                {loadingRegionalNews ? (
+              ) : loadingRegionalNews ? (
                 <div className="tnr-loading-pill" style={{ padding: '12px', borderRadius: '6px', background: '#0f172a', border: '1px solid #38bdf8', color: '#38bdf8', fontSize: '13.5px', fontWeight: 600 }}>
                   ⏳ Fetching live official agency &amp; regional advisories for {selectedRegion.name}...
                 </div>
               ) : (
                 <p style={{ fontSize: '13.5px', color: '#94a3b8', margin: 0 }}>No urgent active warnings reported for this region.</p>
-              )}
               )}
             </div>
 
