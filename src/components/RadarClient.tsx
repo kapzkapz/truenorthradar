@@ -180,8 +180,9 @@ function getCountryGuidance(regionCode: string, regionName: string) {
   }
 }
 function ProvincialFlagIcon({ code }: { code: string }) {
-  const s: React.CSSProperties = { borderRadius: '2px', border: '1px solid #475569', flexShrink: 0 }
-  switch (code) {
+  const norm = (code || '').trim().toUpperCase()
+  const s: React.CSSProperties = { borderRadius: '2px', border: '1px solid #475569', flexShrink: 0, display: 'inline-block', verticalAlign: 'middle' }
+  switch (norm) {
     case 'CA-ON': // Ontario Red Ensign with Union Jack canton & green/gold shield
       return (
         <svg width="24" height="15" viewBox="0 0 24 15" style={s} aria-label="Ontario Flag">
@@ -315,7 +316,8 @@ function ProvincialFlagIcon({ code }: { code: string }) {
 }
 
 function getRegionFlags(regionCode: string): { countryFlag: string; countryLabel: string; isCanadianProvince: boolean } {
-  if (regionCode.startsWith('CA-')) {
+  const norm = (regionCode || '').trim().toUpperCase()
+  if (norm.startsWith('CA-')) {
     return {
       countryFlag: '🇨🇦',
       countryLabel: 'FEDERAL',
@@ -334,7 +336,7 @@ function getRegionFlags(regionCode: string): { countryFlag: string; countryLabel
     BR: { flag: '🇧🇷', label: 'BRAZIL FEDERAL' },
     KR: { flag: '🇰🇷', label: 'SOUTH KOREA NATIONAL' },
   }
-  const c = countryMap[regionCode] || { flag: '🌐', label: 'NATIONAL' }
+  const c = countryMap[norm] || { flag: '🌐', label: 'NATIONAL' }
   return { countryFlag: c.flag, countryLabel: c.label, isCanadianProvince: false }
 }
 export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: RegionItem[]; cmsIncidents: IncidentItem[] }) {
