@@ -948,23 +948,25 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                 {leftPanel === 'open' && (
                   <div>
                     <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="🔍 Search province or country..." style={{ width: '100%', boxSizing: 'border-box', padding: '6px 9px', borderRadius: '5px', border: '1px solid #334155', background: '#090d16', color: '#f8fafc', fontSize: '12px', marginBottom: '7px' }} />
-                    {visibleCanadianRegions.map((reg) => (
-                      <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera('Canada') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 8px', marginBottom: '2px', borderRadius: '5px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'transparent', border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent', fontSize: '12.5px' }}>
-                        <span>{reg.name.replace(', Canada', '')}</span>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: statusColor(reg.emergencyStatus) }} />
-                      </div>
-                    ))}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px' }}>
+                      {visibleCanadianRegions.map((reg) => (
+                        <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', padding: '4px 7px', borderRadius: '4px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'rgba(9, 13, 22, 0.45)', border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent', fontSize: '12px', overflow: 'hidden' }}>
+                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '')}</span>
+                          <span style={{ width: '7px', height: '7px', borderRadius: '50%', flexShrink: 0, backgroundColor: statusColor(reg.emergencyStatus) }} />
+                        </div>
+                      ))}
+                    </div>
                     {extraRegions.length > 0 && (
-                      <button onClick={() => setShowMoreRegions((v) => !v)} style={{ width: '100%', marginTop: '6px', padding: '6px 8px', borderRadius: '5px', border: '1px solid #334155', background: '#1e293b', color: '#38bdf8', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}>
+                      <button onClick={() => setShowMoreRegions((v) => !v)} style={{ width: '100%', marginTop: '5px', padding: '5px 8px', borderRadius: '5px', border: '1px solid #334155', background: '#1e293b', color: '#38bdf8', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}>
                         {showMoreRegions ? '▲ Hide Additional Regions' : `▼ More Regions (${extraRegions.length})`}
                       </button>
                     )}
                     {showMoreRegions && (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px', marginTop: '6px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '3px', marginTop: '5px' }}>
                         {extraRegions.map((reg) => (
-                          <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', padding: '4px 6px', borderRadius: '4px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'rgba(9, 13, 22, 0.55)', border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent', fontSize: '11.5px', overflow: 'hidden' }}>
-                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '').replace('Newfoundland & Labrador', 'Newfoundland').replace('Northwest Territories', 'NWT').replace('Prince Edward Island', 'PEI')}</span>
-                            <span style={{ width: '7px', height: '7px', borderRadius: '50%', flexShrink: 0, backgroundColor: statusColor(reg.emergencyStatus) }} />
+                          <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '3px', padding: '3px 5px', borderRadius: '4px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'rgba(9, 13, 22, 0.55)', border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent', fontSize: '11px', overflow: 'hidden' }}>
+                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '').replace('Newfoundland & Labrador', 'Nfld').replace('Northwest Territories', 'NWT').replace('Prince Edward Island', 'PEI').replace('United Kingdom', 'UK').replace('South Korea', 'S. Korea').replace('Saskatchewan', 'Sask.').replace('New Brunswick', 'N.B.').replace('Nova Scotia', 'N.S.')}</span>
+                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', flexShrink: 0, backgroundColor: statusColor(reg.emergencyStatus) }} />
                           </div>
                         ))}
                       </div>
