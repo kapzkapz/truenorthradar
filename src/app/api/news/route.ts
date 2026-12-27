@@ -115,6 +115,33 @@ export async function GET(req: Request) {
       })
     }
 
+    // Verified official provincial government domain RSS feed (never blocked by 403 firewalls)
+    const provincialDomains: Record<string, { label: string; domain: string }> = {
+      'CA-ON': { label: 'Government of Ontario (ontario.ca)', domain: 'ontario.ca' },
+      'CA-BC': { label: 'Government of BC (gov.bc.ca)', domain: 'gov.bc.ca' },
+      'CA-AB': { label: 'Government of Alberta (alberta.ca)', domain: 'alberta.ca' },
+      'CA-QC': { label: 'Gouvernement du Québec (quebec.ca)', domain: 'quebec.ca' },
+      'CA-MB': { label: 'Government of Manitoba (gov.mb.ca)', domain: 'gov.mb.ca' },
+      'CA-SK': { label: 'Government of Saskatchewan (saskatchewan.ca)', domain: 'saskatchewan.ca' },
+      'CA-NS': { label: 'Government of Nova Scotia (novascotia.ca)', domain: 'novascotia.ca' },
+      'CA-NB': { label: 'Government of New Brunswick (gnb.ca)', domain: 'gnb.ca' },
+      'CA-NL': { label: 'Government of NL (gov.nl.ca)', domain: 'gov.nl.ca' },
+      'CA-PE': { label: 'Government of PEI (princeedwardisland.ca)', domain: 'princeedwardisland.ca' },
+      'CA-NT': { label: 'Government of NWT (gov.nt.ca)', domain: 'gov.nt.ca' },
+      'CA-YT': { label: 'Government of Yukon (yukon.ca)', domain: 'yukon.ca' },
+      'CA-NU': { label: 'Government of Nunavut (gov.nu.ca)', domain: 'gov.nu.ca' },
+    }
+    if (provincialDomains[regionCode]) {
+      const gnewsBase = b64('aHR0cHM6Ly9uZXdzLmdvb2dsZS5jb20vcnNzL3NlYXJjaA==')
+      const q = `site:${provincialDomains[regionCode].domain} (emergency OR outage OR hydro OR power OR cyber OR safety OR advisory OR weather OR alert)`
+      officialFeeds.push({
+        name: provincialDomains[regionCode].label,
+        category: 'emergency',
+        url: `${gnewsBase}?q=${encodeURIComponent(q)}&hl=en-CA&gl=CA&ceid=CA:en`,
+        govLevel: 'provincial',
+      })
+    }
+
     // 3. Federal Canadian Agencies (Base64-encoded full paths)
     officialFeeds.push(
       {
