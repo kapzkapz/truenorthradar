@@ -941,36 +941,36 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           <div style={{ position: 'absolute', top: '14px', left: '14px', zIndex: 35, width: '310px', maxHeight: 'calc(100% - 28px)', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto', overflowX: 'hidden', paddingRight: '4px' }}>
             {/* TOP LEFT FLOATING CARD: COMPACT REGIONS + MORE REGIONS EXPANDER */}
             {leftPanel === 'closed' ? (
-              <button onClick={() => setLeftPanel('open')} style={{ padding: '8px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #38bdf8', color: '#f8fafc', fontSize: '12px', fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}>☰ Open Regions Menu</button>
+              <button onClick={() => setLeftPanel('open')} style={{ padding: '8px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #38bdf8', color: '#f8fafc', fontSize: '13.5px', fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}>☰ Open Regions Menu</button>
             ) : (
               <aside style={{ background: 'rgba(15, 23, 42, 0.93)', backdropFilter: 'blur(8px)', border: '1px solid #334155', borderRadius: '10px', padding: '8px', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: leftPanel === 'open' ? '8px' : 0 }}>
-                  <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8' }}>🇨🇦 REGIONS {autoDetected ? '(AUTO-DETECTED)' : ''}</span>
+                  <span style={{ fontSize: '14px', fontWeight: 800, color: '#38bdf8' }}>🇨🇦 REGIONS {autoDetected ? '(AUTO-DETECTED)' : ''}</span>
                   <div style={{ display: 'flex', gap: '4px' }}>
                     <button onClick={() => setLeftPanel(leftPanel === 'minimized' ? 'open' : 'minimized')} title="Minimize" style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer' }}>{leftPanel === 'minimized' ? '+' : '−'}</button>
-                    <button onClick={() => setLeftPanel('closed')} title="Close" style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer', fontSize: '11px' }}>✕</button>
+                    <button onClick={() => setLeftPanel('closed')} title="Close" style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer', fontSize: '14px' }}>✕</button>
                   </div>
                 </div>
                 {leftPanel === 'open' && (
                   <div>
-                    <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="🔍 Search province or country..." style={{ width: '100%', boxSizing: 'border-box', padding: '6px 9px', borderRadius: '5px', border: '1px solid #334155', background: '#090d16', color: '#f8fafc', fontSize: '12px', marginBottom: '7px' }} />
+                    <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="🔍 Search province or country..." style={{ width: '100%', boxSizing: 'border-box', padding: '6px 9px', borderRadius: '5px', border: '1px solid #334155', background: '#090d16', color: '#f8fafc', fontSize: '13.5px', marginBottom: '7px' }} />
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px' }}>
                       {visibleCanadianRegions.map((reg) => (
-                        <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', padding: '4px 7px', borderRadius: '4px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'rgba(9, 13, 22, 0.45)', border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent', fontSize: '12px', overflow: 'hidden' }}>
+                        <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', padding: '4px 7px', borderRadius: '4px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'rgba(9, 13, 22, 0.45)', border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent', fontSize: '13.5px', overflow: 'hidden' }}>
                           <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '')}</span>
                           <span style={{ width: '7px', height: '7px', borderRadius: '50%', flexShrink: 0, backgroundColor: statusColor(reg.emergencyStatus) }} />
                         </div>
                       ))}
                     </div>
                     {extraRegions.length > 0 && (
-                      <button onClick={() => setShowMoreRegions((v) => !v)} style={{ width: '100%', marginTop: '5px', padding: '5px 8px', borderRadius: '5px', border: '1px solid #334155', background: '#1e293b', color: '#38bdf8', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}>
+                      <button onClick={() => setShowMoreRegions((v) => !v)} style={{ width: '100%', marginTop: '5px', padding: '5px 8px', borderRadius: '5px', border: '1px solid #334155', background: '#1e293b', color: '#38bdf8', fontSize: '14px', fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}>
                         {showMoreRegions ? '▲ Hide Additional Regions' : `▼ More Regions (${extraRegions.length})`}
                       </button>
                     )}
                     {showMoreRegions && (
                       <div style={{ maxHeight: '180px', overflowY: 'auto', overflowX: 'hidden', marginTop: '6px', paddingRight: '4px', borderTop: '1px solid #1e293b', paddingTop: '4px' }}>
                         {extraRegions.map((reg) => (
-                          <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '3px', padding: '3px 5px', borderRadius: '4px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'rgba(9, 13, 22, 0.55)', border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent', fontSize: '11px', overflow: 'hidden' }}>
+                          <div key={reg.id} onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '3px', padding: '3px 5px', borderRadius: '4px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? '#1e293b' : 'rgba(9, 13, 22, 0.55)', border: selectedRegion.regionCode === reg.regionCode ? '1px solid #38bdf8' : '1px solid transparent', fontSize: '14px', overflow: 'hidden' }}>
                             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '').replace('Newfoundland & Labrador', 'Nfld').replace('Northwest Territories', 'NWT').replace('Prince Edward Island', 'PEI').replace('United Kingdom', 'UK').replace('South Korea', 'S. Korea').replace('Saskatchewan', 'Sask.').replace('New Brunswick', 'N.B.').replace('Nova Scotia', 'N.S.')}</span>
                             <span style={{ width: '6px', height: '6px', borderRadius: '50%', flexShrink: 0, backgroundColor: statusColor(reg.emergencyStatus) }} />
                           </div>
@@ -984,25 +984,25 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
             {/* BOTTOM LEFT FLOATING CARD: REGIONAL DOSSIER + PLAIN-ENGLISH INDEX + LIVE TOPIC FEED */}
             {rightPanel === 'closed' ? (
-              <button onClick={() => setRightPanel('open')} style={{ padding: '8px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #38bdf8', color: '#f8fafc', fontSize: '12px', fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}>📊 Open Regional Briefing &amp; Feed</button>
+              <button onClick={() => setRightPanel('open')} style={{ padding: '8px 12px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.94)', border: '1px solid #38bdf8', color: '#f8fafc', fontSize: '13.5px', fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}>📊 Open Regional Briefing &amp; Feed</button>
             ) : (
               <aside style={{ background: 'rgba(15, 23, 42, 0.93)', backdropFilter: 'blur(8px)', border: '1px solid #334155', borderRadius: '10px', padding: '8px', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: rightPanel === 'open' ? '8px' : 0 }}>
-                  <span style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8' }}>📍 {selectedRegion.name}</span>
+                  <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#38bdf8' }}>📍 {selectedRegion.name}</span>
                   <div style={{ display: 'flex', gap: '4px' }}>
                     <button onClick={() => setRightPanel(rightPanel === 'minimized' ? 'open' : 'minimized')} title="Minimize" style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer' }}>{rightPanel === 'minimized' ? '+' : '−'}</button>
-                    <button onClick={() => setRightPanel('closed')} title="Close" style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer', fontSize: '11px' }}>✕</button>
+                    <button onClick={() => setRightPanel('closed')} title="Close" style={{ background: '#1e293b', border: '1px solid #334155', color: '#cbd5e1', borderRadius: '4px', width: '22px', height: '22px', cursor: 'pointer', fontSize: '14px' }}>✕</button>
                   </div>
                 </div>
                 {rightPanel === 'open' && (
                   <div style={{ overflowY: 'visible', overflowX: 'hidden', paddingRight: '2px' }}>
                     <div style={{ background: '#1e293b', padding: '8px', borderRadius: '7px', border: '1px solid #334155', marginBottom: '6px' }}>
                       <div style={{ marginBottom: '8px' }}>
-                        <div style={{ fontSize: '12.5px', fontWeight: 800, letterSpacing: '0.02em', color: '#f8fafc', whiteSpace: 'nowrap', marginBottom: '6px', WebkitFontSmoothing: 'antialiased' }}>
+                        <div style={{ fontSize: '14px', fontWeight: 800, letterSpacing: '0.02em', color: '#f8fafc', whiteSpace: 'nowrap', marginBottom: '6px', WebkitFontSmoothing: 'antialiased' }}>
                           REGIONAL INFRASTRUCTURE STATUS
                         </div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: '6px', width: '100%', boxSizing: 'border-box' }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '5px 7px', borderRadius: '5px', background: riskInfo.color, color: '#090d16', fontSize: '11px', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '5px 7px', borderRadius: '5px', background: riskInfo.color, color: '#090d16', fontSize: '14px', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>
                             {riskInfo.level} • {selectedRegion.threatScore}/100
                           </span>
                           <a
@@ -1012,22 +1012,22 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                               document.getElementById('index-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                             }}
                             title="Jump to Score Guide"
-                            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '5px 8px', borderRadius: '5px', background: '#0284c7', color: '#ffffff', border: 'none', fontSize: '11px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', lineHeight: 1.2, cursor: 'pointer' }}
+                            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '5px 8px', borderRadius: '5px', background: '#0284c7', color: '#ffffff', border: 'none', fontSize: '14px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', lineHeight: 1.2, cursor: 'pointer' }}
                           >
                             Score Guide ↓
                           </a>
                         </div>
                       </div>
                       {[{ l: 'Telecom', v: selectedRegion.telecomStatus }, { l: 'Supply Chain', v: selectedRegion.supplyChainStatus }, { l: 'Power/Water', v: selectedRegion.powerWaterStatus }, { l: 'Healthcare', v: selectedRegion.healthcareStatus }].map((r) => (
-                        <div key={r.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid #334155', fontSize: '11.5px' }}>
+                        <div key={r.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid #334155', fontSize: '14px' }}>
                           <span>{r.l}</span><strong style={{ color: statusColor(r.v), textTransform: 'uppercase' }}>{r.v}</strong>
                         </div>
                       ))}
-                      <button onClick={() => setModalOpen(true)} style={{ marginTop: '8px', width: '100%', padding: '6px', background: '#0284c7', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 700, cursor: 'pointer', fontSize: '11.5px' }}>Full Briefing &amp; Guidance ↗</button>
+                      <button onClick={() => setModalOpen(true)} style={{ marginTop: '8px', width: '100%', padding: '6px', background: '#0284c7', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 700, cursor: 'pointer', fontSize: '14px' }}>Full Briefing &amp; Guidance ↗</button>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                      <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#94a3b8' }}>VERIFIED FEED ({filteredIncidents.length})</span>
+                      <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#94a3b8' }}>VERIFIED FEED ({filteredIncidents.length})</span>
                       <div style={{ display: 'flex', gap: '4px' }}>
                         <button onClick={() => setTrustedOnly(true)} style={{ padding: '2px 6px', borderRadius: '4px', border: '1px solid #334155', background: trustedOnly ? '#0284c7' : '#1e293b', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>🛡️ Trusted</button>
                         <button onClick={() => setTrustedOnly(false)} style={{ padding: '2px 6px', borderRadius: '4px', border: '1px solid #334155', background: !trustedOnly ? '#0284c7' : '#1e293b', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>All</button>
@@ -1035,15 +1035,15 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                     </div>
 
                     {loadingRegionalNews && filteredIncidents.length === 0 && (
-                      <div style={{ padding: '8px', fontSize: '12.5px', color: '#94a3b8' }}>Loading latest reports for {selectedRegion.name}...</div>
+                      <div style={{ padding: '8px', fontSize: '14px', color: '#94a3b8' }}>Loading latest reports for {selectedRegion.name}...</div>
                     )}
                     {filteredIncidents.map((item) => (
                       <div key={item.id} style={{ padding: '9px 10px', background: '#090d16', border: '1px solid #1e293b', borderRadius: '7px', marginBottom: '7px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '11px', color: '#38bdf8', fontWeight: 700, marginBottom: '4px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '14px', color: '#38bdf8', fontWeight: 700, marginBottom: '4px' }}>
                           <span>[{item.regionCode}]</span><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.sourceFeed}</span>
                         </div>
-                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#f1f5f9', lineHeight: 1.45, wordBreak: 'break-word' }}>{plainEnglishHeadline(item.title)}</div>
-                        {item.externalUrl && <a href={item.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '4px', fontSize: '11.5px', color: '#38bdf8', textDecoration: 'none', fontWeight: 600 }}>Read Official Report ↗</a>}
+                        <div style={{ fontSize: '14px', fontWeight: 600, color: '#f1f5f9', lineHeight: 1.45, wordBreak: 'break-word' }}>{plainEnglishHeadline(item.title)}</div>
+                        {item.externalUrl && <a href={item.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '4px', fontSize: '14px', color: '#38bdf8', textDecoration: 'none', fontWeight: 600 }}>Read Official Report ↗</a>}
                       </div>
                     ))}
                   </div>
