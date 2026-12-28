@@ -1,0 +1,15 @@
+# TrueNorthRadar
+> Real-Time Cyber, Outage & Infrastructure Radar for Canada and the World (Created by Kapil Mehta).
+
+## Overview
+TrueNorthRadar monitors live cyberattacks, internet/telecom disruptions, power grid and severe weather alerts, supply chain advisories, and public health recalls across all 13 Canadian provinces and territories as well as 12 major global economies (United States, United Kingdom, Germany, Japan, Australia, New Zealand, India, France, Italy, Brazil, South Korea, and China).
+
+## Key Features
+- Live 2D Vector, 3D Globe, and Street Radar interactive maps with real-time risk scoring (0–100).
+- Sector-level status tracking across Telecom, Supply Chain, Power/Water, and Healthcare.
+- Direct-from-ministry official government feeds (CCCS Canada, Environment & Climate Change Canada, Health Canada / CFIA, CISA, NCSC UK, BSI Germany, JPCERT/CC, ACSC Australia, NCSC New Zealand).
+- Multi-country Global Overview and 13-Province Canadian Overview dashboards with plain-English citizen readiness guidance.
+
+## Main Pages
+- /: Live Interactive Cyber, Outage & Infrastructure Radar Dashboard
+- /about: About TrueNorthRadar & Creator Kapil Mehta

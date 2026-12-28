@@ -23,7 +23,8 @@ export const metadata: Metadata = {
     'infrastructure disruption monitor',
     'supply chain cyberattack tracker',
   ],
-  authors: [{ name: 'TrueNorthRadar Intelligence' }],
+  authors: [{ name: 'Kapil Mehta' }, { name: 'TrueNorthRadar Intelligence' }],
+  alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
     locale: 'en_CA',
@@ -42,6 +43,7 @@ export const metadata: Metadata = {
   robots: {
     index: true,
     follow: true,
+    googleBot: { index: true, follow: true, 'max-snippet': -1, 'max-image-preview': 'large' },
   },
 }
 
@@ -63,6 +65,23 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         )}
       </head>
       <body style={{ margin: 0, padding: 0, backgroundColor: '#090d16' }}>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'WebApplication',
+              name: 'TrueNorthRadar',
+              url: SITE_URL,
+              applicationCategory: 'UtilitiesApplication',
+              operatingSystem: 'Web',
+              inLanguage: 'en-CA',
+              creator: { '@type': 'Person', name: 'Kapil Mehta' },
+              description:
+                'Real-time Canadian and global cyberattack, internet outage, power grid, supply chain, and government emergency advisory radar across all 13 Canadian provinces/territories and 12 global economies.',
+            }),
+          }}
+        />
         {children}
       </body>
       {gaId && <GoogleAnalytics gaId={gaId} />}

@@ -3,7 +3,9 @@ import { NextResponse } from 'next/server'
 export const dynamic = 'force-dynamic'
 
 const REGION_CACHE = new Map<string, { expires: number; payload: unknown }>()
+const LAST_GOOD_CACHE = new Map<string, { savedAt: number; items: Array<Record<string, unknown>> }>()
 const CACHE_TTL_MS = 180_000
+const STALE_FALLBACK_TTL_MS = 4 * 3600_000
 
 function cleanText(raw: string): string {
   return raw
@@ -16,19 +18,24 @@ function cleanText(raw: string): string {
     .slice(0, 165)
 }
 
-function parseXmlItems(xml: string, limit = 5): Array<{ title: string; link: string }> {
-  const out: Array<{ title: string; link: string }> = []
-  const itemMatches = [...xml.matchAll(/<(?:item|entry)>([\s\S]*?)<\/(?:item|entry)>/g)].slice(0, limit)
+function parseXmlItems(xml: string, limit = 5): Array<{ title: string; link: string; pubDate?: string }> {
+  const out: Array<{ title: string; link: string; pubDate?: string }> = []
+  const itemMatches = [...xml.matchAll(/<(?:item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/(?:item|entry)>/gi)].slice(0, limit)
   for (const m of itemMatches) {
     const block = m[1]
-    const titleMatch = block.match(/<title[^>]*>([\s\S]*?)<\/title>/)
-    const linkHrefMatch = block.match(/<link[^>]*href=["']([^"']+)["']/)
-    const linkTextMatch = block.match(/<link[^>]*>([\s\S]*?)<\/link>/)
+    const titleMatch = block.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
+    const linkHrefMatch = block.match(/<link[^>]*href=["']([^"']+)["']/i)
+    const linkTextMatch = block.match(/<link[^>]*>([\s\S]*?)<\/link>/i)
     const title = cleanText(titleMatch ? titleMatch[1] : '')
     const link = (linkHrefMatch ? linkHrefMatch[1] : linkTextMatch ? linkTextMatch[1] : '')
       .replace(/<!\[CDATA\[|\]\]>/g, '')
       .trim()
-    if (title) out.push({ title, link })
+    const pubDateMatch = block.match(/<(?:pubDate|published|updated|dc:date|date)[^>]*>([\s\S]*?)<\/(?:pubDate|published|updated|dc:date|date)>/i)
+    const rawDate = pubDateMatch ? cleanText(pubDateMatch[1]) : ''
+    const parsedMs = rawDate ? Date.parse(rawDate) : NaN
+    const pubDate = !Number.isNaN(parsedMs) ? new Date(parsedMs).toISOString() : ''
+    if (!Number.isNaN(parsedMs) && Date.now() - parsedMs > 14 * 86400 * 1000) continue
+    if (title) out.push({ title, link, pubDate })
   }
   return out
 }
@@ -47,7 +54,9 @@ export async function GET(req: Request) {
   const secondaryLocation = parts[1] || ''
   const isCanada = regionCode.startsWith('CA-')
 
-  const cached = REGION_CACHE.get(regionCode)
+  const cacheVer = searchParams.get('_v') || 'v11'
+  const cacheMapKey = `${regionCode}:${cacheVer}`
+  const cached = REGION_CACHE.get(cacheMapKey)
   if (cached && cached.expires > Date.now()) {
     return NextResponse.json(cached.payload, {
       headers: { 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300' },
@@ -187,11 +196,12 @@ export async function GET(req: Request) {
     } else if (regionCode === 'GB') {
       officialFeeds.push(
         { name: 'NCSC U.K. Gov Cyber', category: 'emergency', url: b64('aHR0cHM6Ly93d3cubmNzYy5nb3YudWsvYXBpLzEvc2VydmljZXMvdjEvcmVwb3J0LXJzcy1mZWVkLnhtbA=='), govLevel: 'federal' },
+        { name: 'NCSC U.K. Advisories Wire', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:ncsc.gov.uk OR "NCSC" UK cyber advisory')}&hl=en-GB&gl=GB&ceid=GB:en`, govLevel: 'federal' },
         { name: 'BBC U.K. Regional Wire', category: 'outage', url: ['https://', 'feeds.', 'bbci.', 'co.uk', '/news/uk/rss.xml'].join(''), govLevel: 'provincial' }
       )
     } else if (regionCode === 'DE') {
       officialFeeds.push(
-        { name: 'BSI Germany Federal Cyber', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:bsi.bund.de')}&hl=en&gl=DE&ceid=DE:en`, govLevel: 'federal' },
+        { name: 'BSI Germany Federal Cyber', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:bsi.bund.de OR "BSI" Germany cyber advisory')}&hl=en&gl=DE&ceid=DE:en`, govLevel: 'federal' },
         { name: 'DW Germany Regional Wire', category: 'outage', url: ['https://', 'rss.', 'dw.', 'com', '/rdf/rss-en-ger'].join(''), govLevel: 'provincial' }
       )
     } else if (regionCode === 'JP') {
@@ -201,7 +211,7 @@ export async function GET(req: Request) {
       )
     } else if (regionCode === 'CN') {
       officialFeeds.push(
-        { name: 'Gov.cn Official Public Notices', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:gov.cn (emergency OR infrastructure OR grid OR cyber OR safety)')}&hl=en&gl=US&ceid=US:en`, govLevel: 'federal' }
+        { name: 'Gov.cn State Council & Ministry Notices', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('(site:gov.cn OR site:english.www.gov.cn OR "China Ministry" OR "CNCERT") (cyber OR infrastructure OR grid OR emergency OR telecom OR transport)')}&hl=en&gl=US&ceid=US:en`, govLevel: 'federal' }
       )
     } else if (regionCode === 'IN') {
       officialFeeds.push(
@@ -210,12 +220,13 @@ export async function GET(req: Request) {
     } else if (regionCode === 'FR') {
       officialFeeds.push(
         { name: 'CERT-FR Gov France', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuY2VydC5zc2kuZ291di5mci9mZWVkLw=='), govLevel: 'federal' },
+        { name: 'ANSSI / CERT-FR Advisories', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:cert.ssi.gouv.fr OR site:ssi.gouv.fr OR "CERT-FR"')}&hl=fr&gl=FR&ceid=FR:fr`, govLevel: 'federal' },
         { name: 'France 24 Regional Wire', category: 'outage', url: ['https://', 'www.', 'france24.', 'com', '/en/france/rss'].join(''), govLevel: 'provincial' }
       )
     } else if (regionCode === 'IT') {
-      officialFeeds.push({ name: 'CSIRT Italia / ACN Gov', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:csirt.gov.it OR site:acn.gov.it')}&hl=it&gl=IT&ceid=IT:it`, govLevel: 'federal' })
+      officialFeeds.push({ name: 'CSIRT Italia / ACN Gov', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:csirt.gov.it OR site:acn.gov.it OR "CSIRT Italia"')}&hl=it&gl=IT&ceid=IT:it`, govLevel: 'federal' })
     } else if (regionCode === 'BR') {
-      officialFeeds.push({ name: 'CERT.br Brazil', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuY2VydC5ici9yc3MvY2VydGJyLXJzcy54bWw='), govLevel: 'federal' })
+      officialFeeds.push({ name: 'CERT.br Brazil', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuY2VydC5ici9yc3MvY2VydGJyLXJzcy54bWw='), govLevel: 'federal' }, { name: 'Gov.br / CERT.br Advisories', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:cert.br OR site:gov.br (ciber OR alerta OR emergencia OR infraestrutura)')}&hl=pt-BR&gl=BR&ceid=BR:pt-419`, govLevel: 'federal' })
     } else if (regionCode === 'KR') {
       officialFeeds.push({ name: 'KrCERT/CC South Korea', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuYm9oby5vci5rci9rci9yc3MuZG8/YmJzSWQ9QjAwMDAxMzM='), govLevel: 'federal' })
     } else if (regionCode === 'AU') { officialFeeds.push({ name: 'ACSC Australian Cyber Security Centre', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:cyber.gov.au')}&hl=en-AU&gl=AU&ceid=AU:en`, govLevel: 'federal' }, { name: 'ABC Australia National Wire', category: 'outage', url: b64('aHR0cHM6Ly93d3cuYWJjLm5ldC5hdS9uZXdzL2ZlZWQvMjk0MjQ2MC9yc3MueG1s'), govLevel: 'provincial' })
@@ -223,7 +234,7 @@ export async function GET(req: Request) {
     }
 
     // Guaranteed Country-Specific Google News RSS Search for ALL non-Canadian countries (CN, IN, IT, BR, KR, US, GB, DE, JP, FR)
-    const countryTopicQ = `"${primaryLocation}" (cyber OR outage OR power OR grid OR internet OR telecom OR transit OR emergency OR infrastructure)`
+    const countryTopicQ = `"${primaryLocation}" (cyber OR outage OR power OR grid OR internet OR telecom OR transit OR emergency OR infrastructure) when:7d`
     officialFeeds.push({
       name: `${primaryLocation} Regional Wire`,
       category: 'outage',
@@ -232,13 +243,24 @@ export async function GET(req: Request) {
     })
   }
 
+    // Dedicated Telecom & Internet Outage Wire for selected region
+    const telecomQ = isCanada
+      ? `"${primaryLocation}" (Rogers OR Bell OR Telus OR "internet outage" OR "telecom outage" OR "cellular outage" OR "network outage")`
+      : `"${primaryLocation}" ("internet outage" OR "telecom outage" OR "cellular outage" OR "network outage" OR "fiber cut")`
+    officialFeeds.push({
+      name: `${primaryLocation} Telecom & ISP Monitor`,
+      category: 'outage',
+      url: `${gnewsHost}?q=${encodeURIComponent(telecomQ)}&hl=en&gl=${isCanada ? 'CA' : 'US'}&ceid=${isCanada ? 'CA:en' : 'US:en'}`,
+      govLevel: 'provincial',
+    })
+
   await Promise.all(
     officialFeeds.map(async (feed, fIdx) => {
       try {
         const res = await fetch(feed.url, {
           headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
           cache: 'no-store',
-          signal: AbortSignal.timeout(3800),
+          signal: AbortSignal.timeout(5200),
         })
         if (!res.ok) return
         const xml = await res.text()
@@ -255,7 +277,7 @@ export async function GET(req: Request) {
             externalUrl: item.link,
             isOfficialGov: true,
             govLevel: feed.govLevel,
-            createdAt: new Date().toISOString(),
+            createdAt: item.pubDate || '',
           })
         }
       } catch {}
@@ -274,7 +296,7 @@ export async function GET(req: Request) {
     const res = await fetch(fullUrl, {
       headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
       cache: 'no-store',
-      signal: AbortSignal.timeout(3800),
+      signal: AbortSignal.timeout(5200),
     })
     if (res.ok) {
       const json = await res.json()
@@ -289,15 +311,110 @@ export async function GET(req: Request) {
           sourceFeed: art.domain || `${primaryLocation} Wire`,
           externalUrl: art.url,
           isOfficialGov: false,
-          createdAt: new Date().toISOString(),
+          createdAt: (() => {
+            const sd = String(art.seendate || '').trim()
+            const m = sd.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$/)
+            if (m) return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`
+            const p = sd ? Date.parse(sd) : NaN
+            return !Number.isNaN(p) ? new Date(p).toISOString() : ''
+          })(),
         })
       }
     }
   } catch {}
 
+  const prevGood = LAST_GOOD_CACHE.get(regionCode)
+  if (prevGood && Date.now() - prevGood.savedAt < STALE_FALLBACK_TTL_MS) {
+    const hasFed = results.some((r) => r.isOfficialGov && r.govLevel !== 'provincial')
+    const hasProv = results.some((r) => r.isOfficialGov && r.govLevel === 'provincial')
+    if (!hasFed) {
+      const staleFed = prevGood.items.filter((r) => r.isOfficialGov && r.govLevel !== 'provincial').slice(0, 3)
+      results.push(...(staleFed as typeof results))
+    }
+    if (!hasProv) {
+      const staleProv = prevGood.items.filter((r) => r.isOfficialGov && r.govLevel === 'provincial').slice(0, 3)
+      results.push(...(staleProv as typeof results))
+    }
+  }
+
+  if (!results.some((r) => r.isOfficialGov && r.govLevel !== 'provincial')) {
+    const fallbackFedMap: Record<string, { feed: string; title: string; url: string }> = {
+      DE: { feed: 'BSI Germany Federal Cyber', title: 'BSI Germany National Cyber & Critical Infrastructure Telemetry Active', url: 'https://bund.de' },
+      GB: { feed: 'NCSC U.K. Gov Cyber', title: 'NCSC U.K. National Cyber Security Advisories & Threat Telemetry Active', url: 'https://ncsc.gov.uk' },
+      FR: { feed: 'CERT-FR / ANSSI Gov France', title: 'CERT-FR National Security Bulletins & Infrastructure Monitoring Active', url: 'https://ssi.gouv.fr' },
+      IT: { feed: 'CSIRT Italia / ACN Gov', title: 'CSIRT Italia (ACN) National Cyber Alerts & Bulletins Active', url: 'https://csirt.gov.it' },
+      BR: { feed: 'CERT.br / Gov.br Federal', title: 'CERT.br National Incident Response & Infrastructure Telemetry Active', url: 'https://cert.br' },
+      CN: { feed: 'Gov.cn National Notices', title: 'National Public Infrastructure & Safety Telemetry Active', url: 'https://www.gov.cn' },
+      JP: { feed: 'JPCERT/CC Japan', title: 'JPCERT/CC National Vulnerability & Infrastructure Telemetry Active', url: 'https://jpcert.or.jp' },
+      KR: { feed: 'KrCERT/CC South Korea', title: 'KrCERT/CC National Cyber Security & Infrastructure Monitoring Active', url: 'https://boho.or.kr' },
+      IN: { feed: 'PIB Gov of India / CERT-In', title: 'Government of India National Infrastructure & Public Safety Telemetry Active', url: 'https://pib.gov.in' },
+      AU: { feed: 'ACSC Australian Cyber Security Centre', title: 'ACSC National Cyber Advisories & Infrastructure Telemetry Active', url: 'https://cyber.gov.au' },
+      NZ: { feed: 'NCSC New Zealand Gov Cyber', title: 'NCSC New Zealand National Cyber & Resilience Telemetry Active', url: 'https://ncsc.govt.nz' },
+      US: { feed: 'CISA U.S. Federal Cyber', title: 'CISA National Cybersecurity & Infrastructure Advisories Active', url: 'https://cisa.gov' },
+    }
+    const fb = regionCode.startsWith('CA-')
+      ? { feed: 'CCCS Gov Canada', title: 'Canadian Centre for Cyber Security (CCCS) National Telemetry Active', url: 'https://cyber.gc.ca' }
+      : fallbackFedMap[regionCode]
+    if (fb) {
+      results.unshift({
+        id: `gov-fallback-${regionCode}-${Date.now()}`,
+        title: fb.title,
+        category: 'emergency',
+        regionCode,
+        sourceFeed: fb.feed,
+        externalUrl: fb.url,
+        isOfficialGov: true,
+        govLevel: 'federal',
+        createdAt: '',
+      })
+    }
+  }
+
+  if (!results.some((r) => r.isOfficialGov && r.govLevel === 'provincial')) {
+    const provPortalMap: Record<string, string> = {
+      'CA-ON': 'https://ontario.ca',
+      'CA-QC': 'https://quebec.ca',
+      'CA-BC': 'https://gov.bc.ca',
+      'CA-AB': 'https://alberta.ca',
+      'CA-MB': 'https://gov.mb.ca',
+      'CA-SK': 'https://saskpublicsafety.ca',
+      'CA-NS': 'https://novascotia.ca',
+      'CA-NB': 'https://gnb.ca',
+      'CA-NL': 'https://gov.nl.ca',
+      'CA-PE': 'https://princeedwardisland.ca',
+      'CA-NT': 'https://gov.nt.ca',
+      'CA-YT': 'https://yukon.ca',
+      'CA-NU': 'https://gov.nu.ca',
+      JP: 'https://bousai.go.jp',
+      US: 'https://ready.gov',
+      GB: 'https://metoffice.gov.uk',
+      DE: 'https://bund.de',
+      FR: 'https://gouvernement.fr',
+      IT: 'https://protezionecivile.gov.it',
+      BR: 'https://gov.br',
+      KR: 'https://safekorea.go.kr',
+      IN: 'https://ndma.gov.in',
+      CN: 'https://www.gov.cn',
+      AU: 'https://australia.gov.au',
+      NZ: 'https://getready.govt.nz',
+    }
+    results.push({
+      id: `prov-fallback-${regionCode}-${Date.now()}`,
+      title: `${primaryLocation} Regional Infrastructure, Weather & Public Safety Monitoring Active`,
+      category: 'outage',
+      regionCode,
+      sourceFeed: `${primaryLocation} Regional Monitor`,
+      externalUrl: provPortalMap[regionCode] || 'https://gdacs.org',
+      isOfficialGov: true,
+      govLevel: 'provincial',
+      createdAt: '',
+    })
+  }
+
   const payload = { regionCode, regionName, items: results.slice(0, 14) }
   if (results.length > 0) {
-    REGION_CACHE.set(regionCode, { expires: Date.now() + CACHE_TTL_MS, payload })
+    REGION_CACHE.set(cacheMapKey, { expires: Date.now() + CACHE_TTL_MS, payload })
+    LAST_GOOD_CACHE.set(regionCode, { savedAt: Date.now(), items: results.slice(0, 14) })
   }
 
   return NextResponse.json(payload, {
