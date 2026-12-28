@@ -120,7 +120,7 @@ function computeLiveRegionScore(baseScore: number, regionItems: IncidentItem[]):
 }
 
 const SECTOR_PATTERNS = {
-  telecom: /(telecom|internet outage|network outage|cyberattack|ransomware|bgp|ddos|cellular outage|fiber cut|emergency services outage|cybersecurity|vulnerability|exploit)/i,
+  telecom: /(telecom|internet outage|network outage|cyberattack|ransomware|bgp|ddos|cellular outage|fiber cut|emergency services outage|cybersecurity|vulnerability|exploit|security advisory|malware)/i,
   supplyChain: /(supply chain|port closure|rail strike|freight disruption|highway closure|border closure|cargo delay|fuel shortage|transport|aviation|maritime)/i,
   powerWater: /(power outage|grid failure|blackout|boil water|water main|utility outage|power disruption|hydro outage|severe weather|storm warning|flood warning)/i,
   healthcare: /(health advisory|hospital outage|health records|medical recall|food recall|public health|outbreak|clinic closure|cfia)/i,
@@ -157,13 +157,16 @@ function computeLiveSectorStatuses(region: RegionItem, items: IncidentItem[], ra
     }
   }
   const evalSector = (base: string, pattern: RegExp, offset: number) => {
-    const matching = items.filter((i) => pattern.test(`${i.sourceFeed || ''} ${i.title}`))
-    const urgentHit = matching.some((i) => /(outage|blackout|failure|closure|emergency|critical|breach|ransomware|attack)/i.test(i.title))
-    if ((rawScore >= 81 && matching.length > 0) || (matching.length >= 2 && urgentHit)) {
-      return { status: 'disruption', score: Math.min(94, 82 + matching.length * 3) }
+    const matching = items.filter((i) => pattern.test(i.title || ''))
+    const isRoutineRecallOnly = matching.length > 0 && matching.every((i) => /(recall|allergen|undeclared|cfia)/i.test(`${i.sourceFeed || ''} ${i.title}`))
+    const severeDisruptionHit = !isRoutineRecallOnly && matching.some((i) => /(major outage|widespread outage|blackout|grid failure|system down|emergency services outage|hospital outage|evacuation order|state of emergency|emergency declared|ransomware attack|cyberattack)/i.test(i.title))
+    if (severeDisruptionHit) {
+      return { status: 'disruption', score: Math.min(92, 82 + matching.length * 2) }
     }
     if (matching.length > 0 || base === 'advisory') {
-      const sc = Math.max(44, Math.min(72, 44 + matching.length * 7 + (urgentHit ? 8 : 0)))
+      const sc = isRoutineRecallOnly
+        ? Math.min(52, 40 + matching.length * 3)
+        : Math.max(42, Math.min(66, 42 + Math.min(3, matching.length) * 5))
       return { status: base === 'normal' ? 'advisory' : base, score: sc }
     }
     return { status: 'normal', score: Math.max(14, calmBase - offset) }
@@ -172,14 +175,13 @@ function computeLiveSectorStatuses(region: RegionItem, items: IncidentItem[], ra
   const s = evalSector(region.supplyChainStatus, SECTOR_PATTERNS.supplyChain, 2)
   const p = evalSector(region.powerWaterStatus, SECTOR_PATTERNS.powerWater, 1)
   const h = evalSector(region.healthcareStatus, SECTOR_PATTERNS.healthcare, 3)
-  const hasGovAlert = items.some((i) => isAdvisoryAlertItem(i))
   const allStatuses = [t.status, s.status, p.status, h.status]
   const maxSectorScore = Math.max(t.score, s.score, p.score, h.score)
   const syncedScore = allStatuses.includes('disruption')
     ? Math.max(82, maxSectorScore)
-    : allStatuses.includes('advisory') || hasGovAlert
-      ? Math.max(42, Math.min(78, Math.max(rawScore, maxSectorScore)))
-      : calmBase
+    : allStatuses.includes('advisory')
+      ? maxSectorScore
+      : Math.min(28, maxSectorScore)
   return {
     telecom: t.status,
     supplyChain: s.status,
