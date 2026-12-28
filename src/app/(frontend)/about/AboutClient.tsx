@@ -94,7 +94,7 @@ export default function AboutClient() {
         .tnr-logo-spin { transform-box: view-box; transform-origin: 16px 16px; animation: tnrSpin 8s linear infinite; }
       `}</style>
 
-      <header style={{ position: 'sticky', top: 0, zIndex: 50, backgroundColor: ui.cardBg, borderBottom: `1px solid ${ui.border}`, paddingTop: '10px', paddingBottom: '10px', paddingLeft: isMobile ? 'max(12px, env(safe-area-inset-left))' : '20px', paddingRight: isMobile ? 'max(12px, env(safe-area-inset-right))' : '20px', boxSizing: 'border-box', width: '100%', maxWidth: '100vw' }}>
+      <header style={{ position: 'sticky', top: 0, zIndex: 50, backgroundColor: ui.cardBg, borderBottom: `1px solid ${ui.border}`, paddingTop: '10px', paddingBottom: '10px', paddingLeft: isMobile ? 'max(12px, env(safe-area-inset-left))' : '20px', paddingRight: isMobile ? 'max(12px, env(safe-area-inset-right))' : '20px', boxSizing: 'border-box', width: '100%', maxWidth: '100%', overflowX: 'hidden' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', width: '100%', minWidth: 0 }}>
           <a href="/" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: isMobile ? '7px' : '11px', minWidth: 0, flex: isMobile ? '1 1 auto' : '0 0 auto' }}>
             <svg width={isMobile ? '26' : '44'} height={isMobile ? '26' : '44'} viewBox="0 0 32 32" fill="none" style={{ flexShrink: 0 }}>
@@ -128,7 +128,7 @@ export default function AboutClient() {
           </a>
 
                     {isMobile ? (
-            <button onClick={() => setMobileMenuOpen((v) => !v)} style={{ padding: '7px 12px', borderRadius: '6px', border: `1px solid ${ui.borderStrong}`, background: ui.tileBg, color: ui.textMain, fontSize: '13.5px', fontWeight: 700, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}>
+            <button onClick={() => setMobileMenuOpen((v) => !v)} style={{ padding: '8px 14px', borderRadius: '7px', border: `1px solid ${ui.borderStrong}`, background: ui.tileBg, color: ui.textMain, fontSize: '14.5px', fontWeight: 800, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}>
               {mobileMenuOpen ? '✕ Close' : '☰ Menu'}
             </button>
           ) : (

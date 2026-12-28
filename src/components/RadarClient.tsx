@@ -1564,7 +1564,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       `}</style>
 
       {/* TOP BAR WITH TIGHT, ZERO-GAP LOGO & NATURAL MAPLE LEAF */}
-      <header style={{ position: 'sticky', top: 0, zIndex: 50, background: ui.cardBg, borderBottom: `1px solid ${ui.border}`, paddingTop: '10px', paddingBottom: '10px', paddingLeft: isMobile ? 'max(12px, env(safe-area-inset-left))' : '20px', paddingRight: isMobile ? 'max(12px, env(safe-area-inset-right))' : '20px', boxSizing: 'border-box', width: '100%', maxWidth: '100vw' }}>
+      <header style={{ position: 'sticky', top: 0, zIndex: 50, background: ui.cardBg, borderBottom: `1px solid ${ui.border}`, paddingTop: '10px', paddingBottom: '10px', paddingLeft: isMobile ? 'max(12px, env(safe-area-inset-left))' : '20px', paddingRight: isMobile ? 'max(12px, env(safe-area-inset-right))' : '20px', boxSizing: 'border-box', width: '100%', maxWidth: '100%', overflowX: 'hidden' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', width: '100%', minWidth: 0 }}>
           <a href="#radar" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: isMobile ? '7px' : '11px', minWidth: 0, flex: isMobile ? '1 1 auto' : '0 0 auto' }}>
             <svg width={isMobile ? '26' : '44'} height={isMobile ? '26' : '44'} viewBox="0 0 32 32" fill="none" style={{ flexShrink: 0 }}>
@@ -1598,7 +1598,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           </a>
 
           {isMobile ? (
-            <button onClick={() => setMobileMenuOpen((v) => !v)} style={{ padding: '7px 12px', borderRadius: '6px', border: `1px solid ${ui.borderStrong}`, background: ui.tileBg, color: ui.textMain, fontSize: '13.5px', fontWeight: 700, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}>
+            <button onClick={() => setMobileMenuOpen((v) => !v)} style={{ padding: '8px 14px', borderRadius: '7px', border: `1px solid ${ui.borderStrong}`, background: ui.tileBg, color: ui.textMain, fontSize: '14.5px', fontWeight: 800, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}>
               {mobileMenuOpen ? '✕ Close' : '☰ Menu'}
             </button>
           ) : (
@@ -1704,7 +1704,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       >
         <div style={{ background: isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.16)', borderRight: isLight ? '1px solid #fca5a5' : '1px solid rgba(239, 68, 68, 0.35)', borderLeft: '3px solid #ef4444', color: isLight ? '#991b1b' : '#fecaca', fontWeight: 700, padding: isMobile ? '8px 12px' : '0 14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', letterSpacing: '0.04em', flexShrink: 0 }}>
           <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#ef4444' }} />
-          <span>LIVE ALERT</span>
+          <span>LIVE ALERTS</span>
         </div>
         <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: isMobile ? '8px 14px' : '0 18px', overflow: 'hidden', textAlign: 'center', minHeight: '24px', color: ui.textMain }}>
           {tickerItems.length > 0 && (() => {
