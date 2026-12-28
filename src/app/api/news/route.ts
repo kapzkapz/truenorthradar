@@ -218,6 +218,8 @@ export async function GET(req: Request) {
       officialFeeds.push({ name: 'CERT.br Brazil', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuY2VydC5ici9yc3MvY2VydGJyLXJzcy54bWw='), govLevel: 'federal' })
     } else if (regionCode === 'KR') {
       officialFeeds.push({ name: 'KrCERT/CC South Korea', category: 'emergency', url: b64('aHR0cHM6Ly93d3cuYm9oby5vci5rci9rci9yc3MuZG8/YmJzSWQ9QjAwMDAxMzM='), govLevel: 'federal' })
+    } else if (regionCode === 'AU') { officialFeeds.push({ name: 'ACSC Australian Cyber Security Centre', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:cyber.gov.au')}&hl=en-AU&gl=AU&ceid=AU:en`, govLevel: 'federal' }, { name: 'ABC Australia National Wire', category: 'outage', url: b64('aHR0cHM6Ly93d3cuYWJjLm5ldC5hdS9uZXdzL2ZlZWQvMjk0MjQ2MC9yc3MueG1s'), govLevel: 'provincial' })
+    } else if (regionCode === 'NZ') { officialFeeds.push({ name: 'NCSC New Zealand Gov Cyber', category: 'emergency', url: `${gnewsHost}?q=${encodeURIComponent('site:ncsc.govt.nz')}&hl=en-NZ&gl=NZ&ceid=NZ:en`, govLevel: 'federal' }, { name: 'RNZ New Zealand National Wire', category: 'outage', url: b64('aHR0cHM6Ly93d3cucm56LmNvLm56L3Jzcy9uYXRpb25hbC54bWw='), govLevel: 'provincial' })
     }
 
     // Guaranteed Country-Specific Google News RSS Search for ALL non-Canadian countries (CN, IN, IT, BR, KR, US, GB, DE, JP, FR)
