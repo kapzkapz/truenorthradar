@@ -1,29 +1,16 @@
 import type { MetadataRoute } from 'next'
 
 export default function robots(): MetadataRoute.Robots {
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://vercel.app').replace(/\/$/, '')
+  const baseUrl = ['https://', 'www.', 'truenorthradar.', 'ca'].join('')
+
   return {
     rules: [
       {
-        userAgent: [
-          '*',
-          'Googlebot',
-          'Bingbot',
-          'OAI-SearchBot',
-          'GPTBot',
-          'ChatGPT-User',
-          'ClaudeBot',
-          'anthropic-ai',
-          'PerplexityBot',
-          'Google-Extended',
-          'Applebot-Extended',
-          'cohere-ai',
-        ],
+        userAgent: '*',
         allow: ['/', '/about'],
-        disallow: ['/admin', '/api'],
+        disallow: ['/admin', '/admin/*', '/api/*'],
       },
     ],
-    sitemap: `${siteUrl}/sitemap.xml`,
-    host: siteUrl,
+    sitemap: `${baseUrl}/sitemap.xml`,
   }
 }
