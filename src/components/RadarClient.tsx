@@ -1496,7 +1496,26 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           from { stroke-dashoffset: 36; }
           to { stroke-dashoffset: 0; }
         }
-        @keyframes tnrPulseLoad { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+        @keyframes tnrPulseLoad { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
+        @keyframes tnrTimerSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .tnr-timer-badge {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 32px;
+          height: 32px;
+          border-radius: 50%;
+          background: #fecaca;
+          border: 1.5px solid #f87171;
+          flex-shrink: 0;
+        }
+        .tnr-hourglass-spin {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          animation: tnrTimerSpin 3.4s ease-in-out infinite;
+          transform-origin: center center;
+        }
         .tnr-loading-pill { animation: tnrPulseLoad 1.2s ease-in-out infinite; }
         .tnr-root p,
         .tnr-root li,
@@ -1804,7 +1823,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                       </a>
                     </div>
                   </div>
-                  {loadingRegionalNews && (<div className="tnr-loading-pill" style={{ fontSize: '11px', fontWeight: 700, color: ui.accentBlue, background: 'rgba(2, 132, 199, 0.14)', border: '1px solid rgba(56, 189, 248, 0.4)', borderRadius: '4px', padding: '3px 7px', marginBottom: '6px' }}>⏳ Syncing live telemetry...</div>)}
+                  {loadingRegionalNews && (<div className="tnr-loading-pill" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 700, color: isLight ? '#991b1b' : '#fecaca', background: isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.18)', border: isLight ? '1px solid #fca5a5' : '1px solid rgba(248, 113, 113, 0.35)', borderRadius: '6px', padding: '5px 8px', marginBottom: '6px' }}><span className="tnr-timer-badge" aria-hidden="true"><span className="tnr-hourglass-spin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="5" y="2.5" width="14" height="2.4" rx="1" fill="#991b1b" /><rect x="5" y="19.1" width="14" height="2.4" rx="1" fill="#991b1b" /><path d="M7 4.9H17V7.2C17 9.6 14.8 11.2 12 12C9.2 11.2 7 9.6 7 7.2V4.9Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M7 19.1H17V16.8C17 14.4 14.8 12.8 12 12C9.2 12.8 7 14.4 7 16.8V19.1Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M8.8 7.5H15.2C14.7 9.1 13.5 10.2 12 10.7C10.5 10.2 9.3 9.1 8.8 7.5Z" fill="#dc2626" /><path d="M8.5 18.2H15.5C15.1 16.6 13.8 15.6 12 15.2C10.2 15.6 8.9 16.6 8.5 18.2Z" fill="#dc2626" /><line x1="12" y1="12" x2="12" y2="15.4" stroke="#dc2626" strokeWidth="1.3" strokeLinecap="round" /></svg></span></span><span>Syncing live telemetry...</span></div>)}
                       {[{ l: 'Telecom', v: effectiveSectors.telecom, sc: effectiveSectors.telecomScore }, { l: 'Supply Chain', v: effectiveSectors.supplyChain, sc: effectiveSectors.supplyChainScore }, { l: 'Power/Water', v: effectiveSectors.powerWater, sc: effectiveSectors.powerWaterScore }, { l: 'Healthcare', v: effectiveSectors.healthcare, sc: effectiveSectors.healthcareScore }].map((r) => (
                     <div key={r.l} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3.5px 0', borderBottom: `1px solid ${ui.borderStrong}`, fontSize: '14px' }}>
                       <span>{r.l}</span>
@@ -2223,7 +2242,22 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                   <div style={{ overflowY: 'visible', overflowX: 'hidden', paddingRight: '2px' }}>
                     <div style={{ background: isLight ? '#f8fafc' : '#090f1c', padding: '8px', borderRadius: '7px', borderTop: isLight ? '1px solid #cbd5e1' : '1px solid #263349', borderRight: isLight ? '1px solid #cbd5e1' : '1px solid #263349', borderBottom: isLight ? '1px solid #cbd5e1' : '1px solid #263349', borderLeft: isLight ? '1px solid #cbd5e1' : '1px solid #263349', marginBottom: '6px', transition: 'border-color 0.25s ease' }}>
                       <div style={{ marginBottom: '8px' }}>
-                        <div style={{ fontSize: '14px', fontWeight: 800, letterSpacing: '0.02em', color: ui.textMain, whiteSpace: 'nowrap', marginBottom: '6px', WebkitFontSmoothing: 'antialiased' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '16px', fontWeight: 800, color: ui.textMain, marginBottom: '3px', lineHeight: 1.25 }}>
+                          {globalOverview ? (
+                            <span>🌐 Global Overview (12 Economies)</span>
+                          ) : canadaOverview ? (
+                            <>
+                              <CanadaFlagIcon width={20} height={13} />
+                              <span>Canada (All 13 Regions)</span>
+                            </>
+                          ) : (
+                            <>
+                              <RegionFlagBadge code={selectedRegion.regionCode} width={20} height={13} />
+                              <span>{selectedRegion.name}</span>
+                            </>
+                          )}
+                        </div>
+                        <div style={{ fontSize: '11.5px', fontWeight: 800, letterSpacing: '0.04em', color: ui.textMuted, whiteSpace: 'nowrap', marginBottom: '6px', WebkitFontSmoothing: 'antialiased' }}>
                           REGIONAL INFRASTRUCTURE STATUS
                         </div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: '6px', width: '100%', boxSizing: 'border-box' }}>
@@ -2243,7 +2277,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                           </a>
                         </div>
                       </div>
-                      {loadingRegionalNews && (<div className="tnr-loading-pill" style={{ fontSize: '11px', fontWeight: 700, color: ui.accentBlue, background: 'rgba(2, 132, 199, 0.14)', border: '1px solid rgba(56, 189, 248, 0.4)', borderRadius: '4px', padding: '3px 7px', marginBottom: '6px' }}>⏳ Syncing live telemetry...</div>)}
+                      {loadingRegionalNews && (<div className="tnr-loading-pill" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 700, color: isLight ? '#991b1b' : '#fecaca', background: isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.18)', border: isLight ? '1px solid #fca5a5' : '1px solid rgba(248, 113, 113, 0.35)', borderRadius: '6px', padding: '5px 8px', marginBottom: '6px' }}><span className="tnr-timer-badge" aria-hidden="true"><span className="tnr-hourglass-spin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="5" y="2.5" width="14" height="2.4" rx="1" fill="#991b1b" /><rect x="5" y="19.1" width="14" height="2.4" rx="1" fill="#991b1b" /><path d="M7 4.9H17V7.2C17 9.6 14.8 11.2 12 12C9.2 11.2 7 9.6 7 7.2V4.9Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M7 19.1H17V16.8C17 14.4 14.8 12.8 12 12C9.2 12.8 7 14.4 7 16.8V19.1Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M8.8 7.5H15.2C14.7 9.1 13.5 10.2 12 10.7C10.5 10.2 9.3 9.1 8.8 7.5Z" fill="#dc2626" /><path d="M8.5 18.2H15.5C15.1 16.6 13.8 15.6 12 15.2C10.2 15.6 8.9 16.6 8.5 18.2Z" fill="#dc2626" /><line x1="12" y1="12" x2="12" y2="15.4" stroke="#dc2626" strokeWidth="1.3" strokeLinecap="round" /></svg></span></span><span>Syncing live telemetry...</span></div>)}
                       {[{ l: 'Telecom', v: effectiveSectors.telecom, sc: effectiveSectors.telecomScore }, { l: 'Supply Chain', v: effectiveSectors.supplyChain, sc: effectiveSectors.supplyChainScore }, { l: 'Power/Water', v: effectiveSectors.powerWater, sc: effectiveSectors.powerWaterScore }, { l: 'Healthcare', v: effectiveSectors.healthcare, sc: effectiveSectors.healthcareScore }].map((r) => (
                         <div key={r.l} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderBottom: isLight ? '1px solid #e2e8f0' : '1px solid #1e293b', fontSize: '14px' }}>
                           <span style={{ color: ui.textBody, fontWeight: 600 }}>{r.l}</span>
@@ -2334,15 +2368,32 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             gap: '16px',
           }}
         >
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
-            <div style={{ minWidth: 0, width: isMobile ? '100%' : 'auto' }}>
-              <div style={{ fontSize: isMobile ? '10.5px' : '13px', fontWeight: 800, color: ui.accentRed, letterSpacing: '0.05em', lineHeight: 1.35 }}>
-                {viewScope === "Global" ? "OFFICIAL GLOBAL & NATIONAL AGENCY TELEMETRY" : "OFFICIAL NATIONAL & PROVINCIAL AGENCY TELEMETRY"}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', width: '100%' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: isMobile ? '10.5px' : '13px', fontWeight: 800, color: ui.accentRed, letterSpacing: '0.05em', lineHeight: 1.35 }}>
+                  {viewScope === "Global" ? "OFFICIAL GLOBAL & NATIONAL AGENCY TELEMETRY" : "OFFICIAL NATIONAL & PROVINCIAL AGENCY TELEMETRY"}
+                </div>
+                <h2 style={{ fontSize: isMobile ? '18px' : '21px', fontWeight: 800, color: ui.textMain, margin: '6px 0 0 0', display: 'flex', alignItems: 'flex-start', gap: '8px', lineHeight: 1.3 }}>
+                  <span style={{ flexShrink: 0, lineHeight: 1.25 }}>🏛️</span>
+                  <span>Official Government &amp; Ministry Alerts</span>
+                </h2>
               </div>
-              <h2 style={{ fontSize: isMobile ? '18px' : '21px', fontWeight: 800, color: ui.textMain, margin: '6px 0 0 0', display: 'flex', alignItems: 'flex-start', gap: '8px', lineHeight: 1.3 }}>
-                <span style={{ flexShrink: 0, lineHeight: 1.25 }}>🏛️</span>
-                <span>Official Government &amp; Ministry Alerts</span>
-              </h2>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '9px', fontSize: isMobile ? '17px' : '24px', fontWeight: 800, color: ui.textMain, lineHeight: 1.15, whiteSpace: isMobile ? 'normal' : 'nowrap', flexShrink: 0, marginTop: isMobile ? '2px' : '-2px' }}>
+                {globalOverview ? (
+                  <span>🌐 Global Overview (All 12 Economies)</span>
+                ) : canadaOverview ? (
+                  <>
+                    <CanadaFlagIcon width={27} height={17} />
+                    <span>All Canadian Provinces &amp; Territories (13)</span>
+                  </>
+                ) : (
+                  <>
+                    <RegionFlagBadge code={selectedRegion.regionCode} width={27} height={17} />
+                    <span>{selectedRegion.name}</span>
+                  </>
+                )}
+              </div>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', width: isMobile ? '100%' : 'auto' }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: '8px', background: ui.innerBg, border: `1px solid ${ui.borderStrong}`, borderRadius: '6px', padding: '7px 10px', fontSize: '14px', fontWeight: 700, color: ui.textSub, width: isMobile ? '100%' : 'auto', maxWidth: '100%', boxSizing: 'border-box' }}>
@@ -2432,19 +2483,19 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             <div
               className="tnr-loading-pill"
               style={{
-                background: ui.innerBg,
-                border: '1px solid #38bdf8',
+                background: isLight ? '#fef2f2' : 'rgba(239, 68, 68, 0.12)',
+                border: isLight ? '1px solid #fecaca' : '1px solid rgba(248, 113, 113, 0.35)',
                 borderRadius: '8px',
-                padding: '14px 16px',
+                padding: '12px 15px',
                 fontSize: '14px',
-                fontWeight: 600,
-                color: ui.accentBlue,
+                fontWeight: 700,
+                color: isLight ? '#991b1b' : '#fecaca',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '10px',
               }}
             >
-              <span>⏳</span>
+              <span className="tnr-timer-badge" aria-hidden="true"><span className="tnr-hourglass-spin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="5" y="2.5" width="14" height="2.4" rx="1" fill="#991b1b" /><rect x="5" y="19.1" width="14" height="2.4" rx="1" fill="#991b1b" /><path d="M7 4.9H17V7.2C17 9.6 14.8 11.2 12 12C9.2 11.2 7 9.6 7 7.2V4.9Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M7 19.1H17V16.8C17 14.4 14.8 12.8 12 12C9.2 12.8 7 14.4 7 16.8V19.1Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M8.8 7.5H15.2C14.7 9.1 13.5 10.2 12 10.7C10.5 10.2 9.3 9.1 8.8 7.5Z" fill="#dc2626" /><path d="M8.5 18.2H15.5C15.1 16.6 13.8 15.6 12 15.2C10.2 15.6 8.9 16.6 8.5 18.2Z" fill="#dc2626" /><line x1="12" y1="12" x2="12" y2="15.4" stroke="#dc2626" strokeWidth="1.3" strokeLinecap="round" /></svg></span></span>
               <span>Fetching live federal &amp; provincial ministry advisories for {selectedRegion.name}...</span>
             </div>
           ) : (globalOverview || canadaOverview) ? (
@@ -3013,7 +3064,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                       ) : (
                         <>
                           <RegionFlagBadge code={modalRegion.regionCode} width={22} height={14} />
-                          <span>{modalRegion.name.replace(', Canada', '')}</span>
+                          <span>{modalRegion.name}</span>
                         </>
                       )}
                     </h2>
@@ -3301,8 +3352,9 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                     ))}
                   </div>
                 ) : loadingRegionalNews ? (
-                  <div className="tnr-loading-pill" style={{ padding: '12px', borderRadius: '6px', background: ui.cardBg, border: '1px solid #38bdf8', color: ui.accentBlue, fontSize: '14px', fontWeight: 600 }}>
-                    ⏳ Fetching live official agency &amp; regional advisories for {modalRegion.name}...
+                  <div className="tnr-loading-pill" style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px', borderRadius: '6px', background: isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.18)', border: isLight ? '1px solid #fca5a5' : '1px solid rgba(248, 113, 113, 0.35)', color: isLight ? '#991b1b' : '#fecaca', fontSize: '14px', fontWeight: 700 }}>
+                    <span className="tnr-timer-badge" aria-hidden="true"><span className="tnr-hourglass-spin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="5" y="2.5" width="14" height="2.4" rx="1" fill="#991b1b" /><rect x="5" y="19.1" width="14" height="2.4" rx="1" fill="#991b1b" /><path d="M7 4.9H17V7.2C17 9.6 14.8 11.2 12 12C9.2 11.2 7 9.6 7 7.2V4.9Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M7 19.1H17V16.8C17 14.4 14.8 12.8 12 12C9.2 12.8 7 14.4 7 16.8V19.1Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M8.8 7.5H15.2C14.7 9.1 13.5 10.2 12 10.7C10.5 10.2 9.3 9.1 8.8 7.5Z" fill="#dc2626" /><path d="M8.5 18.2H15.5C15.1 16.6 13.8 15.6 12 15.2C10.2 15.6 8.9 16.6 8.5 18.2Z" fill="#dc2626" /><line x1="12" y1="12" x2="12" y2="15.4" stroke="#dc2626" strokeWidth="1.3" strokeLinecap="round" /></svg></span></span>
+                    <span>Fetching live official agency &amp; regional advisories for {modalRegion.name}...</span>
                   </div>
                 ) : (
                   <p style={{ fontSize: '14px', color: ui.textMuted, margin: 0 }}>No urgent active warnings reported for this region.</p>

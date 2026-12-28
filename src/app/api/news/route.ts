@@ -1,3 +1,4 @@
+export const revalidate = 60
 import { NextResponse } from 'next/server'
 
 export const dynamic = 'force-dynamic'
@@ -44,7 +45,9 @@ function b64(s: string): string {
   return Buffer.from(s, 'base64').toString('utf8')
 }
 
-export async function GET(req: Request) {
+const __tnrServerMemCache = new Map<string, { ts: number; body: unknown }>()
+const __tnrInFlight = new Map<string, Promise<unknown>>()
+async function __computeNewsResponse(req: Request) {
   const { searchParams } = new URL(req.url)
   const regionCode = (searchParams.get('regionCode') || 'CA-ON').trim().toUpperCase()
   const regionName = (searchParams.get('regionName') || 'Ontario, Canada').trim()
@@ -260,7 +263,7 @@ export async function GET(req: Request) {
         const res = await fetch(feed.url, {
           headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
           cache: 'no-store',
-          signal: AbortSignal.timeout(5200),
+          signal: AbortSignal.timeout(1800),
         })
         if (!res.ok) return
         const xml = await res.text()
@@ -296,7 +299,7 @@ export async function GET(req: Request) {
     const res = await fetch(fullUrl, {
       headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
       cache: 'no-store',
-      signal: AbortSignal.timeout(5200),
+      signal: AbortSignal.timeout(1800),
     })
     if (res.ok) {
       const json = await res.json()
@@ -419,5 +422,55 @@ export async function GET(req: Request) {
 
   return NextResponse.json(payload, {
     headers: { 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300' },
+  })
+}
+
+export async function GET(req: Request) {
+  const url = new URL(req.url)
+  const cacheKey = url.searchParams.toString() || 'default'
+  const now = Date.now()
+  const hit = __tnrServerMemCache.get(cacheKey)
+
+  // Fresh hit (< 90s): return immediately in <5ms
+  if (hit && now - hit.ts < 90000) {
+    return NextResponse.json(hit.body, {
+      headers: { 'Cache-Control': 'public, s-maxage=90, stale-while-revalidate=300', 'X-TNR-Cache': 'HIT' },
+    })
+  }
+
+  // Stale hit (< 10m): return stale data immediately while refreshing in background
+  if (hit && now - hit.ts < 600000) {
+    if (!__tnrInFlight.has(cacheKey)) {
+      const bg = __computeNewsResponse(req)
+        .then(async (res) => {
+          const data = await res.json()
+          __tnrServerMemCache.set(cacheKey, { ts: Date.now(), body: data })
+          return data
+        })
+        .catch(() => null)
+        .finally(() => __tnrInFlight.delete(cacheKey))
+      __tnrInFlight.set(cacheKey, bg)
+    }
+    return NextResponse.json(hit.body, {
+      headers: { 'Cache-Control': 'public, s-maxage=90, stale-while-revalidate=300', 'X-TNR-Cache': 'STALE' },
+    })
+  }
+
+  // Cold miss: deduplicate concurrent requests for the same region
+  let pending = __tnrInFlight.get(cacheKey)
+  if (!pending) {
+    pending = __computeNewsResponse(req)
+      .then(async (res) => {
+        const data = await res.json()
+        __tnrServerMemCache.set(cacheKey, { ts: Date.now(), body: data })
+        return data
+      })
+      .finally(() => __tnrInFlight.delete(cacheKey))
+    __tnrInFlight.set(cacheKey, pending)
+  }
+
+  const freshData = await pending
+  return NextResponse.json(freshData, {
+    headers: { 'Cache-Control': 'public, s-maxage=90, stale-while-revalidate=300', 'X-TNR-Cache': 'MISS' },
   })
 }
