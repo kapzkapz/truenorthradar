@@ -128,7 +128,7 @@ export default function AboutClient() {
           </a>
 
                     {isMobile ? (
-            <button onClick={() => setMobileMenuOpen((v) => !v)} style={{ padding: '8px 14px', borderRadius: '7px', border: `1px solid ${ui.borderStrong}`, background: ui.tileBg, color: ui.textMain, fontSize: '14.5px', fontWeight: 800, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}>
+            <button onClick={() => setMobileMenuOpen((v) => !v)} style={{ padding: '10px 16px', minHeight: '42px', borderRadius: '8px', border: `1px solid ${ui.borderStrong}`, background: ui.tileBg, color: ui.textMain, fontSize: '16px', fontWeight: 800, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}>
               {mobileMenuOpen ? '✕ Close' : '☰ Menu'}
             </button>
           ) : (

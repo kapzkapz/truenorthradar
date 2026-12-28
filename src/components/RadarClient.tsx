@@ -1598,7 +1598,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           </a>
 
           {isMobile ? (
-            <button onClick={() => setMobileMenuOpen((v) => !v)} style={{ padding: '8px 14px', borderRadius: '7px', border: `1px solid ${ui.borderStrong}`, background: ui.tileBg, color: ui.textMain, fontSize: '14.5px', fontWeight: 800, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}>
+            <button onClick={() => setMobileMenuOpen((v) => !v)} style={{ padding: '10px 16px', minHeight: '42px', borderRadius: '8px', border: `1px solid ${ui.borderStrong}`, background: ui.tileBg, color: ui.textMain, fontSize: '16px', fontWeight: 800, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}>
               {mobileMenuOpen ? '✕ Close' : '☰ Menu'}
             </button>
           ) : (
@@ -1702,11 +1702,23 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         onMouseLeave={() => setTickerPaused(false)}
         style={{ display: 'flex', alignItems: 'stretch', background: ui.tickerBg, borderTop: `1px solid ${ui.borderStrong}`, borderBottom: `1px solid ${ui.borderStrong}`, minHeight: isMobile ? '50px' : '40px', maxHeight: isMobile ? '60px' : '40px', height: isMobile ? 'auto' : '40px', overflow: 'hidden', fontSize: isMobile ? '12px' : '13px', padding: 0, margin: 0 }}
       >
-        <div style={{ background: isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.16)', borderRight: isLight ? '1px solid #fca5a5' : '1px solid rgba(239, 68, 68, 0.35)', borderLeft: '3px solid #ef4444', color: isLight ? '#991b1b' : '#fecaca', fontWeight: 700, padding: isMobile ? '8px 12px' : '0 14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', letterSpacing: '0.04em', flexShrink: 0 }}>
-          <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#ef4444' }} />
-          <span>LIVE ALERTS</span>
+        <div style={{ background: isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.16)', borderRight: isLight ? '1px solid #fca5a5' : '1px solid rgba(239, 68, 68, 0.35)', borderLeft: '3px solid #ef4444', color: isLight ? '#991b1b' : '#fecaca', fontWeight: 800, padding: isMobile ? '6px 9px' : '0 14px', display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: isMobile ? '2px' : '6px', letterSpacing: '0.04em', flexShrink: 0, lineHeight: 1.1 }}>
+          {isMobile ? (
+            <>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10.5px' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#ef4444' }} />
+                <span>LIVE</span>
+              </span>
+              <span style={{ fontSize: '10px' }}>ALERTS</span>
+            </>
+          ) : (
+            <>
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#ef4444' }} />
+              <span>LIVE ALERTS</span>
+            </>
+          )}
         </div>
-        <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: isMobile ? '8px 14px' : '0 18px', overflow: 'hidden', textAlign: 'center', minHeight: '24px', color: ui.textMain }}>
+        <div style={{ flex: 1, display: 'flex', justifyContent: isMobile ? 'flex-start' : 'center', alignItems: 'center', padding: isMobile ? '8px 12px' : '0 18px', overflow: 'hidden', textAlign: isMobile ? 'left' : 'center', minHeight: '24px', color: ui.textMain }}>
           {tickerItems.length > 0 && (() => {
             const current = tickerItems[tickerIdx % tickerItems.length]
             return (
@@ -1823,7 +1835,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                       </a>
                     </div>
                   </div>
-                  {loadingRegionalNews && (<div className="tnr-loading-pill" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 700, color: isLight ? '#991b1b' : '#fecaca', background: isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.18)', border: isLight ? '1px solid #fca5a5' : '1px solid rgba(248, 113, 113, 0.35)', borderRadius: '6px', padding: '5px 8px', marginBottom: '6px' }}><span className="tnr-timer-badge" aria-hidden="true"><span className="tnr-hourglass-spin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="5" y="2.5" width="14" height="2.4" rx="1" fill="#991b1b" /><rect x="5" y="19.1" width="14" height="2.4" rx="1" fill="#991b1b" /><path d="M7 4.9H17V7.2C17 9.6 14.8 11.2 12 12C9.2 11.2 7 9.6 7 7.2V4.9Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M7 19.1H17V16.8C17 14.4 14.8 12.8 12 12C9.2 12.8 7 14.4 7 16.8V19.1Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M8.8 7.5H15.2C14.7 9.1 13.5 10.2 12 10.7C10.5 10.2 9.3 9.1 8.8 7.5Z" fill="#dc2626" /><path d="M8.5 18.2H15.5C15.1 16.6 13.8 15.6 12 15.2C10.2 15.6 8.9 16.6 8.5 18.2Z" fill="#dc2626" /><line x1="12" y1="12" x2="12" y2="15.4" stroke="#dc2626" strokeWidth="1.3" strokeLinecap="round" /></svg></span></span><span>Syncing live telemetry...</span></div>)}
+                  {loadingRegionalNews && (<div className="tnr-loading-pill" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14.5px', fontWeight: 700, color: isLight ? '#991b1b' : '#fecaca', background: isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.18)', border: isLight ? '1px solid #fca5a5' : '1px solid rgba(248, 113, 113, 0.35)', borderRadius: '6px', padding: '5px 8px', marginBottom: '6px' }}><span className="tnr-timer-badge" aria-hidden="true"><span className="tnr-hourglass-spin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="5" y="2.5" width="14" height="2.4" rx="1" fill="#991b1b" /><rect x="5" y="19.1" width="14" height="2.4" rx="1" fill="#991b1b" /><path d="M7 4.9H17V7.2C17 9.6 14.8 11.2 12 12C9.2 11.2 7 9.6 7 7.2V4.9Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M7 19.1H17V16.8C17 14.4 14.8 12.8 12 12C9.2 12.8 7 14.4 7 16.8V19.1Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M8.8 7.5H15.2C14.7 9.1 13.5 10.2 12 10.7C10.5 10.2 9.3 9.1 8.8 7.5Z" fill="#dc2626" /><path d="M8.5 18.2H15.5C15.1 16.6 13.8 15.6 12 15.2C10.2 15.6 8.9 16.6 8.5 18.2Z" fill="#dc2626" /><line x1="12" y1="12" x2="12" y2="15.4" stroke="#dc2626" strokeWidth="1.3" strokeLinecap="round" /></svg></span></span><span>Syncing live telemetry...</span></div>)}
                       {[{ l: 'Telecom', v: effectiveSectors.telecom, sc: effectiveSectors.telecomScore }, { l: 'Supply Chain', v: effectiveSectors.supplyChain, sc: effectiveSectors.supplyChainScore }, { l: 'Power/Water', v: effectiveSectors.powerWater, sc: effectiveSectors.powerWaterScore }, { l: 'Healthcare', v: effectiveSectors.healthcare, sc: effectiveSectors.healthcareScore }].map((r) => (
                     <div key={r.l} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3.5px 0', borderBottom: `1px solid ${ui.borderStrong}`, fontSize: '14px' }}>
                       <span>{r.l}</span>
@@ -2279,7 +2291,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                           </a>
                         </div>
                       </div>
-                      {loadingRegionalNews && (<div className="tnr-loading-pill" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 700, color: isLight ? '#991b1b' : '#fecaca', background: isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.18)', border: isLight ? '1px solid #fca5a5' : '1px solid rgba(248, 113, 113, 0.35)', borderRadius: '6px', padding: '5px 8px', marginBottom: '6px' }}><span className="tnr-timer-badge" aria-hidden="true"><span className="tnr-hourglass-spin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="5" y="2.5" width="14" height="2.4" rx="1" fill="#991b1b" /><rect x="5" y="19.1" width="14" height="2.4" rx="1" fill="#991b1b" /><path d="M7 4.9H17V7.2C17 9.6 14.8 11.2 12 12C9.2 11.2 7 9.6 7 7.2V4.9Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M7 19.1H17V16.8C17 14.4 14.8 12.8 12 12C9.2 12.8 7 14.4 7 16.8V19.1Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M8.8 7.5H15.2C14.7 9.1 13.5 10.2 12 10.7C10.5 10.2 9.3 9.1 8.8 7.5Z" fill="#dc2626" /><path d="M8.5 18.2H15.5C15.1 16.6 13.8 15.6 12 15.2C10.2 15.6 8.9 16.6 8.5 18.2Z" fill="#dc2626" /><line x1="12" y1="12" x2="12" y2="15.4" stroke="#dc2626" strokeWidth="1.3" strokeLinecap="round" /></svg></span></span><span>Syncing live telemetry...</span></div>)}
+                      {loadingRegionalNews && (<div className="tnr-loading-pill" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14.5px', fontWeight: 700, color: isLight ? '#991b1b' : '#fecaca', background: isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.18)', border: isLight ? '1px solid #fca5a5' : '1px solid rgba(248, 113, 113, 0.35)', borderRadius: '6px', padding: '5px 8px', marginBottom: '6px' }}><span className="tnr-timer-badge" aria-hidden="true"><span className="tnr-hourglass-spin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="5" y="2.5" width="14" height="2.4" rx="1" fill="#991b1b" /><rect x="5" y="19.1" width="14" height="2.4" rx="1" fill="#991b1b" /><path d="M7 4.9H17V7.2C17 9.6 14.8 11.2 12 12C9.2 11.2 7 9.6 7 7.2V4.9Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M7 19.1H17V16.8C17 14.4 14.8 12.8 12 12C9.2 12.8 7 14.4 7 16.8V19.1Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M8.8 7.5H15.2C14.7 9.1 13.5 10.2 12 10.7C10.5 10.2 9.3 9.1 8.8 7.5Z" fill="#dc2626" /><path d="M8.5 18.2H15.5C15.1 16.6 13.8 15.6 12 15.2C10.2 15.6 8.9 16.6 8.5 18.2Z" fill="#dc2626" /><line x1="12" y1="12" x2="12" y2="15.4" stroke="#dc2626" strokeWidth="1.3" strokeLinecap="round" /></svg></span></span><span>Syncing live telemetry...</span></div>)}
                       {[{ l: 'Telecom', v: effectiveSectors.telecom, sc: effectiveSectors.telecomScore }, { l: 'Supply Chain', v: effectiveSectors.supplyChain, sc: effectiveSectors.supplyChainScore }, { l: 'Power/Water', v: effectiveSectors.powerWater, sc: effectiveSectors.powerWaterScore }, { l: 'Healthcare', v: effectiveSectors.healthcare, sc: effectiveSectors.healthcareScore }].map((r) => (
                         <div key={r.l} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderBottom: isLight ? '1px solid #e2e8f0' : '1px solid #1e293b', fontSize: '14px' }}>
                           <span style={{ color: ui.textBody, fontWeight: 600 }}>{r.l}</span>
