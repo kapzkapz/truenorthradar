@@ -5,9 +5,14 @@ export const dynamic = 'force-dynamic'
 
 const REGION_CACHE = new Map<string, { expires: number; payload: unknown }>()
 const LAST_GOOD_CACHE = new Map<string, { savedAt: number; items: Array<Record<string, unknown>> }>()
-const CACHE_TTL_MS = 180_000
+const CACHE_TTL_MS = 60_000
 const STALE_FALLBACK_TTL_MS = 4 * 3600_000
 
+const MISSION_RELEVANCE_RX = /(cyber|ransomware|malware|vulnerability|exploit|breach|ddos|phishing|outage|blackout|power|grid|hydro|telecom|internet|network|cellular|broadband|fiber|bgp|dns|weather|storm|flood|wildfire|tornado|hurricane|freeze|freezing|emergency|evacuation|warning|advisory|alert|recall|cfia|health|outbreak|hospital|transit|rail|freight|port|supply|highway|border|aviation|maritime|security|infrastructure)/i
+
+function isMissionRelevantTitle(title: string): boolean {
+  return MISSION_RELEVANCE_RX.test(title || '')
+}
 function cleanText(raw: string): string {
   return raw
     .replace(/<!\[CDATA\[|\]\]>/g, '')
@@ -49,7 +54,7 @@ const __tnrServerMemCache = new Map<string, { ts: number; body: unknown }>()
 const __tnrInFlight = new Map<string, Promise<unknown>>()
 async function __computeNewsResponse(req: Request) {
   const { searchParams } = new URL(req.url)
-  const regionCode = (searchParams.get('regionCode') || 'CA-ON').trim().toUpperCase()
+  const regionCode = (searchParams.get('regionCode') || searchParams.get('region') || 'CA-ON').trim().toUpperCase()
   const regionName = (searchParams.get('regionName') || 'Ontario, Canada').trim()
 
   const parts = regionName.split(',').map((s) => s.trim())
@@ -178,13 +183,13 @@ async function __computeNewsResponse(req: Request) {
       },
       {
         name: 'Health Canada & CFIA',
-        category: 'supply_chain',
+        category: 'health_supply',
         url: b64('aHR0cHM6Ly9yZWNhbGxzLXJhcHBlbHMuY2FuYWRhLmNhL2VuL2ZlZWQvY2ZpYS1hbGVydHMtcmVjYWxscw=='),
         govLevel: 'federal',
       },
       {
         name: 'Transport & Travel Canada',
-        category: 'supply_chain',
+        category: 'health_supply',
         url: b64('aHR0cHM6Ly90cmF2ZWwuZ2MuY2EvcnNzL3RyYXZlbC1hZHZpc29yaWVzLnhtbA=='),
         govLevel: 'federal',
       }
@@ -305,7 +310,7 @@ async function __computeNewsResponse(req: Request) {
       const json = await res.json()
       for (const [idx, art] of (json?.articles || []).slice(0, 5).entries()) {
         const title = cleanText(art.title || '')
-        if (!title) continue
+        if (!title || !isMissionRelevantTitle(title)) continue
         results.push({
           id: `gdelt-${regionCode}-${idx}-${Date.now()}`,
           title,

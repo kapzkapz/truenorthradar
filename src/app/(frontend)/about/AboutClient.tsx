@@ -33,8 +33,11 @@ function CanadaFlagIcon({ width = 16, height = 11 }: { width?: number; height?: 
 
 export default function AboutClient() {
   const [themeMode, setThemeMode] = useState<'dark' | 'light'>('light')
+  const [lightTint, setLightTint] = useState<string>('#e2e8f0')
+  const [darkTint, setDarkTint] = useState<string>('#03050a')
   const [fontScale, setFontScale] = useState<'sm' | 'md' | 'lg'>('md')
   const [isMobile, setIsMobile] = useState<boolean>(false)
+  const [isTablet, setIsTablet] = useState<boolean>(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false)
   const [showBackToTop, setShowBackToTop] = useState<boolean>(false)
 
@@ -42,10 +45,14 @@ export default function AboutClient() {
     try {
       const sessTheme = window.sessionStorage.getItem('tnr_session_theme_v1')
       if (sessTheme === 'light' || sessTheme === 'dark') setThemeMode(sessTheme)
+      const savedTint = window.sessionStorage.getItem('tnr_light_tint_v1')
+      if (savedTint) setLightTint(savedTint)
+      const savedDarkTint = window.sessionStorage.getItem('tnr_dark_tint_v1')
+      if (savedDarkTint) setDarkTint(savedDarkTint)
       const savedFont = window.localStorage.getItem('tnr_font_scale_v1')
       if (savedFont === 'sm' || savedFont === 'md' || savedFont === 'lg') { setFontScale(savedFont); applyPageZoom(savedFont) }
     } catch {}
-    const check = () => setIsMobile(window.innerWidth <= 820)
+    const check = () => { setIsMobile(window.innerWidth <= 820); setIsTablet(window.innerWidth > 820 && window.innerWidth <= 1080) }
     check()
     const onScroll = () => { const y = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0; setShowBackToTop(y > (window.innerWidth <= 820 ? 80 : 260)) }
     onScroll()
@@ -72,23 +79,23 @@ export default function AboutClient() {
 
   const isLight = themeMode === 'light'
   const ui = {
-    pageBg: isLight ? '#e2e8f0' : '#03050a',
+    pageBg: isLight ? lightTint : darkTint,
     cardBg: isLight ? '#ffffff' : '#070b14',
     innerBg: isLight ? '#f1f5f9' : '#04070d',
     tileBg: isLight ? '#f1f5f9' : '#0d1424',
     border: isLight ? '#94a3b8' : '#1e293b',
     borderStrong: isLight ? '#64748b' : '#334155',
-    textMain: isLight ? '#000000' : '#f8fafc',
-    textBody: isLight ? '#000000' : '#f1f5f9',
+    textMain: isLight ? '#273449' : '#e2e8f0',
+    textBody: isLight ? '#273449' : '#e2e8f0',
     textSub: isLight ? '#0f172a' : '#cbd5e1',
     textMuted: isLight ? '#475569' : '#94a3b8',
-    accentBlue: isLight ? '#000000' : '#38bdf8',
+    accentBlue: isLight ? '#273449' : '#7dd3fc',
   }
 
-  const baseFontPx = fontScale === 'sm' ? '13.5px' : fontScale === 'lg' ? '16px' : '14.5px'
+  const baseFontPx = fontScale === 'sm' ? '14px' : fontScale === 'lg' ? '17px' : '15.5px'
 
   return (
-    <div style={{ backgroundColor: ui.pageBg, color: ui.textMain, fontFamily: 'system-ui, -apple-system, sans-serif', minHeight: '100vh', width: '100%', maxWidth: '100%', fontSize: '14.5px' }}>
+    <div style={{ backgroundColor: ui.pageBg, color: ui.textMain, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif', WebkitFontSmoothing: 'antialiased', MozOsxFontSmoothing: 'grayscale', textRendering: 'optimizeLegibility', minHeight: '100vh', width: '100%', maxWidth: '100%', fontSize: '15.5px' }}>
       <style>{`
         @keyframes tnrSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         .tnr-logo-spin { transform-box: view-box; transform-origin: 16px 16px; animation: tnrSpin 8s linear infinite; }
@@ -97,7 +104,7 @@ export default function AboutClient() {
       <header style={{ position: 'sticky', top: 0, zIndex: 50, backgroundColor: ui.cardBg, borderBottom: `1px solid ${ui.border}`, paddingTop: '10px', paddingBottom: '10px', paddingLeft: isMobile ? 'max(12px, env(safe-area-inset-left))' : '20px', paddingRight: isMobile ? 'max(12px, env(safe-area-inset-right))' : '20px', boxSizing: 'border-box', width: '100%', maxWidth: '100%', overflowX: 'hidden' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', width: '100%', minWidth: 0 }}>
           <a href="/" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: isMobile ? '7px' : '11px', minWidth: 0, flex: isMobile ? '1 1 auto' : '0 0 auto' }}>
-            <svg width={isMobile ? '26' : '44'} height={isMobile ? '26' : '44'} viewBox="0 0 32 32" fill="none" style={{ flexShrink: 0 }}>
+            <svg width={isMobile ? '30' : (isTablet ? '54' : '48')} height={isMobile ? '30' : (isTablet ? '54' : '48')} viewBox="0 0 32 32" fill="none" style={{ flexShrink: 0 }}>
               <circle cx="16" cy="16" r="14.5" fill="#090d16" stroke="#38bdf8" strokeWidth="2" />
               <circle cx="16" cy="16" r="9.5" stroke="#1e293b" strokeWidth="1.2" />
               <circle cx="16" cy="16" r="4.5" stroke="#334155" strokeWidth="1.2" />
@@ -116,9 +123,9 @@ export default function AboutClient() {
               <circle cx="16" cy="16" r="2.5" fill="#38bdf8" />
             </svg>
             <span style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0px', fontSize: isMobile ? '18px' : '27px', fontWeight: 800, letterSpacing: '-0.03em', color: ui.textMain, lineHeight: 1 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0px', fontSize: isMobile ? '20px' : (isTablet ? '35px' : '31px'), fontWeight: 900, letterSpacing: '-0.03em', color: ui.textMain, lineHeight: 1 }}>
                 <span>TrueNorth</span>
-                <span style={{ fontSize: isMobile ? '20px' : '30px', lineHeight: 1, margin: '0 1px' }} role="img" aria-label="Maple Leaf">&#x1F341;</span>
+                <span style={{ fontSize: isMobile ? '22px' : (isTablet ? '37px' : '34px'), lineHeight: 1, margin: '0 1px' }} role="img" aria-label="Maple Leaf">&#x1F341;</span>
                 <span style={{ color: ui.accentBlue }}>Radar</span>
               </span>
               <span style={{ fontSize: isMobile ? '10px' : '12.5px', fontWeight: 600, color: ui.textSub, letterSpacing: '0.01em', lineHeight: 1.2, marginTop: '2px', whiteSpace: isMobile ? 'normal' : 'nowrap' }}>
@@ -142,6 +149,41 @@ export default function AboutClient() {
                   >
                     {themeMode === 'dark' ? '☀️ Light' : '🌙 Dark'}
                   </button>
+                  <div role="group" aria-label="Page Background Tint" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '0 4px', borderLeft: `1px solid ${ui.border}`, borderRight: `1px solid ${ui.border}` }}>
+                    {(isLight
+                      ? [
+                          { hex: '#cbd5e1', label: 'Medium Slate' },
+                          { hex: '#94a3b8', label: 'Steel Grey' },
+                          { hex: '#64748b', label: 'Deep Slate' },
+                          { hex: '#475569', label: 'Charcoal Slate' },
+                        ]
+                      : [
+                          { hex: '#cbd5e1', label: 'Silver Mist' },
+                          { hex: '#94a3b8', label: 'Soft Steel' },
+                          { hex: '#64748b', label: 'Cool Slate' },
+                          { hex: '#475569', label: 'Dusk Slate' },
+                        ]
+                    ).map((sw) => {
+                      const activeHex = isLight ? lightTint : darkTint
+                      return (
+                        <button
+                          key={`ab-tint-${sw.hex}`}
+                          onClick={() => {
+                            if (isLight) {
+                              setLightTint(sw.hex)
+                              try { window.sessionStorage.setItem('tnr_light_tint_v1', sw.hex) } catch {}
+                            } else {
+                              setDarkTint(sw.hex)
+                              try { window.sessionStorage.setItem('tnr_dark_tint_v1', sw.hex) } catch {}
+                            }
+                          }}
+                          title={`Page Background: ${sw.label}`}
+                          aria-label={`Page Background: ${sw.label}`}
+                          style={{ width: '14px', height: '14px', borderRadius: '50%', background: sw.hex, border: activeHex === sw.hex ? (isLight ? '2px solid #273449' : '2px solid #7dd3fc') : '1px solid #64748b', cursor: 'pointer', padding: 0 }}
+                        />
+                      )
+                    })}
+                  </div>
                   {(['sm', 'md', 'lg'] as const).map((sz, idx) => (
                     <button
                       key={`about-fs-${sz}`}
@@ -223,7 +265,7 @@ export default function AboutClient() {
             <h1 style={{ fontSize: 'clamp(28px, 4vw, 38px)', fontWeight: 800, margin: '0 0 8px 0', color: ui.textMain, lineHeight: 1.15 }}>
               Kapil Mehta
             </h1>
-            <p style={{ fontSize: '14.5px', fontWeight: 600, color: ui.accentBlue, margin: '0 0 12px 0', lineHeight: 1.5 }}>
+            <p style={{ fontSize: '15.5px', fontWeight: 600, color: ui.accentBlue, margin: '0 0 12px 0', lineHeight: 1.5 }}>
               Technology Leadership &middot; Digital Innovation &middot; IT Project &amp; Product Leadership &middot; Application Development
             </p>
             <p style={{ fontSize: baseFontPx, color: ui.textSub, margin: 0, lineHeight: 1.7 }}>
@@ -346,7 +388,7 @@ export default function AboutClient() {
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', paddingTop: '4px' }}>
-            <a href="/" style={{ padding: '10px 18px', borderRadius: '8px', backgroundColor: (isLight ? '#cbd5e1' : '#0284c7'), color: '#ffffff', textDecoration: 'none', fontSize: '14px', fontWeight: 700 }}>
+            <a href="/" style={{ padding: '10px 18px', borderRadius: '8px', backgroundColor: (isLight ? '#cbd5e1' : '#0284c7'), color: (isLight ? '#1e293b' : '#f8fafc'), textDecoration: 'none', fontSize: '14px', fontWeight: 700 }}>
               Return to Live Canadian &amp; Global Radar →
             </a>
           </div>
