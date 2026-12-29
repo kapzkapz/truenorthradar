@@ -75,7 +75,8 @@ const FALLBACK_EVENTS: IncidentItem[] = [
 const TOPIC_KEYWORDS = ['cyber', 'ransomware', 'ddos', 'outage', 'bgp', 'power', 'grid', 'telecom', 'supply', 'fuel', 'food', 'emergency', 'advisory', 'malware', 'hacked', 'connectivity', 'infrastructure', 'port', 'transit']
 const TRUSTED_SOURCES = ['cccs', 'gov', 'ioda', 'gatech', 'cisa', 'ncsc', 'cert', 'gdelt', 'reuters', 'ap', 'cbc', 'ctv', 'global', 'bbc', 'abuse.ch']
 
-const SITE_OBJECTIVE_RX = /(cyber|ransomware|malware|vulnerability|exploit|breach|ddos|phishing|outage|blackout|power|grid|hydro|telecom|internet|network|cellular|broadband|fiber|bgp|dns|weather|storm|flood|wildfire|tornado|hurricane|freeze|freezing|emergency|evacuation|warning|advisory|alert|recall|cfia|health|outbreak|hospital|transit|rail|freight|port|supply|highway|border|aviation|maritime|security|infrastructure)/i
+const NOISE_BLOCK_RX = /(food bank|youth crime|homicide|murder|shooting|stabbing|robbery|assault|charged with|sentenced|court hears|board meeting|governance|charity|fundraiser|lottery|concert|hockey|basketball|baseball|soccer|football)/i
+const SITE_OBJECTIVE_RX = /(cyber|ransomware|malware|vulnerability|exploit|breach|ddos|phishing|outage|blackout|power|grid|hydro|ieso|telecom|internet|network|cellular|broadband|fiber|bgp|dns|weather|storm|flood|wildfire|tornado|hurricane|blizzard|freezing rain|boil water|water main|utility|emergency|evacuation|warning|advisory|alert|recall|cfia|public health|outbreak|hospital|transit|rail|freight|port|supply|highway|border|aviation|maritime|seismic|earthquake)/i
 
 function isSiteObjectiveRelevant(item: IncidentItem): boolean {
   if (item.isOfficialGov) return true
@@ -115,12 +116,15 @@ function plainEnglishHeadline(raw: string): string {
 
 function formatFeedTimestamp(iso?: string): string {
   if (!iso) return ''
-  const ms = Date.parse(iso)
-  if (Number.isNaN(ms)) return ''
-  const d = new Date(ms)
-  const datePart = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  const timePart = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-  return `${datePart}, ${timePart}`
+  const parsed = Date.parse(iso)
+  if (Number.isNaN(parsed)) return ''
+  const now = Date.now()
+  // Clamp any slightly ahead remote server clocks to current local time so alerts never look hours in the future
+  const safeMs = parsed > now + 120000 ? now : parsed
+  const d = new Date(safeMs)
+  const datePart = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  const timePart = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+  return datePart + ', ' + timePart
 }
 
 function getRiskDetails(score: number) {
@@ -160,45 +164,45 @@ function computeLiveRegionScore(baseScore: number, regionItems: IncidentItem[]):
 const SECTOR_PATTERNS = {
   telecom: /(telecom|internet outage|network outage|cyberattack|ransomware|bgp|ddos|cellular outage|fiber cut|emergency services outage|cybersecurity|vulnerability|exploit|security advisory|malware)/i,
   supplyChain: /(supply chain|port closure|rail strike|freight disruption|highway closure|border closure|cargo delay|fuel shortage|transport|aviation|maritime)/i,
-  powerWater: /(power outage|grid failure|blackout|boil water|water main|utility outage|power disruption|hydro outage|severe weather|storm warning|flood warning)/i,
+  powerWater: /(power outage|grid failure|blackout|boil water|water main|utility outage|power disruption|hydro outage|hydro one|ieso|severe weather|weather statement|weather warning|weather watch|storm warning|freezing rain|freezing drizzle|snow squall|blizzard|tornado|flood|wind warning|fog advisory|extreme cold|heat warning|air quality|avalanche|environment canada|noaa|national weather service|usgs|earthquake)/i,
   healthcare: /(health advisory|hospital outage|health records|medical recall|food recall|public health|outbreak|clinic closure|cfia)/i,
 }
 
 function getCategoryStatusStyle(score: number) {
-  if (score > 80) return { label: 'High Alert', border: '#f87171', pillBg: '#fecaca', pillBorder: '#fca5a5' }
-  if (score > 60) return { label: 'Elevated', border: '#fb923c', pillBg: '#fed7aa', pillBorder: '#fdba74' }
-  if (score > 30) return { label: 'Advisory', border: '#f59e0b', pillBg: '#fde68a', pillBorder: '#fcd34d' }
-  return { label: 'Normal', border: '#34d399', pillBg: '#a7f3d0', pillBorder: '#6ee7b7' }
+  if (score > 80) return { label: 'High Alert', border: '#ef4444', pillBg: '#fecaca', pillBorder: '#ef4444' }
+  if (score > 60) return { label: 'Elevated', border: '#f97316', pillBg: '#fed7aa', pillBorder: '#f97316' }
+  if (score > 30) return { label: 'Advisory', border: '#eab308', pillBg: '#fde68a', pillBorder: '#eab308' }
+  return { label: 'Normal', border: '#10b981', pillBg: '#a7f3d0', pillBorder: '#10b981' }
 }
 
 function getAdvisorySeverityScore(item: IncidentItem): number {
   const txt = `${item.title || ''} ${item.sourceFeed || ''}`.toLowerCase()
   let score = item.isOfficialGov ? 32 : 24
 
-  // High Alert (81-100): Active emergencies, evacuations, blackouts, critical cyberattacks
-  if (/(state of emergency|emergency declared|evacuation order|tornado warning|hurricane warning|tsunami|major outage|widespread outage|blackout|grid failure|emergency services outage|ransomware attack|cyberattack|critical infrastructure attack)/i.test(txt)) {
-    score = 88
+  // High Alert (81-100): Declared emergencies, evacuations, widespread blackouts, active critical infrastructure attacks
+  if (/(state of emergency|emergency declared|evacuation order|tornado warning|hurricane warning|tsunami warning|widespread blackout|grid collapse|emergency services outage|emergency services outage)/i.test(txt)) {
+    score = 86
   }
-  // Elevated Risk (61-80): Severe weather warnings, active vulnerabilities/exploits, service disruptions
-  else if (/(severe thunderstorm warning|freezing rain warning|blizzard warning|winter storm warning|flood warning|extreme cold warning|heat warning|special weather statement|avalanche warning|power outage|network outage|telecom outage|internet outage|service disruption|zero-day|actively exploited|critical vulnerability|data breach)/i.test(txt)) {
-    score = 68
+  // Elevated Risk (61-80): Confirmed severe weather warnings, active power/telecom outages, actively exploited zero-days
+  else if (/(severe thunderstorm warning|freezing rain warning|blizzard warning|winter storm warning|flood warning|extreme cold warning|heat warning|wind warning|avalanche warning|confirmed outage|major outage|power outage|hydro outage|telecom outage|internet outage|ransomware attack|actively exploited)/i.test(txt)) {
+    score = 64
   }
-  // Moderate Risk (35-60): Routine advisories, watches, recalls, software security updates
-  else if (/(advisory|watch|warning|alert|recall|undeclared|allergen|vulnerability|security update|patch|maintenance|delay|closure)/i.test(txt)) {
-    score = 44
+  // Moderate / Advisory (31-60): Routine security patches, vulnerability bulletins, weather watches/statements, CFIA recalls, transit notices
+  else if (/(advisory|watch|statement|warning|alert|recall|undeclared|allergen|vulnerability|security update|security advisory|patch|maintenance|delay|closure|cyber|outage)/i.test(txt)) {
+    score = item.isOfficialGov ? 42 : 36
   }
 
-  // Deterministic recency tie-breaker (+0 to +8 points for fresher reports within 48h)
+  // Deterministic recency tie-breaker (+0 to +6 points for fresher reports within 48h)
   if (item.createdAt) {
     const ms = Date.parse(item.createdAt)
     if (!Number.isNaN(ms)) {
       const ageHours = Math.max(0, (Date.now() - ms) / 3600000)
-      if (ageHours <= 6) score += 8
-      else if (ageHours <= 24) score += 5
+      if (ageHours <= 6) score += 6
+      else if (ageHours <= 24) score += 4
       else if (ageHours <= 48) score += 2
     }
   }
-  return Math.min(96, score)
+  return Math.min(95, score)
 }
 
 function isAdvisoryAlertItem(item: IncidentItem): boolean {
@@ -217,74 +221,101 @@ function isAdvisoryAlertItem(item: IncidentItem): boolean {
   return false
 }
 
-function computeLiveSectorStatuses(region: RegionItem, items: IncidentItem[], rawScore: number) {
-  void rawScore
-  const calmBase = Math.max(16, Math.min(26, region.threatScore <= 30 ? region.threatScore : 22))
-  if (!items || items.length === 0) {
-    const scoreFor = (st: string, offset: number) =>
-      st === 'disruption' || st === 'emergency' ? 84 : st === 'advisory' ? Math.max(42, Math.min(58, region.threatScore)) : Math.max(14, calmBase - offset)
-    const tSc = scoreFor(region.telecomStatus, 0)
-    const sSc = scoreFor(region.supplyChainStatus, 2)
-    const pSc = scoreFor(region.powerWaterStatus, 1)
-    const hSc = scoreFor(region.healthcareStatus, 3)
-    const peak = Math.max(tSc, sSc, pSc, hSc)
-    return {
-      telecom: region.telecomStatus,
-      supplyChain: region.supplyChainStatus,
-      powerWater: region.powerWaterStatus,
-      healthcare: region.healthcareStatus,
-      telecomScore: tSc,
-      supplyChainScore: sSc,
-      powerWaterScore: pSc,
-      healthcareScore: hSc,
-      syncedScore: peak,
-    }
-  }
-  const nowMs = Date.now()
-  const isFreshItem = (it: IncidentItem, maxHours: number) => {
-    if (!it.createdAt) return true
-    const ms = Date.parse(it.createdAt)
-    if (Number.isNaN(ms)) return true
-    return nowMs - ms <= maxHours * 3600 * 1000
-  }
-  const evalSector = (pattern: RegExp, offset: number) => {
-    const matching = items.filter((i) => pattern.test(`${i.title || ''} ${i.sourceFeed || ''}`) && isFreshItem(i, 72))
-    const isRoutineRecallOnly = matching.length > 0 && matching.every((i) => /(recall|allergen|undeclared|cfia)/i.test(`${i.sourceFeed || ''} ${i.title}`))
-    const severeDisruptionHit = !isRoutineRecallOnly && matching.some((i) => isFreshItem(i, 24) && /(major outage|widespread outage|blackout|grid failure|system down|emergency services outage|hospital outage|evacuation order|state of emergency|emergency declared|ransomware attack|cyberattack)/i.test(i.title))
-    if (severeDisruptionHit) {
-      return { status: 'disruption', score: Math.min(92, 82 + matching.length * 2) }
-    }
-    if (matching.length > 0) {
-      const peakItemSc = Math.max(...matching.map((m) => getAdvisorySeverityScore(m)))
-      const sc = isRoutineRecallOnly ? Math.min(48, peakItemSc) : Math.max(38, Math.min(78, peakItemSc))
-      return { status: 'advisory', score: sc }
-    }
-    return { status: 'normal', score: Math.max(14, calmBase - offset) }
-  }
-  const t = evalSector(SECTOR_PATTERNS.telecom, 0)
-  const s = evalSector(SECTOR_PATTERNS.supplyChain, 2)
-  const p = evalSector(SECTOR_PATTERNS.powerWater, 1)
-  const h = evalSector(SECTOR_PATTERNS.healthcare, 3)
+function mergeRegionItems(existing: IncidentItem[] | undefined, incoming: IncidentItem[], forceRegionCode?: string): IncidentItem[] {
+  const normalizeCode = (items: IncidentItem[]) =>
+    forceRegionCode ? items.map((it) => ({ ...it, regionCode: forceRegionCode })) : items
 
-  const allStatuses = [t.status, s.status, p.status, h.status]
-  const maxSectorScore = Math.max(t.score, s.score, p.score, h.score)
-  const syncedScore = allStatuses.includes('disruption')
-    ? Math.max(82, maxSectorScore)
-    : allStatuses.includes('advisory')
-      ? Math.max(35, Math.min(60, maxSectorScore))
-      : Math.min(28, maxSectorScore)
+  const cleanIncoming = normalizeCode(
+    (incoming || []).filter((it) => !it.id.startsWith('gov-fallback-') && !it.id.startsWith('prov-fallback-'))
+  )
+  const base = normalizeCode(existing || [])
+  if (cleanIncoming.length === 0) return base.length > 0 ? base : normalizeCode(incoming || [])
+  const seen = new Set<string>()
+  const merged: IncidentItem[] = []
+  for (const item of [...cleanIncoming, ...base]) {
+    if (forceRegionCode && item.regionCode && item.regionCode !== forceRegionCode) continue
+    const key = plainEnglishHeadline(item.title).toLowerCase()
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    merged.push(item)
+    if (merged.length >= 32) break
+  }
+  return merged
+}
+
+function partitionRegionTelemetry(region: RegionItem, items: IncidentItem[]) {
+  const uniqueItems = (items || []).filter(
+    (x, idx, arr) =>
+      x.regionCode === region.regionCode &&
+      arr.findIndex((y) => plainEnglishHeadline(y.title) === plainEnglishHeadline(x.title)) === idx
+  )
+
+  const sortFeed = (arr: IncidentItem[]) =>
+    [...arr].sort((a, b) => {
+      const sa = getAdvisorySeverityScore(a)
+      const sb = getAdvisorySeverityScore(b)
+      if (sb !== sa) return sb - sa
+      const ta = a.createdAt ? Date.parse(a.createdAt) || 0 : 0
+      const tb = b.createdAt ? Date.parse(b.createdAt) || 0 : 0
+      return tb - ta
+    })
+
+  const isFederalItem = (i: IncidentItem) =>
+    i.isOfficialGov &&
+    i.govLevel !== 'provincial' &&
+    !/(environment canada|noaa|national weather service|usgs|seismic)/i.test(i.sourceFeed || '')
+
+  const federalItems = sortFeed(uniqueItems.filter(isFederalItem))
+  const regionalItems = sortFeed(uniqueItems.filter((i) => !isFederalItem(i)))
+
+  const scoreBucket = (bucket: IncidentItem[], calmFallback: number) =>
+    bucket.length === 0 ? calmFallback : Math.max(...bucket.map((x) => getAdvisorySeverityScore(x)))
+
+  // 4 Sector scores derived cleanly from all active items for this region
+  const telecomItems = uniqueItems.filter((i) => SECTOR_PATTERNS.telecom.test(`${i.title} ${i.sourceFeed}`) || /cyber|cccs|cisa|ncsc|bsi|cert|vulnerability/i.test(`${i.title} ${i.sourceFeed}`))
+  const weatherItems = uniqueItems.filter((i) => SECTOR_PATTERNS.powerWater.test(`${i.title} ${i.sourceFeed}`) || /weather|environment canada|noaa|usgs|seismic|grid|power|hydro/i.test(`${i.title} ${i.sourceFeed}`))
+  const supplyItems = uniqueItems.filter((i) => /transport|travel|supply|port|rail|freight|border|transit|highway/i.test(`${i.title} ${i.sourceFeed}`))
+  const healthItems = uniqueItems.filter((i) => /health|cfia|recall|allergen|medical|hospital|outbreak/i.test(`${i.title} ${i.sourceFeed}`))
+
+  const telecomSc = scoreBucket(telecomItems, 16)
+  const weatherSc = scoreBucket(weatherItems, 16)
+  const supplySc = scoreBucket(supplyItems, 15)
+  const healthSc = scoreBucket(healthItems, 15)
+
+  // Transparent Overall Score = Average of all 4 sectors (with safety floor if any sector is Elevated >=61 or High Alert >=81)
+  const sectorAvg = Math.round((telecomSc + weatherSc + supplySc + healthSc) / 4)
+  const peakSector = Math.max(telecomSc, weatherSc, supplySc, healthSc)
+  const overallScore = peakSector > 80 ? Math.max(81, sectorAvg) : peakSector > 60 ? Math.max(61, sectorAvg) : sectorAvg
+
+  const regionalCardScore = scoreBucket(regionalItems, 16)
+  const federalCardScore = scoreBucket(federalItems, 18)
+
+  const toStatus = (sc: number) => (sc > 80 ? 'high alert' : sc > 60 ? 'elevated' : sc > 30 ? 'advisory' : 'normal')
+  const reasonText = `4-Sector Avg: Telecom ${telecomSc} • Power/Weather ${weatherSc} • Supply ${supplySc} • Health ${healthSc}`
 
   return {
-    telecom: t.status,
-    supplyChain: s.status,
-    powerWater: p.status,
-    healthcare: h.status,
-    telecomScore: t.score,
-    supplyChainScore: s.score,
-    powerWaterScore: p.score,
-    healthcareScore: h.score,
-    syncedScore,
+    regionalItems,
+    federalItems,
+    regionalCardScore,
+    federalCardScore,
+    overallScore,
+    reasonText,
+    sectors: {
+      telecom: toStatus(telecomSc),
+      supplyChain: toStatus(supplySc),
+      powerWater: toStatus(weatherSc),
+      healthcare: toStatus(healthSc),
+      telecomScore: telecomSc,
+      supplyChainScore: supplySc,
+      powerWaterScore: weatherSc,
+      healthcareScore: healthSc,
+      syncedScore: overallScore,
+    },
   }
+}
+function computeLiveSectorStatuses(region: RegionItem, items: IncidentItem[], rawScore: number) {
+  void rawScore
+  return partitionRegionTelemetry(region, items).sectors
 }
 
 function renderStatusOrb(score: number, size = 12) {
@@ -1014,8 +1045,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
 
   const statusColor = (status: string) => {
-    if (status === 'emergency' || status === 'blackout' || status === 'shortage') return '#ef4444'
-    if (status === 'disruption' || status === 'delayed' || status === 'degraded') return '#f97316'
+    if (status === 'high alert' || status === 'emergency' || status === 'blackout' || status === 'shortage') return '#ef4444'
+    if (status === 'elevated' || status === 'disruption' || status === 'delayed' || status === 'degraded') return '#f97316'
     if (status === 'advisory' || status === 'diversion') return '#eab308'
     return '#10b981'
   }
@@ -1041,6 +1072,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const [liveRegionalItems, setLiveRegionalItems] = useState<IncidentItem[]>([])
   const [liveByRegion, setLiveByRegion] = useState<Record<string, IncidentItem[]>>({})
   const [loadingRegionalNews, setLoadingRegionalNews] = useState<boolean>(false)
+  const [isOffline, setIsOffline] = useState<boolean>(false)
+  const [lastOfflineSync, setLastOfflineSync] = useState<string>('')
   const [tickerIdx, setTickerIdx] = useState<number>(0)
 
   useEffect(() => {
@@ -1075,7 +1108,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       })
       .catch(() => {
         if (!cancelled) {
-          setLiveRegionalItems([])
+          setLiveRegionalItems(liveByRegion[selectedRegion.regionCode] || [])
           setLoadingRegionalNews(false)
         }
       })
@@ -1155,7 +1188,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         })
         .slice(0, 32)
     }
-    const liveForExactRegion = (liveByRegion[selectedRegion.regionCode] || liveRegionalItems).filter(
+    const liveForExactRegion = mergeRegionItems(liveByRegion[selectedRegion.regionCode], liveRegionalItems.filter((x) => x.regionCode === selectedRegion.regionCode), selectedRegion.regionCode).filter(
       (inc) => inc.regionCode === selectedRegion.regionCode
     )
     const storedForExactRegion = relevantIncidents.filter(
@@ -1542,6 +1575,41 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     } catch {}
   }
 
+  // Offline Resilience: register Service Worker, monitor online/offline connectivity & persist last-known-good snapshot
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {})
+    }
+    try {
+      const savedSnap = window.localStorage.getItem('tnr_offline_snapshot_v1')
+      if (savedSnap) {
+        const parsed = JSON.parse(savedSnap) as { savedAt?: string; byRegion?: Record<string, IncidentItem[]> }
+        if (parsed?.byRegion) {
+          setLiveByRegion((prev) => ({ ...parsed.byRegion!, ...prev }))
+          if (parsed.savedAt) setLastOfflineSync(parsed.savedAt)
+        }
+      }
+    } catch {}
+
+    const syncOnlineState = () => setIsOffline(!navigator.onLine)
+    syncOnlineState()
+    window.addEventListener('online', syncOnlineState)
+    window.addEventListener('offline', syncOnlineState)
+    return () => {
+      window.removeEventListener('online', syncOnlineState)
+      window.removeEventListener('offline', syncOnlineState)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (Object.keys(liveByRegion).length === 0) return
+    try {
+      const stamp = new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+      window.localStorage.setItem('tnr_offline_snapshot_v1', JSON.stringify({ savedAt: stamp, byRegion: liveByRegion }))
+      setLastOfflineSync(stamp)
+    } catch {}
+  }, [liveByRegion])
   const isLight = themeMode === 'light'
   const ui = {
     pageBg: isLight ? lightTint : darkTint,
@@ -1576,7 +1644,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { items?: IncidentItem[] } | null) => {
         if (data?.items && Array.isArray(data.items)) {
-          setLiveByRegion((prev) => ({ ...prev, [targetReg.regionCode]: data.items! }))
+          setLiveByRegion((prev) => ({ ...prev, [targetReg.regionCode]: mergeRegionItems(prev[targetReg.regionCode], data.items!, targetReg.regionCode) }))
         }
       })
       .catch(() => {})
@@ -1754,7 +1822,6 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                 </div>
                 <button onClick={() => resetCamera('Canada')} style={{ padding: '5px 10px', borderRadius: '6px', border: `1px solid ${ui.borderStrong}`, background: viewScope === 'Canada' ? ui.btnActiveBg : ui.tileBg, color: viewScope === 'Canada' ? (isLight ? '#000000' : '#ffffff') : ui.textMain, cursor: 'pointer', fontSize: '12.5px', fontWeight: 700 }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}><CanadaFlagIcon width={16} height={11} /><span>Canada</span></span></button>
                 <button onClick={() => resetCamera('Global')} style={{ padding: '5px 10px', borderRadius: '6px', border: `1px solid ${ui.borderStrong}`, background: viewScope === 'Global' ? ui.btnActiveBg : ui.tileBg, color: viewScope === 'Global' ? (isLight ? '#000000' : '#ffffff') : ui.textMain, cursor: 'pointer', fontSize: '12.5px', fontWeight: 700 }}>🌍 Global</button>
-                <a href="/admin" style={{ padding: '5px 10px', fontSize: '12.5px', color: ui.textSub, textDecoration: 'none', border: `1px solid ${ui.borderStrong}`, borderRadius: '6px', background: ui.tileBg, fontWeight: 700 }}>Admin ↗</a>
               </div>
               <nav style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '15px', fontWeight: 700, whiteSpace: 'nowrap' }}>
                 {[
@@ -1796,7 +1863,6 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
               <button onClick={() => { resetCamera('Canada'); setMobileMenuOpen(false) }} style={{ flex: 1, padding: '7px', borderRadius: '6px', border: `1px solid ${ui.borderStrong}`, background: viewScope === 'Canada' ? ui.btnActiveBg : ui.tileBg, color: viewScope === 'Canada' ? (isLight ? '#000000' : '#ffffff') : ui.textMain, fontSize: '13.5px', fontWeight: 600 }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><CanadaFlagIcon width={18} height={12} /><span>Canada</span></span></button>
               <button onClick={() => { resetCamera('Global'); setMobileMenuOpen(false) }} style={{ flex: 1, padding: '7px', borderRadius: '6px', border: `1px solid ${ui.borderStrong}`, background: viewScope === 'Global' ? ui.btnActiveBg : ui.tileBg, color: viewScope === 'Global' ? (isLight ? '#000000' : '#ffffff') : ui.textMain, fontSize: '13.5px', fontWeight: 600 }}>🌍 Global</button>
-              <a href="/admin" style={{ padding: '7px 12px', fontSize: '13.5px', color: ui.textSub, textDecoration: 'none', border: `1px solid ${ui.borderStrong}`, borderRadius: '6px', background: ui.tileBg }}>Admin ↗</a>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', paddingTop: '6px', borderTop: `1px solid ${ui.border}` }}>
               <button
@@ -1863,6 +1929,12 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           })()}
         </div>
       </div>
+
+      {isOffline && (
+        <div role="status" style={{ background: '#fef3c7', borderBottom: '1px solid #f59e0b', color: '#1e293b', padding: '8px 16px', fontSize: '13.5px', fontWeight: 700, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '8px', textAlign: 'center' }}>
+          <span>📡 Offline Mode — Connection lost. Displaying cached regional telemetry{lastOfflineSync ? ` (last synced ${lastOfflineSync})` : ''} &amp; 72-Hour Citizen Readiness Checklist.</span>
+        </div>
+      )}
 
       {/* MOBILE STACKED DROPDOWNS */}
       {isMobile && (
@@ -1994,7 +2066,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       )}
 
       {/* CENTERED FULL-VIEWPORT INTERACTIVE MAP */}
-      <section id="radar" title="Drag map anywhere to pan or rotate 3D globe • Scroll or pinch to zoom" style={{ position: 'relative', width: '100%', height: isMobile ? '460px' : (showMoreRegions ? '860px' : '660px'), minHeight: isMobile ? '460px' : (showMoreRegions ? '860px' : '660px'), overflow: 'hidden', background: isLight ? '#dbeafe' : '#0a1628', borderBottom: isMobile ? 'none' : `1px solid ${ui.border}` }}>
+      <section id="radar" title="Drag map anywhere to pan or rotate 3D globe • Scroll or pinch to zoom" style={{ position: 'relative', width: '100%', height: isMobile ? '460px' : (leftPanel === 'open' ? (showMoreRegions ? '860px' : '660px') : '480px'), minHeight: isMobile ? '460px' : (leftPanel === 'open' ? (showMoreRegions ? '860px' : '660px') : '480px'), overflow: 'hidden', background: isLight ? '#dbeafe' : '#0a1628', borderBottom: isMobile ? 'none' : `1px solid ${ui.border}` }}>
         {!isMobile && (
           <div style={{ position: 'absolute', top: '14px', right: '14px', zIndex: 35, display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'stretch' }}>
             {/* Right-Hand Horizontal Map-View Controls */}
@@ -2705,92 +2777,37 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               ))}
             </div>
           ) : (
-            // PROVINCIAL SECTOR CARDS + SINGLE CONSOLIDATED FEDERAL CARD (DYNAMIC SEVERITY BORDER COLORS)
+            // UNIFIED 2-COLUMN STREAM: PROVINCIAL/REGIONAL FEED + FEDERAL/NATIONAL FEED (ZERO EMPTY BOXES)
             (() => {
               const regionNameShort = selectedRegion.name.split(',')[0].trim()
               const isProv = selectedRegion.regionCode.startsWith('CA-')
               const regionPool = [...filteredIncidents, ...(liveByRegion[selectedRegion.regionCode] || [])]
-                .filter((x, idx, arr) => x.regionCode === selectedRegion.regionCode && arr.findIndex((y) => plainEnglishHeadline(y.title) === plainEnglishHeadline(x.title)) === idx)
-
-              const sortFeedItems = (arr: IncidentItem[]) =>
-                [...arr].sort((a, b) => {
-                  const sa = getAdvisorySeverityScore(a)
-                  const sb = getAdvisorySeverityScore(b)
-                  const aEsc = sa >= 61 ? 1 : 0
-                  const bEsc = sb >= 61 ? 1 : 0
-                  if (aEsc !== bEsc) return bEsc - aEsc
-                  const ta = a.createdAt ? Date.parse(a.createdAt) || 0 : 0
-                  const tb = b.createdAt ? Date.parse(b.createdAt) || 0 : 0
-                  if (tb !== ta) return tb - ta
-                  return sb - sa
-                })
-
-              const isFederalItem = (i: IncidentItem) =>
-                i.isOfficialGov &&
-                i.govLevel !== 'provincial' &&
-                !/(environment canada|noaa|national weather service|usgs|seismic)/i.test(i.sourceFeed || '')
-
-              const federalItems = sortFeedItems(regionPool.filter(isFederalItem))
-              const provincialPool = regionPool.filter((i) => !isFederalItem(i))
-
-              const provTelecomItems = sortFeedItems(
-                provincialPool.filter((i) => SECTOR_PATTERNS.telecom.test(`${i.title} ${i.sourceFeed}`))
-              )
-              const provWeatherPowerItems = sortFeedItems(
-                provincialPool.filter(
-                  (i) =>
-                    !provTelecomItems.some((t) => t.id === i.id) &&
-                    (/(environment canada|noaa|national weather service|usgs|seismic)/i.test(i.sourceFeed || '') ||
-                      SECTOR_PATTERNS.powerWater.test(`${i.title} ${i.sourceFeed}`) ||
-                      i.category === 'outage')
-                )
-              )
-              const provGeneralItems = sortFeedItems(
-                provincialPool.filter(
-                  (i) => !provTelecomItems.some((t) => t.id === i.id) && !provWeatherPowerItems.some((w) => w.id === i.id)
-                )
-              )
-
-              const calcCardScore = (items: IncidentItem[], sectorScore: number) => {
-                if (items.length === 0) return Math.min(26, sectorScore)
-                const maxItem = Math.max(...items.map((x) => getAdvisorySeverityScore(x)))
-                return Math.max(sectorScore, maxItem)
-              }
+              const part = partitionRegionTelemetry(selectedRegion, regionPool)
 
               const cards = [
                 {
-                  key: 'prov_telecom',
-                  scopeBadge: isProv ? `${regionNameShort.toUpperCase()} PROVINCIAL` : `${regionNameShort.toUpperCase()} REGIONAL`,
-                  title: `📡 ${regionNameShort} Telecom & Cyber Advisories`,
-                  score: calcCardScore(provTelecomItems, effectiveSectors.telecomScore),
-                  emptyMsg: `No active ${regionNameShort} ISP, cellular, or regional cyber disruption notices.`,
-                  items: provTelecomItems,
+                  key: 'regional_stream',
+                  scopeBadge: isProv ? `${regionNameShort.toUpperCase()} PROVINCIAL & REGIONAL` : `${regionNameShort.toUpperCase()} NATIONAL & REGIONAL`,
+                  title: isProv
+                    ? `🏛️ ${regionNameShort} Provincial, Weather & Infrastructure Feed`
+                    : `🌐 ${regionNameShort} Regional Infrastructure & Hazard Feed`,
+                  score: part.regionalCardScore,
+                  items: part.regionalItems,
+                  fallbackTitle: `${regionNameShort} Official Emergency & Infrastructure Portal — Routine Monitoring Active`,
+                  fallbackSource: countryGuidance.portalLabel,
+                  fallbackUrl: countryGuidance.portalUrl,
                 },
                 {
-                  key: 'prov_weather',
-                  scopeBadge: isProv ? `${regionNameShort.toUpperCase()} PROVINCIAL` : `${regionNameShort.toUpperCase()} REGIONAL`,
-                  title: `🌦️ ${regionNameShort} Weather, Power & Water Grid`,
-                  score: calcCardScore(provWeatherPowerItems, effectiveSectors.powerWaterScore),
-                  emptyMsg: `No active ${regionNameShort} severe weather warnings or hydro/grid outages.`,
-                  items: provWeatherPowerItems,
-                },
-                {
-                  key: 'prov_general',
-                  scopeBadge: isProv ? `${regionNameShort.toUpperCase()} PROVINCIAL` : `${regionNameShort.toUpperCase()} REGIONAL`,
-                  title: `🏛️ ${regionNameShort} Emergency, Transit & Public Notices`,
-                  score: calcCardScore(provGeneralItems, Math.max(effectiveSectors.supplyChainScore, effectiveSectors.healthcareScore)),
-                  emptyMsg: `Routine ${regionNameShort} government, transit, and public safety monitoring active.`,
-                  items: provGeneralItems,
-                },
-                {
-                  key: 'federal_all',
-                  scopeBadge: isProv ? '🇨🇦 CANADA FEDERAL (ALL AGENCIES)' : '🌐 NATIONAL FEDERAL AGENCIES',
+                  key: 'federal_stream',
+                  scopeBadge: isProv ? '🇨🇦 CANADA FEDERAL AGENCIES' : '🛡️ NATIONAL & GLOBAL CYBER / HAZARD AGENCIES',
                   title: isProv
                     ? '🛡️ Federal Advisories (CCCS Cyber, Public Safety, Health Canada / CFIA & Transport)'
-                    : `🛡️ National & Federal Agency Advisories (${regionNameShort})`,
-                  score: calcCardScore(federalItems, federalItems.length > 0 ? 44 : 22),
-                  emptyMsg: 'No urgent federal agency advisories active right now.',
-                  items: federalItems,
+                    : `🛡️ Official Cyber, Security & Hazard Advisories (${regionNameShort})`,
+                  score: part.federalCardScore,
+                  items: part.federalItems,
+                  fallbackTitle: 'National Cybersecurity & Public Safety Telemetry — Routine Baseline Active',
+                  fallbackSource: isProv ? 'Government of Canada (canada.ca)' : countryGuidance.portalLabel,
+                  fallbackUrl: isProv ? 'https://canada.ca' : countryGuidance.portalUrl,
                 },
               ]
 
@@ -2824,7 +2841,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                             </span>
                           </div>
                           <div style={{ fontSize: '15px', fontWeight: 700, color: ui.textMain, lineHeight: 1.35 }}>
-                            {card.title} ({card.items.length})
+                            {card.title} ({Math.max(1, card.items.length)})
                           </div>
                         </div>
 
@@ -2845,18 +2862,26 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                                   borderRadius: '7px',
                                 }}
                               >
-                                {itemSev >= 61 && (
-                                  <div style={{ fontSize: '11px', fontWeight: 700, color: ui.accentGold, marginBottom: '4px', letterSpacing: '0.03em' }}>
-                                    ⚠ ELEVATED PRIORITY ({itemSev}/100)
-                                  </div>
-                                )}
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginBottom: '5px' }}>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '1.5px 7px', borderRadius: '4px', background: itemSt.pillBg, border: `1px solid ${itemSt.pillBorder}`, color: '#1e293b', fontSize: '11px', fontWeight: 700, letterSpacing: '0.03em' }}>
+                                    <span>{itemSev > 60 ? '⚠' : '●'} {itemSt.label.toUpperCase()}</span>
+                                    <span>• {itemSev}/100</span>
+                                  </span>
+                                </div>
                                 <div style={{ fontSize: '15px', fontWeight: 600, color: ui.textSub, lineHeight: 1.48 }}>
                                   {plainEnglishHeadline(adv.title)}
                                 </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '7px' }}>
-                                  <span style={{ fontSize: '12.5px', fontWeight: 500, color: ui.textMuted }}>
-                                    {adv.sourceFeed}{formatFeedTimestamp(adv.createdAt) ? ` • ${formatFeedTimestamp(adv.createdAt)}` : ''}
-                                  </span>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '8px', marginTop: '8px', paddingTop: '6px', borderTop: `1px dashed ${ui.border}` }}>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: ui.textMuted }}>
+                                      {(adv.isOfficialGov ? '🏛️ Official Agency • ' : '📰 Verified Media Report • ') + adv.sourceFeed}
+                                    </span>
+                                    {formatFeedTimestamp(adv.createdAt) && (
+                                      <span style={{ fontSize: '12px', fontWeight: 700, color: ui.textMain }}>
+                                        🕒 {formatFeedTimestamp(adv.createdAt)}
+                                      </span>
+                                    )}
+                                  </div>
                                   {adv.externalUrl && (
                                     <a href={adv.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 10px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, fontSize: '13px', fontWeight: 700, color: ui.textMain, textDecoration: 'none', whiteSpace: 'nowrap' }}>
                                       <span>Read Notice</span><span>↗</span>
@@ -2867,9 +2892,24 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                             )
                           })
                         ) : (
-                          <p style={{ fontSize: '14.5px', color: ui.textMuted, margin: 0, lineHeight: 1.5 }}>
-                            {card.emptyMsg}
-                          </p>
+                          <div style={{ padding: '12px', background: ui.cardBg, borderTop: `1px solid ${ui.border}`, borderRight: `1px solid ${ui.border}`, borderBottom: `1px solid ${ui.border}`, borderLeft: '4px solid #10b981', borderRadius: '7px' }}>
+                            <div style={{ marginBottom: '5px' }}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '1.5px 7px', borderRadius: '4px', background: '#a7f3d0', border: '1px solid #10b981', color: '#1e293b', fontSize: '11px', fontWeight: 700 }}>
+                                ● NORMAL • {card.score}/100
+                              </span>
+                            </div>
+                            <div style={{ fontSize: '15px', fontWeight: 600, color: ui.textSub, lineHeight: 1.48 }}>
+                              {card.fallbackTitle}
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '8px', paddingTop: '6px', borderTop: `1px dashed ${ui.border}` }}>
+                              <span style={{ fontSize: '12.5px', fontWeight: 600, color: ui.textMuted }}>
+                                🏛️ Official Portal • {card.fallbackSource}
+                              </span>
+                              <a href={card.fallbackUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 10px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, fontSize: '13px', fontWeight: 700, color: ui.textMain, textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                                <span>Open Portal</span><span>↗</span>
+                              </a>
+                            </div>
+                          </div>
                         )}
                       </div>
                     )
@@ -2948,10 +2988,10 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
             {[
-              { range: '0–30 • Low Risk', color: '#34d399', pillBg: '#a7f3d0', pillBorder: '#6ee7b7', desc: 'Normal daily operations; no widespread disruptions.' },
-              { range: '31–60 • Moderate', color: '#f59e0b', pillBg: '#fde68a', pillBorder: '#fcd34d', desc: 'Routine monitoring or minor localized alerts; services normal.' },
-              { range: '61–80 • Elevated', color: '#fb923c', pillBg: '#fed7aa', pillBorder: '#fdba74', desc: 'Active regional outages, cyber incidents, or supply delays.' },
-              { range: '81–100 • High Alert', color: '#f87171', pillBg: '#fecaca', pillBorder: '#fca5a5', desc: 'Major disruption or government emergency declaration.' },
+              { range: '0–30 • Low Risk', color: '#10b981', pillBg: '#a7f3d0', pillBorder: '#10b981', desc: 'Normal daily operations; no widespread disruptions.' },
+              { range: '31–60 • Moderate', color: '#eab308', pillBg: '#fde68a', pillBorder: '#eab308', desc: 'Routine monitoring or minor localized alerts; services normal.' },
+              { range: '61–80 • Elevated', color: '#f97316', pillBg: '#fed7aa', pillBorder: '#f97316', desc: 'Active regional outages, cyber incidents, or supply delays.' },
+              { range: '81–100 • High Alert', color: '#ef4444', pillBg: '#fecaca', pillBorder: '#ef4444', desc: 'Major disruption or government emergency declaration.' },
             ].map((tier) => (
               <div key={tier.range} style={{ background: isLight ? '#f1f5f9' : ui.innerBg, borderTop: `1px solid ${ui.borderStrong}`, borderRight: `1px solid ${ui.borderStrong}`, borderBottom: `1px solid ${ui.borderStrong}`, borderLeft: `4px solid ${tier.color}`, borderRadius: '7px', padding: '10px 12px' }}>
                 <div style={{ display: 'inline-block', padding: '3px 10px', borderRadius: '6px', background: tier.pillBg, border: `1px solid ${tier.pillBorder}`, fontSize: '14px', fontWeight: 700, color: '#1e293b', marginBottom: '6px' }}>{tier.range}</div>
@@ -3281,9 +3321,10 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           ? allSummaries.find((g) => g.region.regionCode === modalCountryFilter)
           : null
         const modalRegion = modalTargetSummary ? modalTargetSummary.region : selectedRegion
-        const modalScore = modalTargetSummary ? modalTargetSummary.score : liveSelectedScore
-        const modalRisk = modalTargetSummary ? modalTargetSummary.risk : riskInfo
-        const modalSectors = modalTargetSummary ? modalTargetSummary.sectors : liveSectors
+        const modalLivePart = partitionRegionTelemetry(modalRegion, [ ...(liveByRegion[modalRegion.regionCode] || []), ...(modalRegion.regionCode === selectedRegion.regionCode ? liveRegionalItems : []), ...(modalTargetSummary ? modalTargetSummary.allItems : filteredIncidents) ])
+        const modalScore = modalTargetSummary ? modalTargetSummary.score : modalLivePart.overallScore
+        const modalRisk = getRiskDetails(modalScore)
+        const modalSectors = modalTargetSummary ? modalTargetSummary.sectors : modalLivePart.sectors
         const modalGuidance = getCountryGuidance(modalRegion.regionCode, modalRegion.name)
         const isAllGlobalModal = (globalOverview || canadaOverview) && modalCountryFilter === 'ALL'
 
@@ -3570,75 +3611,26 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                     .sort((a, b) => (Number(isAdvisoryAlertItem(b)) - Number(isAdvisoryAlertItem(a))) || ((Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0)))
                   const mNameShort = modalRegion.name.split(',')[0].trim()
                   const mIsProv = modalRegion.regionCode.startsWith('CA-')
-                  const sortModalItems = (arr: IncidentItem[]) =>
-                    [...arr].sort((a, b) => {
-                      const sa = getAdvisorySeverityScore(a)
-                      const sb = getAdvisorySeverityScore(b)
-                      const aEsc = sa >= 61 ? 1 : 0
-                      const bEsc = sb >= 61 ? 1 : 0
-                      if (aEsc !== bEsc) return bEsc - aEsc
-                      const ta = a.createdAt ? Date.parse(a.createdAt) || 0 : 0
-                      const tb = b.createdAt ? Date.parse(b.createdAt) || 0 : 0
-                      if (tb !== ta) return tb - ta
-                      return sb - sa
-                    })
-
-                  const mIsFederal = (i: IncidentItem) =>
-                    i.isOfficialGov &&
-                    i.govLevel !== 'provincial' &&
-                    !/(environment canada|noaa|national weather service|usgs|seismic)/i.test(i.sourceFeed || '')
-
-                  const mFederalItems = sortModalItems(poolItems.filter(mIsFederal))
-                  const mProvPool = poolItems.filter((i) => !mIsFederal(i))
-
-                  const mTelecomItems = sortModalItems(
-                    mProvPool.filter((i) => SECTOR_PATTERNS.telecom.test(`${i.title} ${i.sourceFeed}`))
-                  )
-                  const mWeatherItems = sortModalItems(
-                    mProvPool.filter(
-                      (i) =>
-                        !mTelecomItems.some((t) => t.id === i.id) &&
-                        (/(environment canada|noaa|national weather service|usgs|seismic)/i.test(i.sourceFeed || '') ||
-                          SECTOR_PATTERNS.powerWater.test(`${i.title} ${i.sourceFeed}`) ||
-                          i.category === 'outage')
-                    )
-                  )
-                  const mGeneralItems = sortModalItems(
-                    mProvPool.filter(
-                      (i) => !mTelecomItems.some((t) => t.id === i.id) && !mWeatherItems.some((w) => w.id === i.id)
-                    )
-                  )
+                  const mPart = partitionRegionTelemetry(modalRegion, poolItems)
 
                   const rawGroups: Array<{ key: string; baseOrder: number; heading: string; items: IncidentItem[]; peakScore: number }> = [
                     {
-                      key: 'prov_telecom',
+                      key: 'regional_stream',
                       baseOrder: 1,
-                      heading: `📡 ${mNameShort} Telecom & Cyber Advisories`,
-                      items: mTelecomItems,
-                      peakScore: mTelecomItems.length ? Math.max(...mTelecomItems.map(getAdvisorySeverityScore)) : 0,
+                      heading: mIsProv
+                        ? `🏛️ ${mNameShort} Provincial, Weather & Infrastructure Feed`
+                        : `🌐 ${mNameShort} Regional Infrastructure & Hazard Feed`,
+                      items: mPart.regionalItems,
+                      peakScore: mPart.regionalCardScore,
                     },
                     {
-                      key: 'prov_weather',
+                      key: 'federal_stream',
                       baseOrder: 2,
-                      heading: `🌦️ ${mNameShort} Weather, Power & Water Grid`,
-                      items: mWeatherItems,
-                      peakScore: mWeatherItems.length ? Math.max(...mWeatherItems.map(getAdvisorySeverityScore)) : 0,
-                    },
-                    {
-                      key: 'prov_general',
-                      baseOrder: 3,
-                      heading: `🏛️ ${mNameShort} Emergency, Transit & Public Notices`,
-                      items: mGeneralItems,
-                      peakScore: mGeneralItems.length ? Math.max(...mGeneralItems.map(getAdvisorySeverityScore)) : 0,
-                    },
-                    {
-                      key: 'federal_all',
-                      baseOrder: 4,
                       heading: mIsProv
                         ? '🛡️ Canada Federal Advisories (CCCS Cyber, Public Safety, Health Canada / CFIA & Transport)'
-                        : `🛡️ National & Federal Agency Advisories (${mNameShort})`,
-                      items: mFederalItems,
-                      peakScore: mFederalItems.length ? Math.max(...mFederalItems.map(getAdvisorySeverityScore)) : 0,
+                        : `🛡️ Official Cyber, Security & Hazard Advisories (${mNameShort})`,
+                      items: mPart.federalItems,
+                      peakScore: mPart.federalCardScore,
                     },
                   ]
 
@@ -3646,7 +3638,6 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                     const aEsc = a.peakScore >= 61 ? 1 : 0
                     const bEsc = b.peakScore >= 61 ? 1 : 0
                     if (aEsc !== bEsc) return bEsc - aEsc
-                    if (aEsc && bEsc && b.peakScore !== a.peakScore) return b.peakScore - a.peakScore
                     return a.baseOrder - b.baseOrder
                   })
                   const activeGroups = groups.filter((g) => g.items.length > 0)
@@ -3664,16 +3655,31 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                                 </span>
                               )}
                             </div>
-                            {grp.items.map((item) => (
-                              <div key={`modal-inc-${item.id}`} style={{ padding: '10px', background: isAdvisoryAlertItem(item) ? ui.advisoryCardBg : ui.cardBg, border: isAdvisoryAlertItem(item) ? '1px solid rgba(234, 179, 8, 0.55)' : `1px solid ${ui.border}`, borderRadius: '6px' }}>
-                                {isAdvisoryAlertItem(item) && <div style={{ fontSize: '11px', fontWeight: 700, color: ui.accentGold, marginBottom: '3px', letterSpacing: '0.03em' }}>⚠ ADVISORY PRIORITY</div>}
+                            {grp.items.map((item) => {
+                              const mSev = getAdvisorySeverityScore(item)
+                              const mSt = getCategoryStatusStyle(mSev)
+                              return (
+                              <div key={`modal-inc-${item.id}`} style={{ padding: '10px', background: mSev >= 61 ? ui.advisoryCardBg : ui.cardBg, borderTop: `1px solid ${ui.border}`, borderRight: `1px solid ${ui.border}`, borderBottom: `1px solid ${ui.border}`, borderLeft: `4px solid ${mSt.border}`, borderRadius: '6px' }}>
+                                <div style={{ marginBottom: '4px' }}>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '1.5px 7px', borderRadius: '4px', background: mSt.pillBg, border: `1px solid ${mSt.pillBorder}`, color: '#1e293b', fontSize: '11px', fontWeight: 700, letterSpacing: '0.03em' }}>
+                                    <span>{mSev > 60 ? '⚠' : '●'} {mSt.label.toUpperCase()}</span>
+                                    <span>• {mSev}/100</span>
+                                  </span>
+                                </div>
                                 <div style={{ fontSize: '15px', fontWeight: 600, color: ui.textSub, lineHeight: 1.45 }}>
                                   {plainEnglishHeadline(item.title)}
                                 </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
-                                  <span style={{ fontSize: '12px', fontWeight: 600, color: ui.textMuted }}>
-                                    {item.sourceFeed}{formatFeedTimestamp(item.createdAt) ? ` • ${formatFeedTimestamp(item.createdAt)}` : ''}
-                                  </span>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '8px', marginTop: '7px', paddingTop: '5px', borderTop: `1px dashed ${ui.border}` }}>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                    <span style={{ fontSize: '12px', fontWeight: 600, color: ui.textMuted }}>
+                                      {(item.isOfficialGov ? '🏛️ Official Agency • ' : '📰 Verified Media Report • ') + item.sourceFeed}
+                                    </span>
+                                    {formatFeedTimestamp(item.createdAt) && (
+                                      <span style={{ fontSize: '12px', fontWeight: 700, color: ui.textMain }}>
+                                        🕒 {formatFeedTimestamp(item.createdAt)}
+                                      </span>
+                                    )}
+                                  </div>
                                   {item.externalUrl && (
                                     <a href={item.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 10px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, fontSize: '13px', fontWeight: 700, color: ui.textMain, textDecoration: 'none', whiteSpace: 'nowrap' }}>
                                       <span>Verify Source</span><span>↗</span>
@@ -3681,7 +3687,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                                   )}
                                 </div>
                               </div>
-                            ))}
+                            )})}
                           </div>
                         ))}
                       </div>

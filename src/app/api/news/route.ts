@@ -337,7 +337,7 @@ async function __computeNewsResponse(req: Request) {
             regionCode,
             sourceFeed: feed.name,
             externalUrl: item.link,
-            isOfficialGov: true,
+            isOfficialGov: !/(wire|npr|bbc|dw germany|nhk|france 24|abc australia|rnz|telecom & isp monitor)/i.test(feed.name) && !feed.url.includes('google.com'),
             govLevel: feed.govLevel,
             createdAt: item.pubDate || '',
           })
