@@ -164,6 +164,43 @@ const SECTOR_PATTERNS = {
   healthcare: /(health advisory|hospital outage|health records|medical recall|food recall|public health|outbreak|clinic closure|cfia)/i,
 }
 
+function getCategoryStatusStyle(score: number) {
+  if (score > 80) return { label: 'High Alert', border: '#f87171', pillBg: '#fecaca', pillBorder: '#fca5a5' }
+  if (score > 60) return { label: 'Elevated', border: '#fb923c', pillBg: '#fed7aa', pillBorder: '#fdba74' }
+  if (score > 30) return { label: 'Advisory', border: '#f59e0b', pillBg: '#fde68a', pillBorder: '#fcd34d' }
+  return { label: 'Normal', border: '#34d399', pillBg: '#a7f3d0', pillBorder: '#6ee7b7' }
+}
+
+function getAdvisorySeverityScore(item: IncidentItem): number {
+  const txt = `${item.title || ''} ${item.sourceFeed || ''}`.toLowerCase()
+  let score = item.isOfficialGov ? 32 : 24
+
+  // High Alert (81-100): Active emergencies, evacuations, blackouts, critical cyberattacks
+  if (/(state of emergency|emergency declared|evacuation order|tornado warning|hurricane warning|tsunami|major outage|widespread outage|blackout|grid failure|emergency services outage|ransomware attack|cyberattack|critical infrastructure attack)/i.test(txt)) {
+    score = 88
+  }
+  // Elevated Risk (61-80): Severe weather warnings, active vulnerabilities/exploits, service disruptions
+  else if (/(severe thunderstorm warning|freezing rain warning|blizzard warning|winter storm warning|flood warning|extreme cold warning|heat warning|special weather statement|avalanche warning|power outage|network outage|telecom outage|internet outage|service disruption|zero-day|actively exploited|critical vulnerability|data breach)/i.test(txt)) {
+    score = 68
+  }
+  // Moderate Risk (35-60): Routine advisories, watches, recalls, software security updates
+  else if (/(advisory|watch|warning|alert|recall|undeclared|allergen|vulnerability|security update|patch|maintenance|delay|closure)/i.test(txt)) {
+    score = 44
+  }
+
+  // Deterministic recency tie-breaker (+0 to +8 points for fresher reports within 48h)
+  if (item.createdAt) {
+    const ms = Date.parse(item.createdAt)
+    if (!Number.isNaN(ms)) {
+      const ageHours = Math.max(0, (Date.now() - ms) / 3600000)
+      if (ageHours <= 6) score += 8
+      else if (ageHours <= 24) score += 5
+      else if (ageHours <= 48) score += 2
+    }
+  }
+  return Math.min(96, score)
+}
+
 function isAdvisoryAlertItem(item: IncidentItem): boolean {
   if (item.createdAt) {
     const ms = Date.parse(item.createdAt)
@@ -218,9 +255,8 @@ function computeLiveSectorStatuses(region: RegionItem, items: IncidentItem[], ra
       return { status: 'disruption', score: Math.min(92, 82 + matching.length * 2) }
     }
     if (matching.length > 0) {
-      const sc = isRoutineRecallOnly
-        ? Math.min(48, 36 + matching.length * 3)
-        : Math.max(38, Math.min(58, 38 + Math.min(3, matching.length) * 5))
+      const peakItemSc = Math.max(...matching.map((m) => getAdvisorySeverityScore(m)))
+      const sc = isRoutineRecallOnly ? Math.min(48, peakItemSc) : Math.max(38, Math.min(78, peakItemSc))
       return { status: 'advisory', score: sc }
     }
     return { status: 'normal', score: Math.max(14, calmBase - offset) }
@@ -1117,9 +1153,9 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           seenGlobal.add(k)
           return true
         })
-        .slice(0, 18)
+        .slice(0, 32)
     }
-    const liveForExactRegion = liveRegionalItems.filter(
+    const liveForExactRegion = (liveByRegion[selectedRegion.regionCode] || liveRegionalItems).filter(
       (inc) => inc.regionCode === selectedRegion.regionCode
     )
     const storedForExactRegion = relevantIncidents.filter(
@@ -2669,101 +2705,175 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               ))}
             </div>
           ) : (
-            // CATEGORIZED OFFICIAL ADVISORIES (MATCHING POP-UP STRUCTURE)
+            // PROVINCIAL SECTOR CARDS + SINGLE CONSOLIDATED FEDERAL CARD (DYNAMIC SEVERITY BORDER COLORS)
             (() => {
+              const regionNameShort = selectedRegion.name.split(',')[0].trim()
+              const isProv = selectedRegion.regionCode.startsWith('CA-')
               const regionPool = [...filteredIncidents, ...(liveByRegion[selectedRegion.regionCode] || [])]
                 .filter((x, idx, arr) => x.regionCode === selectedRegion.regionCode && arr.findIndex((y) => plainEnglishHeadline(y.title) === plainEnglishHeadline(x.title)) === idx)
-                .sort((a, b) => (Number(isAdvisoryAlertItem(b)) - Number(isAdvisoryAlertItem(a))) || ((Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0)))
 
-              const isHealthOrSupply = (i: IncidentItem) =>
-                i.category === 'health_supply' ||
-                i.category === 'supply_chain' ||
-                /(health canada|cfia|recall|allergen|undeclared|food|medical|transport|travel|supply|port|rail|freight)/i.test(`${i.sourceFeed || ''} ${i.title || ''}`)
+              const sortFeedItems = (arr: IncidentItem[]) =>
+                [...arr].sort((a, b) => {
+                  const sa = getAdvisorySeverityScore(a)
+                  const sb = getAdvisorySeverityScore(b)
+                  const aEsc = sa >= 61 ? 1 : 0
+                  const bEsc = sb >= 61 ? 1 : 0
+                  if (aEsc !== bEsc) return bEsc - aEsc
+                  const ta = a.createdAt ? Date.parse(a.createdAt) || 0 : 0
+                  const tb = b.createdAt ? Date.parse(b.createdAt) || 0 : 0
+                  if (tb !== ta) return tb - ta
+                  return sb - sa
+                })
 
-              const weatherTelecomItems = regionPool.filter(
-                (i) => !isHealthOrSupply(i) && (SECTOR_PATTERNS.powerWater.test(`${i.title} ${i.sourceFeed}`) || SECTOR_PATTERNS.telecom.test(`${i.title} ${i.sourceFeed}`) || i.category === 'outage')
+              const isFederalItem = (i: IncidentItem) =>
+                i.isOfficialGov &&
+                i.govLevel !== 'provincial' &&
+                !/(environment canada|noaa|national weather service|usgs|seismic)/i.test(i.sourceFeed || '')
+
+              const federalItems = sortFeedItems(regionPool.filter(isFederalItem))
+              const provincialPool = regionPool.filter((i) => !isFederalItem(i))
+
+              const provTelecomItems = sortFeedItems(
+                provincialPool.filter((i) => SECTOR_PATTERNS.telecom.test(`${i.title} ${i.sourceFeed}`))
               )
-              const weatherTelecomIds = new Set(weatherTelecomItems.map((x) => x.id))
+              const provWeatherPowerItems = sortFeedItems(
+                provincialPool.filter(
+                  (i) =>
+                    !provTelecomItems.some((t) => t.id === i.id) &&
+                    (/(environment canada|noaa|national weather service|usgs|seismic)/i.test(i.sourceFeed || '') ||
+                      SECTOR_PATTERNS.powerWater.test(`${i.title} ${i.sourceFeed}`) ||
+                      i.category === 'outage')
+                )
+              )
+              const provGeneralItems = sortFeedItems(
+                provincialPool.filter(
+                  (i) => !provTelecomItems.some((t) => t.id === i.id) && !provWeatherPowerItems.some((w) => w.id === i.id)
+                )
+              )
 
-              const cats = [
+              const calcCardScore = (items: IncidentItem[], sectorScore: number) => {
+                if (items.length === 0) return Math.min(26, sectorScore)
+                const maxItem = Math.max(...items.map((x) => getAdvisorySeverityScore(x)))
+                return Math.max(sectorScore, maxItem)
+              }
+
+              const cards = [
                 {
-                  key: 'cyber',
-                  title: '🛡️ Cybersecurity & Federal Advisories',
-                  borderAccent: '#34d399',
-                  emptyMsg: 'No urgent federal cyber or national security warnings active right now.',
-                  items: regionPool.filter((i) => i.isOfficialGov && i.govLevel !== 'provincial' && !isHealthOrSupply(i) && !weatherTelecomIds.has(i.id)),
+                  key: 'prov_telecom',
+                  scopeBadge: isProv ? `${regionNameShort.toUpperCase()} PROVINCIAL` : `${regionNameShort.toUpperCase()} REGIONAL`,
+                  title: `📡 ${regionNameShort} Telecom & Cyber Advisories`,
+                  score: calcCardScore(provTelecomItems, effectiveSectors.telecomScore),
+                  emptyMsg: `No active ${regionNameShort} ISP, cellular, or regional cyber disruption notices.`,
+                  items: provTelecomItems,
                 },
                 {
-                  key: 'weather_grid',
-                  title: '🌦️ Weather, Power & Telecom Advisories',
-                  borderAccent: '#f59e0b',
-                  emptyMsg: `No urgent severe weather, power, or telecom disruptions active for ${selectedRegion.name}.`,
-                  items: weatherTelecomItems,
+                  key: 'prov_weather',
+                  scopeBadge: isProv ? `${regionNameShort.toUpperCase()} PROVINCIAL` : `${regionNameShort.toUpperCase()} REGIONAL`,
+                  title: `🌦️ ${regionNameShort} Weather, Power & Water Grid`,
+                  score: calcCardScore(provWeatherPowerItems, effectiveSectors.powerWaterScore),
+                  emptyMsg: `No active ${regionNameShort} severe weather warnings or hydro/grid outages.`,
+                  items: provWeatherPowerItems,
                 },
                 {
-                  key: 'health_supply',
-                  title: '🏥 Health, Recalls & Supply Chain',
-                  borderAccent: '#fb923c',
-                  emptyMsg: 'No active health, CFIA recall, or supply-chain disruption alerts for this region.',
-                  items: regionPool.filter((i) => isHealthOrSupply(i)),
+                  key: 'prov_general',
+                  scopeBadge: isProv ? `${regionNameShort.toUpperCase()} PROVINCIAL` : `${regionNameShort.toUpperCase()} REGIONAL`,
+                  title: `🏛️ ${regionNameShort} Emergency, Transit & Public Notices`,
+                  score: calcCardScore(provGeneralItems, Math.max(effectiveSectors.supplyChainScore, effectiveSectors.healthcareScore)),
+                  emptyMsg: `Routine ${regionNameShort} government, transit, and public safety monitoring active.`,
+                  items: provGeneralItems,
                 },
                 {
-                  key: 'provincial_bulletins',
-                  title: '🏛️ Provincial & Regional Emergency Notices',
-                  borderAccent: '#38bdf8',
-                  emptyMsg: `Routine provincial and municipal emergency monitoring active for ${selectedRegion.name}.`,
-                  items: regionPool.filter((i) => (i.govLevel === 'provincial' || !i.isOfficialGov) && !isHealthOrSupply(i) && !weatherTelecomIds.has(i.id)),
+                  key: 'federal_all',
+                  scopeBadge: isProv ? '🇨🇦 CANADA FEDERAL (ALL AGENCIES)' : '🌐 NATIONAL FEDERAL AGENCIES',
+                  title: isProv
+                    ? '🛡️ Federal Advisories (CCCS Cyber, Public Safety, Health Canada / CFIA & Transport)'
+                    : `🛡️ National & Federal Agency Advisories (${regionNameShort})`,
+                  score: calcCardScore(federalItems, federalItems.length > 0 ? 44 : 22),
+                  emptyMsg: 'No urgent federal agency advisories active right now.',
+                  items: federalItems,
                 },
               ]
 
               return (
                 <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, 1fr)', gap: '16px' }}>
-                  {cats.map((cat) => (
-                    <div key={`min-cat-${cat.key}`} style={{ background: ui.innerBg, borderTop: `1px solid ${ui.border}`, borderRight: `1px solid ${ui.border}`, borderBottom: `1px solid ${ui.border}`, borderLeft: `4px solid ${cat.borderAccent}`, borderRadius: '10px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                      <div style={{ fontSize: '15px', fontWeight: 700, color: ui.textMain, borderBottom: `1px solid ${ui.border}`, paddingBottom: '8px' }}>
-                        {cat.title} ({cat.items.length})
-                      </div>
-                      {cat.items.length > 0 ? (
-                        cat.items.slice(0, 4).map((adv) => (
-                          <div
-                            key={`min-item-${adv.id}`}
-                            style={{
-                              padding: '10px 12px',
-                              background: isAdvisoryAlertItem(adv) ? ui.advisoryCardBg : ui.cardBg,
-                              borderTop: `1px solid ${ui.border}`,
-                              borderRight: `1px solid ${ui.border}`,
-                              borderBottom: `1px solid ${ui.border}`,
-                              borderLeft: `4px solid ${isAdvisoryAlertItem(adv) ? '#fef9c3' : cat.borderAccent}`,
-                              borderRadius: '7px',
-                            }}
-                          >
-                            {isAdvisoryAlertItem(adv) && (
-                              <div style={{ fontSize: '11px', fontWeight: 700, color: ui.accentGold, marginBottom: '4px', letterSpacing: '0.03em' }}>
-                                ⚠ ADVISORY PRIORITY
-                              </div>
-                            )}
-                            <div style={{ fontSize: '15px', fontWeight: 600, color: ui.textSub, lineHeight: 1.48 }}>
-                              {plainEnglishHeadline(adv.title)}
-                            </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '7px' }}>
-                              <span style={{ fontSize: '12.5px', fontWeight: 500, color: ui.textMuted }}>
-                                {adv.sourceFeed}{formatFeedTimestamp(adv.createdAt) ? ` • ${formatFeedTimestamp(adv.createdAt)}` : ''}
-                              </span>
-                              {adv.externalUrl && (
-                                <a href={adv.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 10px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, fontSize: '13px', fontWeight: 700, color: ui.textMain, textDecoration: 'none', whiteSpace: 'nowrap' }}>
-                                  <span>Read Notice</span><span>↗</span>
-                                </a>
-                              )}
-                            </div>
+                  {cards.map((card) => {
+                    const st = getCategoryStatusStyle(card.score)
+                    return (
+                      <div
+                        key={`min-cat-${card.key}`}
+                        style={{
+                          background: ui.innerBg,
+                          borderTop: `1px solid ${ui.border}`,
+                          borderRight: `1px solid ${ui.border}`,
+                          borderBottom: `1px solid ${ui.border}`,
+                          borderLeft: `5px solid ${st.border}`,
+                          borderRadius: '10px',
+                          padding: '16px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '10px',
+                        }}
+                      >
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', borderBottom: `1px solid ${ui.border}`, paddingBottom: '8px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                            <span style={{ fontSize: '11px', fontWeight: 700, color: ui.textMuted, letterSpacing: '0.05em' }}>
+                              {card.scopeBadge}
+                            </span>
+                            <span style={{ padding: '2px 8px', borderRadius: '5px', background: st.pillBg, border: `1px solid ${st.pillBorder}`, color: '#1e293b', fontSize: '12px', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                              {st.label} • {card.score}/100
+                            </span>
                           </div>
-                        ))
-                      ) : (
-                        <p style={{ fontSize: '14.5px', color: ui.textMuted, margin: 0, lineHeight: 1.5 }}>
-                          {cat.emptyMsg}
-                        </p>
-                      )}
-                    </div>
-                  ))}
+                          <div style={{ fontSize: '15px', fontWeight: 700, color: ui.textMain, lineHeight: 1.35 }}>
+                            {card.title} ({card.items.length})
+                          </div>
+                        </div>
+
+                        {card.items.length > 0 ? (
+                          card.items.slice(0, 6).map((adv) => {
+                            const itemSev = getAdvisorySeverityScore(adv)
+                            const itemSt = getCategoryStatusStyle(itemSev)
+                            return (
+                              <div
+                                key={`min-item-${adv.id}`}
+                                style={{
+                                  padding: '10px 12px',
+                                  background: itemSev >= 61 ? ui.advisoryCardBg : ui.cardBg,
+                                  borderTop: `1px solid ${ui.border}`,
+                                  borderRight: `1px solid ${ui.border}`,
+                                  borderBottom: `1px solid ${ui.border}`,
+                                  borderLeft: `4px solid ${itemSt.border}`,
+                                  borderRadius: '7px',
+                                }}
+                              >
+                                {itemSev >= 61 && (
+                                  <div style={{ fontSize: '11px', fontWeight: 700, color: ui.accentGold, marginBottom: '4px', letterSpacing: '0.03em' }}>
+                                    ⚠ ELEVATED PRIORITY ({itemSev}/100)
+                                  </div>
+                                )}
+                                <div style={{ fontSize: '15px', fontWeight: 600, color: ui.textSub, lineHeight: 1.48 }}>
+                                  {plainEnglishHeadline(adv.title)}
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '7px' }}>
+                                  <span style={{ fontSize: '12.5px', fontWeight: 500, color: ui.textMuted }}>
+                                    {adv.sourceFeed}{formatFeedTimestamp(adv.createdAt) ? ` • ${formatFeedTimestamp(adv.createdAt)}` : ''}
+                                  </span>
+                                  {adv.externalUrl && (
+                                    <a href={adv.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 10px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, fontSize: '13px', fontWeight: 700, color: ui.textMain, textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                                      <span>Read Notice</span><span>↗</span>
+                                    </a>
+                                  )}
+                                </div>
+                              </div>
+                            )
+                          })
+                        ) : (
+                          <p style={{ fontSize: '14.5px', color: ui.textMuted, margin: 0, lineHeight: 1.5 }}>
+                            {card.emptyMsg}
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })}
                 </div>
               )
             })()
@@ -3450,33 +3560,95 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                     ))}
                   </div>
                 ) : (() => {
-                  const poolItems = (modalTargetSummary ? modalTargetSummary.allItems : filteredIncidents)
-                    .filter((x) => x.regionCode === modalRegion.regionCode)
+                  const rawModalPool = [
+                    ...(liveByRegion[modalRegion.regionCode] || []),
+                    ...(modalRegion.regionCode === selectedRegion.regionCode ? liveRegionalItems : []),
+                    ...(modalTargetSummary ? modalTargetSummary.allItems : filteredIncidents),
+                  ]
+                  const poolItems = rawModalPool
+                    .filter((x, idx, arr) => x.regionCode === modalRegion.regionCode && arr.findIndex((y) => plainEnglishHeadline(y.title) === plainEnglishHeadline(x.title)) === idx)
                     .sort((a, b) => (Number(isAdvisoryAlertItem(b)) - Number(isAdvisoryAlertItem(a))) || ((Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0)))
+                  const mNameShort = modalRegion.name.split(',')[0].trim()
+                  const mIsProv = modalRegion.regionCode.startsWith('CA-')
+                  const sortModalItems = (arr: IncidentItem[]) =>
+                    [...arr].sort((a, b) => {
+                      const sa = getAdvisorySeverityScore(a)
+                      const sb = getAdvisorySeverityScore(b)
+                      const aEsc = sa >= 61 ? 1 : 0
+                      const bEsc = sb >= 61 ? 1 : 0
+                      if (aEsc !== bEsc) return bEsc - aEsc
+                      const ta = a.createdAt ? Date.parse(a.createdAt) || 0 : 0
+                      const tb = b.createdAt ? Date.parse(b.createdAt) || 0 : 0
+                      if (tb !== ta) return tb - ta
+                      return sb - sa
+                    })
 
-                  const groups: Array<{ key: string; heading: string; items: IncidentItem[] }> = [
+                  const mIsFederal = (i: IncidentItem) =>
+                    i.isOfficialGov &&
+                    i.govLevel !== 'provincial' &&
+                    !/(environment canada|noaa|national weather service|usgs|seismic)/i.test(i.sourceFeed || '')
+
+                  const mFederalItems = sortModalItems(poolItems.filter(mIsFederal))
+                  const mProvPool = poolItems.filter((i) => !mIsFederal(i))
+
+                  const mTelecomItems = sortModalItems(
+                    mProvPool.filter((i) => SECTOR_PATTERNS.telecom.test(`${i.title} ${i.sourceFeed}`))
+                  )
+                  const mWeatherItems = sortModalItems(
+                    mProvPool.filter(
+                      (i) =>
+                        !mTelecomItems.some((t) => t.id === i.id) &&
+                        (/(environment canada|noaa|national weather service|usgs|seismic)/i.test(i.sourceFeed || '') ||
+                          SECTOR_PATTERNS.powerWater.test(`${i.title} ${i.sourceFeed}`) ||
+                          i.category === 'outage')
+                    )
+                  )
+                  const mGeneralItems = sortModalItems(
+                    mProvPool.filter(
+                      (i) => !mTelecomItems.some((t) => t.id === i.id) && !mWeatherItems.some((w) => w.id === i.id)
+                    )
+                  )
+
+                  const rawGroups: Array<{ key: string; baseOrder: number; heading: string; items: IncidentItem[]; peakScore: number }> = [
                     {
-                      key: 'cyber',
-                      heading: '🛡️ Cybersecurity & Federal Advisories',
-                      items: poolItems.filter((i) => i.isOfficialGov && i.govLevel !== 'provincial' && i.category !== 'supply_chain' && i.category !== 'health_supply'),
+                      key: 'prov_telecom',
+                      baseOrder: 1,
+                      heading: `📡 ${mNameShort} Telecom & Cyber Advisories`,
+                      items: mTelecomItems,
+                      peakScore: mTelecomItems.length ? Math.max(...mTelecomItems.map(getAdvisorySeverityScore)) : 0,
                     },
                     {
-                      key: 'weather_grid',
-                      heading: '🌦️ Weather, Power & Telecom Advisories',
-                      items: poolItems.filter((i) => i.govLevel === 'provincial' || i.category === 'outage'),
+                      key: 'prov_weather',
+                      baseOrder: 2,
+                      heading: `🌦️ ${mNameShort} Weather, Power & Water Grid`,
+                      items: mWeatherItems,
+                      peakScore: mWeatherItems.length ? Math.max(...mWeatherItems.map(getAdvisorySeverityScore)) : 0,
                     },
                     {
-                      key: 'health_supply',
-                      heading: '🏥 Health, Recalls & Supply Chain',
-                      items: poolItems.filter((i) => i.category === 'supply_chain' || i.category === 'health_supply'),
+                      key: 'prov_general',
+                      baseOrder: 3,
+                      heading: `🏛️ ${mNameShort} Emergency, Transit & Public Notices`,
+                      items: mGeneralItems,
+                      peakScore: mGeneralItems.length ? Math.max(...mGeneralItems.map(getAdvisorySeverityScore)) : 0,
+                    },
+                    {
+                      key: 'federal_all',
+                      baseOrder: 4,
+                      heading: mIsProv
+                        ? '🛡️ Canada Federal Advisories (CCCS Cyber, Public Safety, Health Canada / CFIA & Transport)'
+                        : `🛡️ National & Federal Agency Advisories (${mNameShort})`,
+                      items: mFederalItems,
+                      peakScore: mFederalItems.length ? Math.max(...mFederalItems.map(getAdvisorySeverityScore)) : 0,
                     },
                   ]
-                  // Include any remaining items in a general category so zero relevant items are dropped
-                  const usedIds = new Set(groups.flatMap((g) => g.items.map((x) => x.id)))
-                  const remaining = poolItems.filter((i) => !usedIds.has(i.id))
-                  if (remaining.length > 0) {
-                    groups.push({ key: 'general', heading: '📋 Official Agency & Regional Bulletins', items: remaining })
-                  }
+
+                  const groups = [...rawGroups].sort((a, b) => {
+                    const aEsc = a.peakScore >= 61 ? 1 : 0
+                    const bEsc = b.peakScore >= 61 ? 1 : 0
+                    if (aEsc !== bEsc) return bEsc - aEsc
+                    if (aEsc && bEsc && b.peakScore !== a.peakScore) return b.peakScore - a.peakScore
+                    return a.baseOrder - b.baseOrder
+                  })
                   const activeGroups = groups.filter((g) => g.items.length > 0)
 
                   if (activeGroups.length > 0) {
@@ -3484,8 +3656,13 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                         {activeGroups.map((grp) => (
                           <div key={grp.key} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                            <div style={{ fontSize: '14px', fontWeight: 700, color: ui.textMain, paddingBottom: '4px', borderBottom: `1px solid ${ui.border}` }}>
-                              {grp.heading} ({grp.items.length})
+                            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: '14px', fontWeight: 700, color: ui.textMain, paddingBottom: '4px', borderBottom: `1px solid ${ui.border}` }}>
+                              <span>{grp.heading} ({grp.items.length})</span>
+                              {grp.peakScore >= 61 && (
+                                <span style={{ padding: '2px 8px', borderRadius: '5px', background: grp.peakScore > 80 ? '#fecaca' : '#fed7aa', border: `1px solid ${grp.peakScore > 80 ? '#f87171' : '#fb923c'}`, color: '#1e293b', fontSize: '11.5px', fontWeight: 700 }}>
+                                  {grp.peakScore > 80 ? '🔴 PRIMARY HIGH-ALERT DRIVER' : '🟠 PRIMARY ELEVATED-RISK DRIVER'}
+                                </span>
+                              )}
                             </div>
                             {grp.items.map((item) => (
                               <div key={`modal-inc-${item.id}`} style={{ padding: '10px', background: isAdvisoryAlertItem(item) ? ui.advisoryCardBg : ui.cardBg, border: isAdvisoryAlertItem(item) ? '1px solid rgba(234, 179, 8, 0.55)' : `1px solid ${ui.border}`, borderRadius: '6px' }}>

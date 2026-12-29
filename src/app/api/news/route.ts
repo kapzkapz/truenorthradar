@@ -40,7 +40,7 @@ function parseXmlItems(xml: string, limit = 5): Array<{ title: string; link: str
     const rawDate = pubDateMatch ? cleanText(pubDateMatch[1]) : ''
     const parsedMs = rawDate ? Date.parse(rawDate) : NaN
     const pubDate = !Number.isNaN(parsedMs) ? new Date(parsedMs).toISOString() : ''
-    if (!Number.isNaN(parsedMs) && Date.now() - parsedMs > 14 * 86400 * 1000) continue
+    if (!Number.isNaN(parsedMs) && Date.now() - parsedMs > 30 * 86400 * 1000) continue
     if (title) out.push({ title, link, pubDate })
   }
   return out
@@ -251,6 +251,54 @@ async function __computeNewsResponse(req: Request) {
     })
   }
 
+    // Fast Official Public Hazard & Infrastructure Feeds (<400ms global/regional official Atom/RSS)
+    if (isCanada) {
+      officialFeeds.push(
+        {
+          name: 'Natural Resources Canada / USGS Seismic',
+          category: 'outage',
+          url: 'https://usgs.gov',
+          govLevel: 'federal',
+        },
+        {
+          name: 'GDACS North America Emergency Wire',
+          category: 'emergency',
+          url: 'https://gdacs.org',
+          govLevel: 'federal',
+        }
+      )
+    } else if (regionCode === 'US') {
+      officialFeeds.push(
+        {
+          name: 'NOAA / National Weather Service Alerts',
+          category: 'outage',
+          url: 'https://weather.gov',
+          govLevel: 'federal',
+        },
+        {
+          name: 'USGS U.S. Seismic & Infrastructure Hazards',
+          category: 'outage',
+          url: 'https://usgs.gov',
+          govLevel: 'federal',
+        }
+      )
+    } else {
+      officialFeeds.push(
+        {
+          name: 'GDACS UN/EC Global Emergency Alerts',
+          category: 'emergency',
+          url: 'https://gdacs.org',
+          govLevel: 'federal',
+        },
+        {
+          name: 'USGS Global Seismic & Infrastructure Hazards',
+          category: 'outage',
+          url: 'https://usgs.gov',
+          govLevel: 'federal',
+        }
+      )
+    }
+
     // Dedicated Telecom & Internet Outage Wire for selected region
     const telecomQ = isCanada
       ? `"${primaryLocation}" (Rogers OR Bell OR Telus OR "internet outage" OR "telecom outage" OR "cellular outage" OR "network outage")`
@@ -268,7 +316,7 @@ async function __computeNewsResponse(req: Request) {
         const res = await fetch(feed.url, {
           headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
           cache: 'no-store',
-          signal: AbortSignal.timeout(1800),
+          signal: AbortSignal.timeout(3800),
         })
         if (!res.ok) return
         const xml = await res.text()
@@ -276,6 +324,12 @@ async function __computeNewsResponse(req: Request) {
         for (const [idx, item] of parsed.entries()) {
           const lower = item.title.toLowerCase()
           if (feed.skipNoWarning && lower.includes('no watches or warnings in effect')) continue
+          if (feed.url.includes('earthquake.usgs.gov') || feed.url.includes('gdacs.org')) {
+            const locMatch = lower.includes(primaryLocation.toLowerCase()) ||
+              (isCanada && /(canada|ontario|quebec|british columbia|alberta|manitoba|saskatchewan|nova scotia|yukon|nunavut|northwest territories|pacific|atlantic)/i.test(lower)) ||
+              /magnitude [5-9]|red alert|orange alert/i.test(lower)
+            if (!locMatch) continue
+          }
           results.push({
             id: `gov-${regionCode}-${feed.govLevel}-${fIdx}-${idx}-${Date.now()}`,
             title: item.title,
@@ -304,7 +358,7 @@ async function __computeNewsResponse(req: Request) {
     const res = await fetch(fullUrl, {
       headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
       cache: 'no-store',
-      signal: AbortSignal.timeout(1800),
+      signal: AbortSignal.timeout(3800),
     })
     if (res.ok) {
       const json = await res.json()
@@ -419,10 +473,10 @@ async function __computeNewsResponse(req: Request) {
     })
   }
 
-  const payload = { regionCode, regionName, items: results.slice(0, 14) }
+  const payload = { regionCode, regionName, items: results.slice(0, 32) }
   if (results.length > 0) {
     REGION_CACHE.set(cacheMapKey, { expires: Date.now() + CACHE_TTL_MS, payload })
-    LAST_GOOD_CACHE.set(regionCode, { savedAt: Date.now(), items: results.slice(0, 14) })
+    LAST_GOOD_CACHE.set(regionCode, { savedAt: Date.now(), items: results.slice(0, 32) })
   }
 
   return NextResponse.json(payload, {
