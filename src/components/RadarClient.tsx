@@ -1610,6 +1610,22 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       setLastOfflineSync(stamp)
     } catch {}
   }, [liveByRegion])
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const m = window.location.pathname.match(/^\/region\/([a-z0-9-]+)$/i)
+    if (!m) return
+    const targetCode = m[1].toUpperCase()
+    const found = regions.find((r) => r.regionCode.toUpperCase() === targetCode)
+    if (found) {
+      setAutoDetected(false)
+      setGlobalOverview(false)
+      setCanadaOverview(false)
+      setSelectedRegion(found)
+      const nextScope = found.regionCode.startsWith('CA-') ? 'Canada' : 'Global'
+      setViewScope(nextScope)
+      resetCamera(nextScope, found)
+    }
+  }, [regions])
   const isLight = themeMode === 'light'
   const ui = {
     pageBg: isLight ? lightTint : darkTint,
@@ -3476,6 +3492,22 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     } catch {}
   }
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const m = window.location.pathname.match(/^\/region\/([a-z0-9-]+)$/i)
+    if (!m) return
+    const targetCode = m[1].toUpperCase()
+    const found = regions.find((r) => r.regionCode.toUpperCase() === targetCode)
+    if (found) {
+      setAutoDetected(false)
+      setGlobalOverview(false)
+      setCanadaOverview(false)
+      setSelectedRegion(found)
+      const nextScope = found.regionCode.startsWith('CA-') ? 'Canada' : 'Global'
+      setViewScope(nextScope)
+      resetCamera(nextScope, found)
+    }
+  }, [regions])
   const isLight = themeMode === 'light'
   const ui = {
     pageBg: isLight ? lightTint : darkTint,
