@@ -314,7 +314,7 @@ async function __computeNewsResponse(req: Request) {
     officialFeeds.map(async (feed, fIdx) => {
       try {
         const res = await fetch(feed.url, {
-          headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
+          headers: { 'User-Agent': 'TrueNorthRadar/1.0 (+https://truenorthradar.ca)' },
           cache: 'no-store',
           signal: AbortSignal.timeout(3800),
         })
@@ -356,7 +356,7 @@ async function __computeNewsResponse(req: Request) {
     const fullUrl = `${gdeltBase}?query=${encodeURIComponent(query)}&mode=artlist&maxrecords=6&sort=datedesc&format=json`
 
     const res = await fetch(fullUrl, {
-      headers: { 'User-Agent': 'TrueNorthRadar/1.0' },
+      headers: { 'User-Agent': 'TrueNorthRadar/1.0 (+https://truenorthradar.ca)' },
       cache: 'no-store',
       signal: AbortSignal.timeout(3800),
     })

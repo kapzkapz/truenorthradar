@@ -75,7 +75,7 @@ const FALLBACK_EVENTS: IncidentItem[] = [
 const TOPIC_KEYWORDS = ['cyber', 'ransomware', 'ddos', 'outage', 'bgp', 'power', 'grid', 'telecom', 'supply', 'fuel', 'food', 'emergency', 'advisory', 'malware', 'hacked', 'connectivity', 'infrastructure', 'port', 'transit']
 const TRUSTED_SOURCES = ['cccs', 'gov', 'ioda', 'gatech', 'cisa', 'ncsc', 'cert', 'gdelt', 'reuters', 'ap', 'cbc', 'ctv', 'global', 'bbc', 'abuse.ch']
 
-const NOISE_BLOCK_RX = /(food bank|youth crime|homicide|murder|shooting|stabbing|robbery|assault|charged with|sentenced|court hears|board meeting|governance|charity|fundraiser|lottery|concert|hockey|basketball|baseball|soccer|football)/i
+const NOISE_BLOCK_RX = /(food bank|cooking class|meal donation|youth crime|auditor report|transit planning|threat 'unfounded'|deem threat|homicide|murder|shooting|stabbing|robbery|assault|charged with|sentenced|court hears|board meeting|city council|school board|governance|charity|fundraiser|lottery|concert|hockey|basketball|baseball|soccer|football)/i
 const SITE_OBJECTIVE_RX = /(cyber|ransomware|malware|vulnerability|exploit|breach|ddos|phishing|outage|blackout|power|grid|hydro|ieso|telecom|internet|network|cellular|broadband|fiber|bgp|dns|weather|storm|flood|wildfire|tornado|hurricane|blizzard|freezing rain|boil water|water main|utility|emergency|evacuation|warning|advisory|alert|recall|cfia|public health|outbreak|hospital|transit|rail|freight|port|supply|highway|border|aviation|maritime|seismic|earthquake)/i
 
 function isSiteObjectiveRelevant(item: IncidentItem): boolean {
@@ -285,13 +285,13 @@ function partitionRegionTelemetry(region: RegionItem, items: IncidentItem[]) {
   // Transparent Overall Score = Average of all 4 sectors (with safety floor if any sector is Elevated >=61 or High Alert >=81)
   const sectorAvg = Math.round((telecomSc + weatherSc + supplySc + healthSc) / 4)
   const peakSector = Math.max(telecomSc, weatherSc, supplySc, healthSc)
-  const overallScore = peakSector > 80 ? Math.max(81, sectorAvg) : peakSector > 60 ? Math.max(61, sectorAvg) : sectorAvg
+  const overallScore = peakSector > 30 ? peakSector : sectorAvg
 
   const regionalCardScore = scoreBucket(regionalItems, 16)
   const federalCardScore = scoreBucket(federalItems, 18)
 
   const toStatus = (sc: number) => (sc > 80 ? 'high alert' : sc > 60 ? 'elevated' : sc > 30 ? 'advisory' : 'normal')
-  const reasonText = `4-Sector Avg: Telecom ${telecomSc} • Power/Weather ${weatherSc} • Supply ${supplySc} • Health ${healthSc}`
+  const reasonText = peakSector > 30 ? `Peak Active Sector: ${peakSector}/100 (Telecom ${telecomSc} • Power/Weather ${weatherSc} • Supply ${supplySc} • Health ${healthSc})` : `All Sectors Normal (Avg ${sectorAvg}/100)`
 
   return {
     regionalItems,
@@ -2797,7 +2797,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             (() => {
               const regionNameShort = selectedRegion.name.split(',')[0].trim()
               const isProv = selectedRegion.regionCode.startsWith('CA-')
-              const regionPool = [...filteredIncidents, ...(liveByRegion[selectedRegion.regionCode] || [])]
+              const regionPool = [...filteredIncidents, ...(liveByRegion[selectedRegion.regionCode] || [])].filter(isSiteObjectiveRelevant)
               const part = partitionRegionTelemetry(selectedRegion, regionPool)
 
               const cards = [
@@ -3492,22 +3492,6 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     } catch {}
   }
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const m = window.location.pathname.match(/^\/region\/([a-z0-9-]+)$/i)
-    if (!m) return
-    const targetCode = m[1].toUpperCase()
-    const found = regions.find((r) => r.regionCode.toUpperCase() === targetCode)
-    if (found) {
-      setAutoDetected(false)
-      setGlobalOverview(false)
-      setCanadaOverview(false)
-      setSelectedRegion(found)
-      const nextScope = found.regionCode.startsWith('CA-') ? 'Canada' : 'Global'
-      setViewScope(nextScope)
-      resetCamera(nextScope, found)
-    }
-  }, [regions])
   const isLight = themeMode === 'light'
   const ui = {
     pageBg: isLight ? lightTint : darkTint,
