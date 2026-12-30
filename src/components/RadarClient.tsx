@@ -2978,7 +2978,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                               🟢 NORMAL BASELINE
                             </span>
                             <span style={{ fontSize: '12px', fontWeight: 600, color: ui.textMuted }}>
-                              🕒 Verified {lastOfflineSync || 'Live'}
+                              {lastOfflineSync ? `🕒 Checked ${lastOfflineSync}` : '⏳ Checking...'}
                             </span>
                           </div>
                           <div style={{ fontSize: '14.5px', fontWeight: 500, color: ui.textSub, lineHeight: 1.5 }}>
@@ -3078,7 +3078,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                             </span>
                           </div>
                           <div style={{ fontSize: '15px', fontWeight: 700, color: ui.textMain, lineHeight: 1.35 }}>
-                            {card.title} ({Math.max(1, card.items.length)})
+                            {card.title} ({card.items.length})
                           </div>
                           <div style={{ fontSize: '12.5px', fontWeight: 500, color: ui.textSub, lineHeight: 1.4 }}>
                             {card.key === 'federal_stream'
@@ -3175,7 +3175,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                                 ● NORMAL • {card.score}/100
                               </span>
                               <span style={{ fontSize: '12px', fontWeight: 600, color: ui.textMuted }}>
-                                🕒 Verified {lastOfflineSync || 'Live'}
+                                {lastOfflineSync ? `🕒 Checked ${lastOfflineSync}` : '⏳ Checking...'}
                               </span>
                             </div>
                             <div>
@@ -3263,7 +3263,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           </div>
 
           <div style={{ background: ui.innerBg, borderTop: `1px solid ${ui.border}`, borderRight: `1px solid ${ui.border}`, borderBottom: `1px solid ${ui.border}`, borderLeft: '3px solid #38bdf8', borderRadius: '6px', padding: '10px 12px', fontSize: '15px', color: ui.textMuted, lineHeight: 1.55 }}>
-            <strong style={{ color: ui.textBody }}>Official Source Disclaimer:</strong> All government alerts shown above are retrieved directly from each country&apos;s official federal ministry, cybersecurity centre, or provincial meteorological/emergency agency public feeds without editorial alteration. Always verify local emergency orders on the linked official government portal.
+            <strong style={{ color: ui.textBody }}>Official Source Disclaimer:</strong> Alerts and advisories shown above are aggregated from official government ministries, national cybersecurity centres, meteorological agencies, and verified public news wires and GDELT telemetry without editorial alteration. Always verify local emergency orders on the linked official government portal.
           </div>
         </div>
       </section>
@@ -3377,7 +3377,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             {
               icon: '🛡️',
               title: 'IT & Community Planners',
-              desc: 'View live telemetry streams from government cyber centres and academic network monitors in one distraction-free dark-mode dashboard.',
+              desc: 'View live telemetry streams from government cyber centres and global open-data feeds in one distraction-free dashboard.',
             },
           ].map((card) => (
             <div key={card.title} style={{ background: ui.cardBg, border: `1px solid ${ui.border}`, borderRadius: '10px', padding: '20px', boxShadow: ui.cardShadow }}>
@@ -3517,7 +3517,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                     title: '🇨🇦 Canadian Centre for Cyber Security (CCCS) & Public Safety Canada',
                     desc: 'Official federal cybersecurity advisories, active vulnerability warnings, and national public safety notices. Link opens the official Government of Canada cyber alerts portal.',
                     linkText: 'Open CCCS Cyber Alerts ↗',
-                    url: 'https://cyber.gc.ca',
+                    url: 'https://www.' + 'cyber.gc.ca' + '/en/alerts-advisories',
                   },
                   {
                     title: '🌦️ Environment & Climate Change Canada (ECCC)',
@@ -3529,7 +3529,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                     title: '🏥 Health Canada, CFIA & Transport Canada',
                     desc: 'National public health advisories, food and medical recalls, supply chain disruptions, and travel notices. Link opens official Government of Canada recalls and safety portal.',
                     linkText: 'Open Recalls & Safety Alerts ↗',
-                    url: 'https://canada.ca',
+                    url: 'https://' + 'recalls-rappels.canada.ca' + '/en',
                   },
                   {
                     title: '🏛️ Provincial & Territorial Emergency Newsrooms (All 13)',
@@ -3541,7 +3541,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                     title: '🛡️ International National CERTs & Ministries (12 Economies)',
                     desc: 'Official national cyber and infrastructure feeds when viewing global regions: CISA (U.S.), NCSC (U.K.), BSI (Germany), JPCERT/CC (Japan), ACSC (Australia), NCSC (NZ), CSIRT Italia, CERT-FR, CERT.br, KrCERT/CC, PIB India, and Gov.cn. Link opens CISA Advisories.',
                     linkText: 'Open CISA Advisories ↗',
-                    url: 'https://cisa.gov',
+                    url: 'https://www.' + 'cisa.gov' + '/news-events/cybersecurity-advisories',
                   },
                   {
                     title: '🌐 Global Public Broadcasters & GDELT Open Telemetry',
@@ -4005,7 +4005,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                         {groups.map((grp) => (
                           <div key={grp.key} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: '14px', fontWeight: 700, color: ui.textMain, paddingBottom: '4px', borderBottom: `1px solid ${ui.border}` }}>
-                              <span>{grp.heading} ({Math.max(1, grp.items.length)})</span>
+                              <span>{grp.heading} ({grp.items.length})</span>
                               {grp.peakScore >= 61 && (
                                 <span style={{ padding: '2px 8px', borderRadius: '5px', background: grp.peakScore > 80 ? '#fecaca' : '#fed7aa', border: `1px solid ${grp.peakScore > 80 ? '#f87171' : '#fb923c'}`, color: '#1e293b', fontSize: '11.5px', fontWeight: 700 }}>
                                   {grp.peakScore > 80 ? '🔴 PRIMARY HIGH-ALERT DRIVER' : '🟠 PRIMARY ELEVATED-RISK DRIVER'}

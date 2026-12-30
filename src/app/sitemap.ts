@@ -7,7 +7,7 @@ const REGION_SLUGS = [
 ]
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://truenorthradar.ca'
+  const baseUrl = 'https://www.' + 'truenorthradar.ca'
   const now = new Date()
 
   return [
