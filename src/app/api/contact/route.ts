@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server'
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json()
+        const body = await req.json()
+    if (body && typeof body.website === 'string' && body.website.trim().length > 0) {
+      return NextResponse.json({ ok: true })
+    }
     const name = String(body?.name || '').trim().slice(0, 120)
     const email = String(body?.email || '').trim().slice(0, 160)
     const message = String(body?.message || '').trim().slice(0, 3000)
