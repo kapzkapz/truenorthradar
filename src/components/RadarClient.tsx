@@ -83,6 +83,8 @@ const SITE_OBJECTIVE_RX = /(cyber|ransomware|malware|vulnerability|exploit|breac
 function isSiteObjectiveRelevant(item: IncidentItem): boolean {
   if (!isFreshActiveAlert(item)) return false
   if (/(recalled due to undeclared|food recall|undeclared peanut|undeclared sesame|undeclared milk|undeclared egg|cfia|recalls-rappels|on this day|scmp archive|2006 taiwan|xbox|playstation|nintendo|gta 6|fortnite|gaming outage|network outage report and internet health check|forest management|domestic harvesters|op-ed|defence sector|strengthening of canada|commemorating|worker day|ministerial statement)/i.test(`${item.title || ''} ${item.sourceFeed || ''}`)) return false
+  if (NOISE_BLOCK_RX.test(`${item.title || ''} ${item.sourceFeed || ''}`)) return false
+  if (/(struck by|transparency question|municipal politics|city budget)/i.test(`${item.title || ''} ${item.sourceFeed || ''}`)) return false
   if (item.isOfficialGov) return true
   return SITE_OBJECTIVE_RX.test(`${item.title || ''} ${item.sourceFeed || ''}`)
 }
@@ -1486,7 +1488,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       liveRegionalItems.filter((x) => x.regionCode === code),
       code
     ).filter(matchesExactRegion)
-    const storedForExactRegion = [...relevantIncidents, ...incidents].filter(matchesExactRegion)
+    const storedForExactRegion = relevantIncidents.filter(matchesExactRegion)
     return dedupeAndSort([...liveForExactRegion, ...storedForExactRegion], 28)
   }, [globalOverview, canadaOverview, liveByRegion, relevantIncidents, incidents, liveRegionalItems, selectedRegion.regionCode])
   const sortedAllRegions = useMemo(() => [...regions].sort((a, b) => a.name.localeCompare(b.name)), [regions])
@@ -2087,7 +2089,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px', position: 'relative' }}>
             <div aria-hidden={!shareOpen} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: shareOpen ? '4px 7px' : '4px 0px', borderRadius: '999px', background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(224,242,254,0.9) 100%)' : 'rgba(15,23,42,0.92)', border: shareOpen ? '1.5px solid rgba(56,189,248,0.55)' : '0px solid transparent', boxShadow: shareOpen ? '0 8px 20px rgba(2,132,199,0.16), inset 0 1.5px 0 rgba(255,255,255,0.96)' : 'none', maxWidth: shareOpen ? '440px' : '0px', opacity: shareOpen ? 1 : 0, transform: shareOpen ? 'translateX(0px) scale(1)' : 'translateX(18px) scale(0.95)', overflow: 'hidden', whiteSpace: 'nowrap', pointerEvents: shareOpen ? 'auto' : 'none', transition: 'max-width 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1), transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), padding 0.95s cubic-bezier(0.22, 1, 0.36, 1)' }}>
               <button type="button" onClick={() => { handleCopyShareLink(); window.setTimeout(() => setShareOpen(false), 1800) }} className="tnr-pill-btn" data-active={shareCopied} style={{ padding: '5px 12px', borderRadius: '999px', border: '1px solid #0284c7', background: shareCopied ? '#059669' : '#0284c7', color: '#ffffff', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}>{shareCopied ? 'Copied ✓' : 'Copy Link'}</button>
-              {[{ name: 'X', href: `https://twitter.com{et}&url=${eu}` }, { name: 'LinkedIn', href: `https://linkedin.com{eu}` }, { name: 'WhatsApp', href: `https://whatsapp.com{et}%20${eu}` }, { name: 'Email', href: `mailto:?subject=${es}&body=${et}%0A%0A${eu}` }].map((n) => (
+              {[{ name: 'X', href: `https://x.com{et}&url=${eu}` }, { name: 'LinkedIn', href: `https://linkedin.com{eu}` }, { name: 'WhatsApp', href: `https://whatsapp.com{et}%20${eu}` }, { name: 'Email', href: `mailto:?subject=${es}&body=${et}%0A%0A${eu}` }].map((n) => (
                 <a key={n.name} href={n.href} target={n.name === 'Email' ? undefined : '_blank'} rel={n.name === 'Email' ? undefined : 'noopener noreferrer'} onClick={() => setShareOpen(false)} className="tnr-pill-btn" style={{ padding: '5px 10px', borderRadius: '999px', border: `1px solid ${ui.border}`, background: ui.cardBg, color: ui.textMain, fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}>{n.name}</a>
               ))}
               <button type="button" aria-label="Close Share Dock" onClick={() => setShareOpen(false)} style={{ width: '24px', height: '24px', borderRadius: '999px', border: 'none', background: 'transparent', color: ui.textMuted, fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}>✕</button>
