@@ -1,0 +1,142 @@
+export const metadata = {
+  title: 'Verified Official Telemetry Sources | TrueNorthRadar',
+  description: 'Explore the government emergency agencies, meteorological feeds, grid operators, and cyber defence advisories powering TrueNorthRadar.',
+  keywords: ['official emergency feeds', 'Environment Canada alerts', 'Canadian Centre for Cyber Security', 'grid outage sources', 'TrueNorthRadar sources'],
+}
+import React from 'react'
+import SiteChrome from '@/components/SiteChrome'
+
+
+export default function SourcesPage() {
+  const list = [
+    {
+      num: '01',
+      title: 'Canadian Centre for Cyber Security',
+      desc: 'Official federal vulnerability bulletins, malware alerts, and active national cybersecurity advisories across Canada.',
+      url: 'https://cyber.gc.ca',
+    },
+    {
+      num: '02',
+      title: 'Environment & Climate Change Canada',
+      desc: 'Official provincial and territorial severe weather warnings, storm watches, and public safety weather alerts.',
+      url: 'https://weather.gc.ca',
+    },
+    {
+      num: '03',
+      title: 'Health Canada, CFIA & Transport',
+      desc: 'Official federal health advisories, food/medical safety recalls, and national transportation & travel notices.',
+      url: 'https://canada.ca',
+    },
+    {
+      num: '04',
+      title: 'Get Prepared & Provincial Portals',
+      desc: 'Official household emergency management portals and provincial alert directories across all 13 Canadian jurisdictions.',
+      url: 'https://getprepared.gc.ca',
+    },
+    {
+      num: '05',
+      title: 'CISA & International National CERTs',
+      desc: 'Official national cybersecurity and critical infrastructure advisories across the U.S., U.K., EU, Japan, Australia, and global economies.',
+      url: 'https://cisa.gov',
+    },
+    {
+      num: '06',
+      title: 'GDELT & Public Safety Telemetry',
+      desc: 'Verified open-data infrastructure monitoring, seismic feeds (USGS), and real-time grid/telecom outage reporting.',
+      url: 'https://gdeltproject.org',
+    },
+  ]
+
+  const glass3dCardStyle: React.CSSProperties = {
+    background: 'linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 245, 249, 0.88) 100%)',
+    backdropFilter: 'blur(16px)',
+    WebkitBackdropFilter: 'blur(16px)',
+    border: '1px solid rgba(203, 213, 225, 0.85)',
+    borderRadius: '16px',
+    padding: '22px',
+    boxShadow: '0 12px 28px rgba(15, 23, 42, 0.06), 0 3px 0 rgba(148, 163, 184, 0.25), inset 0 1.5px 0 rgba(255, 255, 255, 0.95)',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'space-between',
+    gap: '14px',
+  }
+
+  return (
+    <SiteChrome>
+      <style>{`
+        .tnr-source-glass-card {
+          transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.36s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.32s ease;
+        }
+        .tnr-source-glass-card:hover {
+          transform: translateY(-3px);
+          border-color: rgba(2, 132, 199, 0.55) !important;
+          box-shadow: 0 18px 36px rgba(2, 132, 199, 0.14), 0 4px 0 rgba(2, 132, 199, 0.22), inset 0 1.5px 0 rgba(255, 255, 255, 1) !important;
+        }
+      `}</style>
+      <main style={{ maxWidth: '1040px', margin: '0 auto', padding: '32px 20px', display: 'flex', flexDirection: 'column', gap: '22px' }}>
+        {/* Hero 3D Glassy-Glossy Header Card */}
+        <section style={{ ...glass3dCardStyle, borderTop: '4px solid #0284c7', padding: '26px', justifyContent: 'flex-start', gap: '10px' }}>
+          <span style={{ alignSelf: 'flex-start', display: 'inline-block', padding: '4px 12px', borderRadius: '999px', background: 'linear-gradient(135deg, rgba(224,242,254,0.95), rgba(186,230,253,0.85))', border: '1px solid rgba(56, 189, 248, 0.6)', color: '#0369a1', fontSize: '12px', fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.9)' }}>
+            Official Telemetry Feeds
+          </span>
+          <h1 style={{ fontSize: '28px', fontWeight: 800, margin: '4px 0 2px 0', letterSpacing: '-0.02em', color: '#0f172a' }}>
+            Verified Official &amp; Open-Data Sources
+          </h1>
+          <p style={{ margin: 0, fontSize: '15.5px', color: '#334155', lineHeight: 1.65 }}>
+            Public telemetry feeds aggregated directly from official Canadian federal/provincial agencies, international national CERTs, and verified open monitoring networks.
+          </p>
+        </section>
+
+        {/* Balanced 6-Card 3D Glassy-Glossy Grid */}
+        <section aria-label="Verified Sources Grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
+          {list.map((s) => (
+            <div key={s.num} className="tnr-source-glass-card" style={glass3dCardStyle}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '30px', height: '30px', borderRadius: '9px', background: 'linear-gradient(145deg, #e0f2fe 0%, #bae6fd 100%)', border: '1px solid rgba(2, 132, 199, 0.35)', color: '#0369a1', fontSize: '12px', fontWeight: 800, boxShadow: 'inset 0 1px 0 #ffffff, 0 2px 6px rgba(2, 132, 199, 0.14)', flexShrink: 0 }}>
+                    {s.num}
+                  </span>
+                  <h2 style={{ fontSize: '15.5px', fontWeight: 800, margin: 0, color: '#0f172a', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {s.title}
+                  </h2>
+                </div>
+                <p style={{ margin: 0, fontSize: '14.5px', color: '#475569', lineHeight: 1.62 }}>{s.desc}</p>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-start', paddingTop: '2px' }}>
+                <a
+                  href={s.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="tnr-chrome-pill"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '6px 15px',
+                    borderRadius: '999px',
+                    border: '1px solid rgba(148, 163, 184, 0.45)',
+                    background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(241, 245, 249, 0.72) 100%)',
+                    color: '#0369a1',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                  }}
+                >
+                  Open Portal
+                </a>
+              </div>
+            </div>
+          ))}
+        </section>
+
+        {/* Independent Disclaimer Card in Matching 3D Glass Style */}
+        <section aria-label="Source & Affiliation Disclaimer" style={{ ...glass3dCardStyle, borderLeft: '4px solid #0284c7', padding: '16px 22px', fontSize: '14px', color: '#334155', lineHeight: 1.6 }}>
+          <div>
+            <strong>Disclaimer:</strong> TrueNorthRadar is an independent public-interest monitoring dashboard and is not affiliated with, endorsed by, or operated by the Government of Canada or any provincial, municipal, or foreign government agency. Always follow official emergency broadcasts and local authorities during active incidents.
+          </div>
+        </section>
+      </main>
+    </SiteChrome>
+  )
+}

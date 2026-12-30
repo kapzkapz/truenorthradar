@@ -95,163 +95,13 @@ export default function AboutClient() {
   const baseFontPx = fontScale === 'sm' ? '14px' : fontScale === 'lg' ? '17px' : '15.5px'
 
   return (
-    <div style={{ backgroundColor: ui.pageBg, color: ui.textMain, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif', WebkitFontSmoothing: 'antialiased', MozOsxFontSmoothing: 'grayscale', textRendering: 'optimizeLegibility', minHeight: '100vh', width: '100%', maxWidth: '100%', fontSize: '15.5px' }}>
+    <div style={{ backgroundColor: ui.pageBg, color: ui.textMain, fontFamily: 'var(--font-sans), system-ui, sans-serif', WebkitFontSmoothing: 'antialiased', MozOsxFontSmoothing: 'grayscale', textRendering: 'optimizeLegibility', minHeight: 'auto', width: '100%', maxWidth: '100%', fontSize: '15.5px' }}>
       <style>{`
         @keyframes tnrSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         .tnr-logo-spin { transform-box: view-box; transform-origin: 16px 16px; animation: tnrSpin 8s linear infinite; }
       `}</style>
 
-      <header style={{ position: 'sticky', top: 0, zIndex: 50, backgroundColor: ui.cardBg, borderBottom: `1px solid ${ui.border}`, paddingTop: '10px', paddingBottom: '10px', paddingLeft: isMobile ? 'max(12px, env(safe-area-inset-left))' : '20px', paddingRight: isMobile ? 'max(12px, env(safe-area-inset-right))' : '20px', boxSizing: 'border-box', width: '100%', maxWidth: '100%', overflowX: 'hidden' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', width: '100%', minWidth: 0 }}>
-          <a href="/" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: isMobile ? '7px' : '11px', minWidth: 0, flex: isMobile ? '1 1 auto' : '0 0 auto' }}>
-            <svg width={isMobile ? '30' : (isTablet ? '54' : '48')} height={isMobile ? '30' : (isTablet ? '54' : '48')} viewBox="0 0 32 32" fill="none" style={{ flexShrink: 0 }}>
-              <circle cx="16" cy="16" r="14.5" fill="#090d16" stroke="#38bdf8" strokeWidth="2" />
-              <circle cx="16" cy="16" r="9.5" stroke="#1e293b" strokeWidth="1.2" />
-              <circle cx="16" cy="16" r="4.5" stroke="#334155" strokeWidth="1.2" />
-              <g>
-                <path d="M16 16L25.5 6.5" stroke="#38bdf8" strokeWidth="2.2" strokeLinecap="round" />
-                <circle cx="22.5" cy="10.5" r="2.2" fill="#ef4444" />
-                <animateTransform
-                  attributeName="transform"
-                  type="rotate"
-                  from="0 16 16"
-                  to="360 16 16"
-                  dur="5s"
-                  repeatCount="indefinite"
-                />
-              </g>
-              <circle cx="16" cy="16" r="2.5" fill="#38bdf8" />
-            </svg>
-            <span style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0px', fontSize: isMobile ? '20px' : (isTablet ? '35px' : '31px'), fontWeight: 900, letterSpacing: '-0.03em', color: ui.textMain, lineHeight: 1 }}>
-                <span>TrueNorth</span>
-                <span style={{ fontSize: isMobile ? '22px' : (isTablet ? '37px' : '34px'), lineHeight: 1, margin: '0 1px' }} role="img" aria-label="Maple Leaf">&#x1F341;</span>
-                <span style={{ color: ui.accentBlue }}>Radar</span>
-              </span>
-              <span style={{ fontSize: isMobile ? '10px' : '12.5px', fontWeight: 600, color: ui.textSub, letterSpacing: '0.01em', lineHeight: 1.2, marginTop: '2px', whiteSpace: isMobile ? 'normal' : 'nowrap' }}>
-                Real-Time Cyber, Outage &amp; Infrastructure Radar
-              </span>
-            </span>
-          </a>
-
-                    {isMobile ? (
-            <button onClick={() => setMobileMenuOpen((v) => !v)} style={{ padding: '10px 16px', minHeight: '42px', borderRadius: '8px', border: `1px solid ${ui.borderStrong}`, background: ui.tileBg, color: ui.textMain, fontSize: '16px', fontWeight: 800, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}>
-              {mobileMenuOpen ? '✕ Close' : '☰ Menu'}
-            </button>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px', minWidth: 0 }}>
-              <div style={{ display: 'flex', gap: '6px', alignItems: 'center', whiteSpace: 'nowrap' }}>
-                <div role="group" aria-label="Accessibility Display Controls" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '2px 5px', borderRadius: '6px', border: `1px solid ${ui.borderStrong}`, background: ui.innerBg }}>
-                  <button
-                    onClick={() => updateA11y(themeMode === 'dark' ? 'light' : 'dark', fontScale)}
-                    aria-pressed={themeMode === 'light'}
-                    style={{ padding: '3px 8px', borderRadius: '4px', border: 'none', background: themeMode === 'light' ? (isLight ? '#cbd5e1' : '#0284c7') : '#1e293b', color: themeMode === 'light' ? '#000000' : ui.textMain, fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
-                  >
-                    {themeMode === 'dark' ? '☀️ Light' : '🌙 Dark'}
-                  </button>
-                  <div role="group" aria-label="Page Background Tint" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '0 4px', borderLeft: `1px solid ${ui.border}`, borderRight: `1px solid ${ui.border}` }}>
-                    {(isLight
-                      ? [
-                          { hex: '#cbd5e1', label: 'Medium Slate' },
-                          { hex: '#94a3b8', label: 'Steel Grey' },
-                          { hex: '#64748b', label: 'Deep Slate' },
-                          { hex: '#475569', label: 'Charcoal Slate' },
-                        ]
-                      : [
-                          { hex: '#cbd5e1', label: 'Silver Mist' },
-                          { hex: '#94a3b8', label: 'Soft Steel' },
-                          { hex: '#64748b', label: 'Cool Slate' },
-                          { hex: '#475569', label: 'Dusk Slate' },
-                        ]
-                    ).map((sw) => {
-                      const activeHex = isLight ? lightTint : darkTint
-                      return (
-                        <button
-                          key={`ab-tint-${sw.hex}`}
-                          onClick={() => {
-                            if (isLight) {
-                              setLightTint(sw.hex)
-                              try { window.sessionStorage.setItem('tnr_light_tint_v1', sw.hex) } catch {}
-                            } else {
-                              setDarkTint(sw.hex)
-                              try { window.sessionStorage.setItem('tnr_dark_tint_v1', sw.hex) } catch {}
-                            }
-                          }}
-                          title={`Page Background: ${sw.label}`}
-                          aria-label={`Page Background: ${sw.label}`}
-                          style={{ width: '14px', height: '14px', borderRadius: '50%', background: sw.hex, border: activeHex === sw.hex ? (isLight ? '2px solid #273449' : '2px solid #7dd3fc') : '1px solid #64748b', cursor: 'pointer', padding: 0 }}
-                        />
-                      )
-                    })}
-                  </div>
-                  {(['sm', 'md', 'lg'] as const).map((sz, idx) => (
-                    <button
-                      key={`about-fs-${sz}`}
-                      onClick={() => updateA11y(themeMode, sz)}
-                      aria-pressed={fontScale === sz}
-                      style={{ padding: '3px 6px', borderRadius: '4px', border: 'none', background: fontScale === sz ? (isLight ? '#cbd5e1' : '#0284c7') : 'transparent', color: fontScale === sz ? (isLight ? '#000000' : '#ffffff') : ui.textSub, fontSize: idx === 0 ? '11.5px' : idx === 1 ? '12.5px' : '14px', fontWeight: 800, cursor: 'pointer' }}
-                    >
-                      {idx === 0 ? 'A−' : idx === 1 ? 'A' : 'A+'}
-                    </button>
-                  ))}
-                </div>
-                <a href="/" style={{ padding: '5px 10px', borderRadius: '6px', border: `1px solid ${ui.borderStrong}`, background: ui.tileBg, color: ui.textMain, textDecoration: 'none', fontSize: '12.5px', fontWeight: 700 }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}><CanadaFlagIcon /><span>Canada Radar</span></span>
-                </a>
-                <a href="/admin" style={{ padding: '5px 10px', fontSize: '12.5px', color: ui.textSub, textDecoration: 'none', border: `1px solid ${ui.borderStrong}`, borderRadius: '6px', background: ui.tileBg, fontWeight: 700 }}>Admin ↗</a>
-              </div>
-              <nav style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '14px', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                {[
-                  { href: '/#radar', icon: '📡', label: 'Live Radar', isAccent: false },
-                  { href: '/#index-guide', icon: '📊', label: 'Index Guide', isAccent: false },
-                  { href: '/#about', icon: '💡', label: 'About & Benefits', isAccent: false },
-                  { href: '/#preparedness', icon: '🛡️', label: 'Citizen Guide', isAccent: false },
-                  { href: '/about', icon: '👤', label: 'Founder & Creator', isAccent: true },
-                ].map((nav) => (
-                  <a
-                    key={nav.href}
-                    href={nav.href}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      color: nav.isAccent ? ui.accentBlue : ui.textMain,
-                      textDecoration: 'none',
-                      fontWeight: nav.isAccent ? 800 : 700,
-                      letterSpacing: '0.01em',
-                    }}
-                  >
-                    <span style={{ fontSize: '17px', lineHeight: 1 }}>{nav.icon}</span>
-                    <span>{nav.label}</span>
-                  </a>
-                ))}
-              </nav>
-            </div>
-          )}
-        </div>
-
-        {isMobile && mobileMenuOpen && (
-          <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: `1px solid ${ui.border}`, display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '14px', fontWeight: 600 }}>
-            <a href="/#radar" onClick={() => setMobileMenuOpen(false)} style={{ color: ui.textMain, textDecoration: 'none' }}>📡 Live Radar</a>
-            <a href="/#index-guide" onClick={() => setMobileMenuOpen(false)} style={{ color: ui.textSub, textDecoration: 'none' }}>📊 Index Guide</a>
-            <a href="/#about" onClick={() => setMobileMenuOpen(false)} style={{ color: ui.textSub, textDecoration: 'none' }}>💡 About &amp; Benefits</a>
-            <a href="/#preparedness" onClick={() => setMobileMenuOpen(false)} style={{ color: ui.textSub, textDecoration: 'none' }}>🛡️ Citizen Guide</a>
-            <a href="/about" style={{ color: ui.accentBlue, textDecoration: 'none', fontWeight: 800 }}>👤 Founder &amp; Creator</a>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', paddingTop: '6px', borderTop: `1px solid ${ui.border}` }}>
-              <button onClick={() => updateA11y(themeMode === 'dark' ? 'light' : 'dark', fontScale)} style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', border: `1px solid ${ui.borderStrong}`, background: themeMode === 'light' ? (isLight ? '#cbd5e1' : '#0284c7') : '#1e293b', color: themeMode === 'light' ? '#000000' : ui.textMain, fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
-                {themeMode === 'dark' ? '☀️ Light Mode' : '🌙 Dark Mode'}
-              </button>
-              <div style={{ display: 'inline-flex', gap: '4px' }}>
-                {(['sm', 'md', 'lg'] as const).map((sz, idx) => (
-                  <button key={`mob-ab-fs-${sz}`} onClick={() => updateA11y(themeMode, sz)} style={{ padding: '7px 10px', borderRadius: '6px', border: `1px solid ${ui.borderStrong}`, background: fontScale === sz ? (isLight ? '#cbd5e1' : '#0284c7') : ui.tileBg, color: fontScale === sz ? (isLight ? '#000000' : '#ffffff') : ui.textMain, fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}>
-                    {idx === 0 ? 'A−' : idx === 1 ? 'A' : 'A+'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-      </header>
+      
 
       <main style={{ maxWidth: '1120px', margin: '0 auto', padding: '36px 20px 64px 20px', display: 'flex', flexDirection: 'column', gap: '28px' }}>
         <section style={{ backgroundColor: ui.cardBg, border: `1px solid ${ui.border}`, boxShadow: isLight ? '0 2px 8px rgba(15, 23, 42, 0.06)' : 'none', borderRadius: '14px', padding: '28px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '24px' }}>
@@ -395,9 +245,7 @@ export default function AboutClient() {
         </section>
       </main>
 
-      <footer style={{ borderTop: `1px solid ${ui.border}`, backgroundColor: ui.cardBg, padding: '20px', textAlign: 'center', fontSize: '13.5px', color: ui.textMuted }}>
-        &copy; 2026 TrueNorthRadar &bull; Created by Kapil Mehta
-      </footer>
+      
 
       {showBackToTop && (
         <button

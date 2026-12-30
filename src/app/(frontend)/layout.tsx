@@ -1,9 +1,18 @@
 import React from 'react'
+import { Outfit, DM_Sans, Rambla } from 'next/font/google'
+const outfit = Outfit({ subsets: ['latin'], variable: '--font-display', display: 'swap' })
+const dmSans = DM_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' })
 import type { Metadata } from 'next'
 import Script from 'next/script'
 import { GoogleAnalytics } from '@next/third-parties/google'
 
 const SITE_URL = 'https://www.' + 'truenorthradar.ca'
+
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+}
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -55,12 +64,14 @@ export const metadata: Metadata = {
   },
 }
 
+const rambla = Rambla({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-cyber' })
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const adsenseClient = process.env.NEXT_PUBLIC_ADSENSE_ID
   const gaId = process.env.NEXT_PUBLIC_GA_ID
 
   return (
-    <html lang="en">
+    <html lang="en" className={`${`${outfit.variable} ${rambla.variable}`} ${dmSans.variable}`}>
       <head>
         {adsenseClient && (
           <Script
@@ -72,7 +83,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           />
         )}
       </head>
-      <body style={{ margin: 0, padding: 0, backgroundColor: '#090d16' }}>
+      <body className={`${dmSans.className} ${rambla.variable}`} style={{ margin: 0, padding: 0, backgroundColor: '#090d16' }}>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -90,6 +101,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             }),
           }}
         />
+                <Script src={`https://googletagmanager.com{process.env.NEXT_PUBLIC_GA_ID || 'G-TRUENORTH01'}`} strategy="afterInteractive" />
+        <Script id="tnr-ga-init" strategy="afterInteractive">{`window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', '${process.env.NEXT_PUBLIC_GA_ID || 'G-TRUENORTH01'}', { send_page_view: true });`}</Script>
         {children}
       </body>
       {gaId && <GoogleAnalytics gaId={gaId} />}

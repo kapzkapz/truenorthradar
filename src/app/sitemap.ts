@@ -1,33 +1,27 @@
 import type { MetadataRoute } from 'next'
 
-const REGION_SLUGS = [
-  'ca-on', 'ca-qc', 'ca-bc', 'ca-ab', 'ca-mb', 'ca-sk', 'ca-ns',
-  'ca-nb', 'ca-nl', 'ca-pe', 'ca-nt', 'ca-yt', 'ca-nu',
-  'us', 'gb', 'de', 'jp', 'in', 'cn', 'fr', 'it', 'br', 'kr', 'au', 'nz',
-]
-
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://www.' + 'truenorthradar.ca'
+  const baseUrl = 'https://truenorthradar.ca'
+  const staticRoutes = ['', '/guide', '/checklist', '/sources', '/about', '/developer']
+  const regionCodes = [
+    'ca-on', 'ca-qc', 'ca-bc', 'ca-ab', 'ca-mb', 'ca-sk',
+    'ca-ns', 'ca-nb', 'ca-nl', 'ca-pe', 'ca-nt', 'ca-yt', 'ca-nu',
+    'us', 'gb', 'de', 'jp', 'in', 'cn', 'fr', 'it', 'br', 'kr', 'au', 'nz',
+  ]
   const now = new Date()
 
   return [
-    {
-      url: baseUrl,
+    ...staticRoutes.map((route) => ({
+      url: `${baseUrl}${route}`,
       lastModified: now,
-      changeFrequency: 'hourly',
-      priority: 1.0,
-    },
-    {
-      url: `${baseUrl}/about`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.7,
-    },
-    ...REGION_SLUGS.map((slug) => ({
-      url: `${baseUrl}/region/${slug}`,
+      changeFrequency: (route === '' ? 'always' : 'weekly') as 'always' | 'weekly',
+      priority: route === '' ? 1.0 : 0.85,
+    })),
+    ...regionCodes.map((code) => ({
+      url: `${baseUrl}/region/${code}`,
       lastModified: now,
       changeFrequency: 'hourly' as const,
-      priority: slug.startsWith('ca-') ? 0.9 : 0.8,
+      priority: 0.8,
     })),
   ]
 }

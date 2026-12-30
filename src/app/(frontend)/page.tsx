@@ -1,4 +1,23 @@
 import React from 'react'
+
+export const metadata = {
+  title: 'TrueNorthRadar — Live Canadian & Global Infrastructure & Public Safety Telemetry',
+  description: 'Real-time 0–100 stability scores, verified federal and provincial alerts, power grid status, telecom outage tracking, and severe weather telemetry across all 13 Canadian provinces/territories and 12 global economies.',
+  alternates: { canonical: 'https://truenorthradar.ca' },
+  openGraph: {
+    title: 'TrueNorthRadar — Live Infrastructure & Public Safety Radar',
+    description: 'Monitor real-time Canadian & global infrastructure resilience across Telecom/Cyber, Supply Chain, Power/Weather, and Healthcare.',
+    url: 'https://truenorthradar.ca',
+    siteName: 'TrueNorthRadar',
+    type: 'website',
+    images: [{ url: 'https://truenorthradar.ca', width: 1200, height: 630, alt: 'TrueNorthRadar Live Infrastructure Telemetry' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'TrueNorthRadar — Live Infrastructure & Public Safety Telemetry',
+    description: 'Real-time 0–100 infrastructure stability scores & verified emergency advisories across Canada and 12 global economies.',
+  },
+}
 import RadarClient, { RegionItem, IncidentItem } from '@/components/RadarClient'
 
 export const dynamic = 'force-dynamic'
