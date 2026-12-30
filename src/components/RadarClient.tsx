@@ -1792,13 +1792,15 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         .tnr-ticker-slide { animation: tnrTickerFadeSlide 0.32s cubic-bezier(0.16, 1, 0.3, 1); }
         .tnr-root, .tnr-root *, .tnr-root *::before, .tnr-root *::after {
           box-sizing: border-box;
+          word-break: normal;
+          overflow-wrap: break-word;
         }
         @media (max-width: 820px) {
   .tnr-root header { flex-wrap: wrap !important; gap: 8px !important; padding: 10px 12px !important; }
   .tnr-root header > div { max-width: 100% !important; min-width: 0 !important; flex-wrap: wrap !important; }
   .tnr-root main, .tnr-root section, .tnr-root article { max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; overflow-x: hidden !important; }
   .tnr-modal-dialog { width: calc(100vw - 20px) !important; max-width: calc(100vw - 20px) !important; margin: 0 auto !important; padding: 14px !important; box-sizing: border-box !important; overflow-x: hidden !important; }
-  .tnr-modal-dialog * { max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; overflow-wrap: anywhere !important; }
+  .tnr-modal-dialog * { max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; word-break: normal !important; overflow-wrap: break-word !important; }
 }
         .tnr-root {
           overflow-x: hidden;
@@ -1876,7 +1878,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           .tnr-root main, .tnr-root section, .tnr-root article, .tnr-root footer { max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; overflow-x: hidden !important; }
           .tnr-root input, .tnr-root select { font-size: 16px !important; max-width: 100% !important; min-width: 0 !important; }
           .tnr-modal-dialog { width: calc(100vw - 20px) !important; max-width: calc(100vw - 20px) !important; max-height: 90dvh !important; margin: 0 auto !important; padding: 14px !important; box-sizing: border-box !important; overflow-x: hidden !important; }
-          .tnr-modal-dialog * { max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; overflow-wrap: anywhere !important; }
+          .tnr-modal-dialog * { max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; word-break: normal !important; overflow-wrap: break-word !important; }
         }
         @media (max-width: 420px) {
           .tnr-root header button, .tnr-root nav a { padding-left: 8px !important; padding-right: 8px !important; }
@@ -2076,14 +2078,14 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           {tickerItems.length > 0 && (() => {
             const current = tickerItems[tickerIdx % tickerItems.length]
             return (
-              <div key={`tick-${tickerIdx % Math.max(1, tickerItems.length)}`} style={{ display: isMobile ? '-webkit-box' : 'inline-flex', WebkitLineClamp: isMobile ? 2 : undefined, WebkitBoxOrient: isMobile ? 'vertical' : undefined, alignItems: 'center', gap: '7px', width: '100%', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap', wordBreak: 'break-word', lineHeight: isMobile ? 1.3 : 1.25 }}>
+              <div key={`tick-${tickerIdx % Math.max(1, tickerItems.length)}`} style={{ display: isMobile ? '-webkit-box' : 'inline-flex', WebkitLineClamp: isMobile ? 2 : undefined, WebkitBoxOrient: isMobile ? 'vertical' : undefined, alignItems: 'center', gap: '7px', width: '100%', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap', wordBreak: 'normal', overflowWrap: 'break-word', lineHeight: isMobile ? 1.3 : 1.25 }}>
                 <span style={{ color: ui.textMuted, fontWeight: 500, fontSize: isMobile ? '12px' : '13px', flexShrink: 0 }}>[{shortenTickerTag(current.tag)}]</span>
                 {current.url ? (
-                  <a href={current.url} target="_blank" rel="noopener noreferrer" style={{ color: ui.textBody, textDecoration: 'none', fontWeight: 500, overflow: isMobile ? 'visible' : 'hidden', textOverflow: isMobile ? 'clip' : 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap', wordBreak: 'break-word' }}>
+                  <a href={current.url} target="_blank" rel="noopener noreferrer" style={{ color: ui.textBody, textDecoration: 'none', fontWeight: 500, overflow: isMobile ? 'visible' : 'hidden', textOverflow: isMobile ? 'clip' : 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap', wordBreak: 'normal', overflowWrap: 'break-word' }}>
                     {current.text} ↗
                   </a>
                 ) : (
-                  <span style={{ color: ui.textBody, fontWeight: 500, overflow: isMobile ? 'visible' : 'hidden', textOverflow: isMobile ? 'clip' : 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap', wordBreak: 'break-word' }}>{current.text}</span>
+                  <span style={{ color: ui.textBody, fontWeight: 500, overflow: isMobile ? 'visible' : 'hidden', textOverflow: isMobile ? 'clip' : 'ellipsis', whiteSpace: isMobile ? 'normal' : 'nowrap', wordBreak: 'normal', overflowWrap: 'break-word' }}>{current.text}</span>
                 )}
               </div>
             )
@@ -2270,7 +2272,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                 {[...filteredIncidents].sort((a, b) => (Number(isAdvisoryAlertItem(b)) - Number(isAdvisoryAlertItem(a))) || ((Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0)) || (getFeedPriorityWeight(a) - getFeedPriorityWeight(b))).map((item) => (
                   <div key={item.id} style={{ padding: '10px 11px', background: isAdvisoryAlertItem(item) ? ui.advisoryCardBg : ui.innerBg, border: isAdvisoryAlertItem(item) ? '1px solid rgba(234, 179, 8, 0.55)' : `1px solid ${ui.border}`, borderRadius: '7px', marginBottom: '8px', boxShadow: ui.cardShadow }}>{isAdvisoryAlertItem(item) && <div style={{ fontSize: '12px', fontWeight: 700, color: ui.accentGold, marginBottom: '3px', letterSpacing: '0.03em' }}>⚠ ADVISORY PRIORITY</div>}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', color: ui.accentBlue, fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.isOfficialGov ? `🏛️ GOV • ${item.sourceFeed}` : `[${item.regionCode}] • ${item.sourceFeed}`}</span>{formatFeedTimestamp(item.createdAt) && <span style={{ color: ui.textMuted, fontSize: '12px', fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>{formatFeedTimestamp(item.createdAt)}</span>}</div>
-                    <div style={{ fontSize: '16px', fontWeight: 600, color: ui.textSub, lineHeight: 1.45, wordBreak: 'break-word' }}>{plainEnglishHeadline(item.title)}</div>
+                    <div style={{ fontSize: '16px', fontWeight: 600, color: ui.textSub, lineHeight: 1.45, wordBreak: 'normal', overflowWrap: 'break-word' }}>{plainEnglishHeadline(item.title)}</div>
                     {item.externalUrl && (
                       <a href={item.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', marginTop: '7px', padding: '5px 10px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, fontSize: '12px', fontWeight: 700, color: ui.textMain, textDecoration: 'none' }}><span>Read Official Report</span><span>↗</span></a>
                     )}
@@ -2968,7 +2970,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                             alignItems: 'flex-start',
                             gap: '8px',
                             minWidth: 0,
-                            flex: 1,
+                            flex: isMobile ? '1 1 100%' : '1 1 auto',
+                            width: isMobile ? '100%' : 'auto',
                             background: 'transparent',
                             border: 'none',
                             padding: 0,
@@ -2980,7 +2983,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                           }}
                         >
                           <span style={{ paddingTop: '3px', flexShrink: 0 }}><RegionFlagBadge code={entry.region.regionCode} width={22} height={14} /></span>
-                          <span style={{ fontSize: isMobile ? '18.5px' : '20px', fontWeight: 800, color: ui.textMain, lineHeight: 1.28, whiteSpace: 'normal', overflow: 'visible', wordBreak: 'break-word', textDecoration: 'underline', textDecorationColor: ui.borderStrong, textUnderlineOffset: '3px' }}>
+                          <span style={{ fontSize: isMobile ? '18.5px' : '20px', fontWeight: 800, color: ui.textMain, lineHeight: 1.28, whiteSpace: 'normal', overflow: 'visible', wordBreak: 'normal', overflowWrap: 'break-word', textDecoration: 'underline', textDecorationColor: ui.borderStrong, textUnderlineOffset: '3px' }}>
                             {shortRegName}
                           </span>
                         </button>
@@ -3017,7 +3020,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                             </span>
                           </div>
 
-                          <div style={{ fontSize: '16px', fontWeight: 600, color: ui.textMain, lineHeight: 1.5, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                          <div style={{ fontSize: '16px', fontWeight: 600, color: ui.textMain, lineHeight: 1.5, wordBreak: 'normal', overflowWrap: 'break-word' }}>
                             {plainEnglishHeadline(tItem.title)}
                           </div>
 
@@ -3225,7 +3228,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                                         </span>
                                       </div>
 
-                                      <div style={{ fontSize: '16px', fontWeight: 600, color: ui.textMain, lineHeight: 1.55, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                                      <div style={{ fontSize: '16px', fontWeight: 600, color: ui.textMain, lineHeight: 1.55, wordBreak: 'normal', overflowWrap: 'break-word' }}>
                                         {plainEnglishHeadline(adv.title)}
                                       </div>
 
@@ -3278,7 +3281,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                                 🟢 NORMAL BASELINE
                               </span>
                             </div>
-                            <div style={{ fontSize: '16px', fontWeight: 600, color: ui.textMain, lineHeight: 1.55, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                            <div style={{ fontSize: '16px', fontWeight: 600, color: ui.textMain, lineHeight: 1.55, wordBreak: 'normal', overflowWrap: 'break-word' }}>
                               {card.fallbackTitle}
                             </div>
                             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
@@ -4144,7 +4147,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                                           {mLife.text}
                                         </span>
                                       </div>
-                                      <div style={{ fontSize: '16px', fontWeight: 600, color: ui.textMain, lineHeight: 1.5, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                                      <div style={{ fontSize: '16px', fontWeight: 600, color: ui.textMain, lineHeight: 1.5, wordBreak: 'normal', overflowWrap: 'break-word' }}>
                                         {plainEnglishHeadline(item.title)}
                                       </div>
                                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
