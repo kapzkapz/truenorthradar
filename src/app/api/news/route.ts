@@ -10,7 +10,54 @@ const STALE_FALLBACK_TTL_MS = 4 * 3600_000
 
 const MISSION_RELEVANCE_RX = /(cyber|ransomware|malware|vulnerability|exploit|breach|ddos|phishing|outage|blackout|power|grid|hydro|telecom|internet|network|cellular|broadband|fiber|bgp|dns|weather|storm|flood|wildfire|tornado|hurricane|freeze|freezing|emergency|evacuation|warning|advisory|alert|recall|cfia|health|outbreak|hospital|transit|rail|freight|port|supply|highway|border|aviation|maritime|security|infrastructure)/i
 
+function sanitizeAndValidateFeedUrl(rawUrl: string | undefined, fallbackOfficialUrl: string): string {
+  const cleaned = (rawUrl || '').replace(/&amp;/g, '&').trim()
+  if (!cleaned || !/^https?:\/\/[^\s"'<>]+\.[^\s"'<>]+/i.test(cleaned)) {
+    return fallbackOfficialUrl
+  }
+  // Google News encrypted article wrappers frequently break or fail in external tabs; route to verified official agency portal instead
+  if (/^https?:\/\/news\.google\.com\/rss\/articles\//i.test(cleaned)) {
+    return fallbackOfficialUrl
+  }
+  return cleaned
+}
+
+function isFreshUpstreamItem(isoDate: string | undefined, isGov: boolean): boolean {
+  if (!isoDate) return true
+  const ms = Date.parse(isoDate)
+  if (Number.isNaN(ms)) return true
+  const ageHours = (Date.now() - Math.min(Date.now(), ms)) / 3600000
+  const maxHours = isGov ? 168 : 72
+  return ageHours <= maxHours
+}
+
+async function resolveExactArticleUrl(rawUrl: string | undefined, fallbackUrl: string): Promise<string> {
+  const cleaned = (rawUrl || '').replace(/&amp;/g, '&').trim()
+  if (!cleaned || !/^https?:\/\/[^\s"'<>]+\.[^\s"'<>]+/i.test(cleaned)) {
+    return fallbackUrl
+  }
+  if (/^https?:\/\/news\.google\.com\/rss\/articles\//i.test(cleaned)) {
+    try {
+      const ctrl = new AbortController()
+      const timer = setTimeout(() => ctrl.abort(), 1400)
+      const res = await fetch(cleaned, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: ctrl.signal,
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TrueNorthRadar/1.0; +https://truenorthradar.ca)' },
+      })
+      clearTimeout(timer)
+      if (res.ok && res.url && !res.url.includes('google.com') && !res.url.includes('google.com')) {
+        return res.url
+      }
+    } catch {}
+    return fallbackUrl
+  }
+  return cleaned
+}
 function isMissionRelevantTitle(title: string): boolean {
+  if (/(recalled due to undeclared|food recall|undeclared peanut|undeclared sesame|undeclared milk|undeclared egg|cfia|recalls-rappels)/i.test(title || '')) return false
+  if (/(forest management|domestic harvesters|op-ed|defence sector|strengthening of canada|commemorating|worker day|ministerial statement)/i.test(title || '')) return false
   return MISSION_RELEVANCE_RX.test(title || '')
 }
 function cleanText(raw: string): string {
@@ -71,7 +118,8 @@ async function __computeNewsResponse(req: Request) {
     })
   }
 
-  const results: Array<{
+
+  let results: Array<{
     id: string
     title: string
     category: string
@@ -310,6 +358,31 @@ async function __computeNewsResponse(req: Request) {
       govLevel: 'provincial',
     })
 
+    if (regionCode.startsWith('CA-')) {
+    const provTitleName = (regionName || regionCode).split(',')[0].trim()
+    const ecccProvMap: Record<string, string> = {
+      'CA-AB': 'ab', 'CA-BC': 'bc', 'CA-MB': 'mb', 'CA-NB': 'nb',
+      'CA-NL': 'nl', 'CA-NS': 'ns', 'CA-NT': 'nt', 'CA-NU': 'nu',
+      'CA-ON': 'on', 'CA-PE': 'pe', 'CA-QC': 'qc', 'CA-SK': 'sk', 'CA-YT': 'yt',
+    }
+    const ecccSlug = ecccProvMap[regionCode.toUpperCase()]
+    if (ecccSlug) {
+      officialFeeds.push({
+        name: 'Environment Canada (' + provTitleName + ')',
+        category: 'emergency',
+        url: 'https://weather.' + 'gc.ca' + '/rss/warning/' + ecccSlug + '_e.xml',
+        govLevel: 'provincial',
+      })
+    }
+    const provQuery = encodeURIComponent(`"${provTitleName}" (outage OR hydro OR power OR storm OR weather OR cyber OR cybersecurity OR blackout OR flood OR wildfire OR warning OR emergency OR highway)`)
+    officialFeeds.push({
+      name: provTitleName + ' Provincial Live Infrastructure & Weather Wire',
+      category: 'emergency',
+      url: 'https://news.google.com/rss/search?q=' + provQuery + '&hl=en-CA&gl=CA&ceid=CA:en',
+      govLevel: 'provincial',
+    })
+  }
+
   await Promise.all(
     officialFeeds.map(async (feed, fIdx) => {
       try {
@@ -472,6 +545,16 @@ async function __computeNewsResponse(req: Request) {
       createdAt: '',
     })
   }
+
+  results = results.filter((r) => {
+    if (r.id.startsWith('gov-fallback-') || r.id.startsWith('prov-fallback-')) return false
+    if (!isMissionRelevantTitle(r.title)) return false
+    if (!r.createdAt) return true
+    const ms = Date.parse(r.createdAt)
+    if (Number.isNaN(ms)) return true
+    const ageH = (Date.now() - Math.min(Date.now(), ms)) / 3600000
+    return ageH <= (r.isOfficialGov ? 168 : 72)
+  })
 
   const payload = { regionCode, regionName, items: results.slice(0, 32) }
   if (results.length > 0) {

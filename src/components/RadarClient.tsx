@@ -79,6 +79,8 @@ const NOISE_BLOCK_RX = /(food bank|cooking class|meal donation|youth crime|audit
 const SITE_OBJECTIVE_RX = /(cyber|ransomware|malware|vulnerability|exploit|breach|ddos|phishing|outage|blackout|power|grid|hydro|ieso|telecom|internet|network|cellular|broadband|fiber|bgp|dns|weather|storm|flood|wildfire|tornado|hurricane|blizzard|freezing rain|boil water|water main|utility|emergency|evacuation|warning|advisory|alert|recall|cfia|public health|outbreak|hospital|transit|rail|freight|port|supply|highway|border|aviation|maritime|seismic|earthquake)/i
 
 function isSiteObjectiveRelevant(item: IncidentItem): boolean {
+  if (!isFreshActiveAlert(item)) return false
+  if (/(recalled due to undeclared|food recall|undeclared peanut|undeclared sesame|undeclared milk|undeclared egg|cfia|recalls-rappels|on this day|scmp archive|2006 taiwan|xbox|playstation|nintendo|gta 6|fortnite|gaming outage|network outage report and internet health check|forest management|domestic harvesters|op-ed|defence sector|strengthening of canada|commemorating|worker day|ministerial statement)/i.test(`${item.title || ''} ${item.sourceFeed || ''}`)) return false
   if (item.isOfficialGov) return true
   return SITE_OBJECTIVE_RX.test(`${item.title || ''} ${item.sourceFeed || ''}`)
 }
@@ -172,27 +174,59 @@ function getCategoryStatusStyle(score: number) {
   if (score > 80) return { label: 'High Alert', border: '#ef4444', pillBg: '#fecaca', pillBorder: '#ef4444' }
   if (score > 60) return { label: 'Elevated', border: '#f97316', pillBg: '#fed7aa', pillBorder: '#f97316' }
   if (score > 30) return { label: 'Advisory', border: '#eab308', pillBg: '#fde68a', pillBorder: '#eab308' }
-  return { label: 'Normal', border: '#10b981', pillBg: '#a7f3d0', pillBorder: '#10b981' }
+  return { label: 'Normal Monitoring', border: '#10b981', pillBg: '#a7f3d0', pillBorder: '#10b981' }
+}
+
+function isSyntheticFallbackItem(item: IncidentItem): boolean {
+  return item.id.startsWith('gov-fallback-') || item.id.startsWith('prov-fallback-') || /(telemetry active|monitoring active)$/i.test((item.title || '').trim())
+}
+
+function isFreshActiveAlert(item: IncidentItem): boolean {
+  if (isSyntheticFallbackItem(item)) return false
+  if (!item.createdAt) return true
+  const ms = Date.parse(item.createdAt)
+  if (Number.isNaN(ms)) return true
+  const ageHours = (Date.now() - Math.min(Date.now(), ms)) / 3600000
+  const maxHours = item.isOfficialGov ? 168 : 72
+  return ageHours <= maxHours
+}
+
+function getAdvisoryLifecycleBadge(iso?: string): { text: string; bg: string; border: string } {
+  if (!iso) return { text: '🟢 VERIFIED ACTIVE', bg: '#dcfce7', border: '#22c55e' }
+  const ms = Date.parse(iso)
+  if (Number.isNaN(ms)) return { text: '🟢 VERIFIED ACTIVE', bg: '#dcfce7', border: '#22c55e' }
+  const diffMins = Math.max(1, Math.floor((Date.now() - Math.min(Date.now(), ms)) / 60000))
+  if (diffMins < 60) return { text: `🔴 JUST REPORTED • ${diffMins}m ago`, bg: '#fee2e2', border: '#ef4444' }
+  const diffHours = Math.floor(diffMins / 60)
+  if (diffHours < 24) return { text: `🟠 TODAY • ${diffHours}h ago`, bg: '#ffedd5', border: '#f97316' }
+  const diffDays = Math.floor(diffHours / 24)
+  if (diffDays <= 3) return { text: `🟡 ${diffDays}d ago`, bg: '#fef3c7', border: '#eab308' }
+  return { text: `🔵 ${diffDays}d ago`, bg: '#e0f2fe', border: '#38bdf8' }
 }
 
 function getAdvisorySeverityScore(item: IncidentItem): number {
+  if (isSyntheticFallbackItem(item)) return 18
   const txt = `${item.title || ''} ${item.sourceFeed || ''}`.toLowerCase()
-  let score = item.isOfficialGov ? 32 : 24
+  let score = item.isOfficialGov ? 26 : 22
 
-  // High Alert (81-100): Declared emergencies, evacuations, widespread blackouts, active critical infrastructure attacks
-  if (/(state of emergency|emergency declared|evacuation order|tornado warning|hurricane warning|tsunami warning|widespread blackout|grid collapse|emergency services outage|emergency services outage)/i.test(txt)) {
+  // High Alert (81-100): Declared emergencies, evacuations, widespread blackouts, critical infrastructure attacks
+  if (/(state of emergency|emergency declared|evacuation order|tornado warning|hurricane warning|tsunami warning|widespread blackout|grid collapse|emergency services outage)/i.test(txt)) {
     score = 86
   }
-  // Elevated Risk (61-80): Confirmed severe weather warnings, active power/telecom outages, actively exploited zero-days
-  else if (/(severe thunderstorm warning|freezing rain warning|blizzard warning|winter storm warning|flood warning|extreme cold warning|heat warning|wind warning|avalanche warning|confirmed outage|major outage|power outage|hydro outage|telecom outage|internet outage|ransomware attack|actively exploited)/i.test(txt)) {
+  // Elevated Risk (61-80): Confirmed severe weather warnings, major storms, active power/telecom outages, actively exploited zero-days
+  else if (/(severe thunderstorm warning|freezing rain warning|blizzard warning|winter storm warning|snowstorm|ice storm|flood warning|extreme cold warning|heat warning|wind warning|avalanche warning|confirmed outage|major outage|power outage|hydro outage|cuts power|without power|telecom outage|internet outage|ransomware attack|actively exploited)/i.test(txt)) {
     score = 64
   }
-  // Moderate / Advisory (31-60): Routine security patches, vulnerability bulletins, weather watches/statements, CFIA recalls, transit notices
-  else if (/(advisory|watch|statement|warning|alert|recall|undeclared|allergen|vulnerability|security update|security advisory|patch|maintenance|delay|closure|cyber|outage)/i.test(txt)) {
+  // Moderate / Advisory (31-60): Weather watches/statements, localized delays/closures, data breaches, active cyber incidents
+  else if (/(watch|weather statement|special weather|advisory|warning|alert|data breach|breach|hack|hacked|cybersecurity incident|cyber incident|cyberattack|disruption|delay|closure|boil water|water main|outage)/i.test(txt) && !/security advisory \(av\d+/i.test(txt)) {
     score = item.isOfficialGov ? 42 : 36
   }
+  // Routine vendor software patch bulletins (e.g., CCCS AV26-xxxx vendor updates) stay in Routine Monitoring (26-30/100) unless actively exploited
+  else if (/security advisory \(av\d+/i.test(txt) || /(vulnerability|security update|patch)/i.test(txt)) {
+    score = 26
+  }
 
-  // Deterministic recency tie-breaker (+0 to +6 points for fresher reports within 48h)
+  // Recency boost (+0 to +6 points for fresher reports within 48h)
   if (item.createdAt) {
     const ms = Date.parse(item.createdAt)
     if (!Number.isNaN(ms)) {
@@ -204,7 +238,6 @@ function getAdvisorySeverityScore(item: IncidentItem): number {
   }
   return Math.min(95, score)
 }
-
 function isAdvisoryAlertItem(item: IncidentItem): boolean {
   if (item.createdAt) {
     const ms = Date.parse(item.createdAt)
@@ -774,7 +807,7 @@ function computeDynamicSectorTelemetry(
   const sectors = [
     { label: 'Telecom', status: toStatus(telecomScore), score: telecomScore },
     { label: 'Supply Chain', status: toStatus(supplyScore), score: supplyScore },
-    { label: 'Power/Water', status: toStatus(powerScore), score: powerScore },
+    { label: 'Power / Water / Weather', status: toStatus(powerScore), score: powerScore },
     { label: 'Healthcare', status: toStatus(healthScore), score: healthScore },
   ]
 
@@ -802,6 +835,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const [selectedRegion, setSelectedRegion] = useState<RegionItem>(regions.find((r) => r.regionCode === 'CA-ON') || regions[0])
   const [autoDetected, setAutoDetected] = useState<boolean>(false)
   const [mapMode, setMapMode] = useState<'vector' | 'globe' | 'street'>('vector')
+  useEffect(() => { setMapMode('globe') }, [])
   const [viewScope, setViewScope] = useState<'Canada' | 'Global'>('Canada')
   const [globalOverview, setGlobalOverview] = useState<boolean>(false)
   const [canadaOverview, setCanadaOverview] = useState<boolean>(false)
@@ -988,11 +1022,11 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     const mercatorScale = (256 * Math.pow(2, streetTileZoom)) / (2 * Math.PI)
     const isDefaultZoom = Math.abs(zoomLevel - 1) < 0.05
     const centerLng = isDefaultZoom ? (viewScope === 'Canada' ? -96 : 10) : selectedRegion.lng
-    const centerLat = isDefaultZoom ? (viewScope === 'Canada' ? 56 : 22) : selectedRegion.lat
+    const centerLat = isDefaultZoom ? (viewScope === 'Canada' ? 60 : 22) : selectedRegion.lat
     return geoMercator()
       .center([centerLng, centerLat])
       .scale(mercatorScale)
-      .translate([centerX + panOffset.x, 260 + panOffset.y])
+      .translate([centerX + panOffset.x, (isMobile ? 175 : 135) + panOffset.y])
   }, [selectedRegion.lng, selectedRegion.lat, streetTileZoom, zoomLevel, viewScope, panOffset.x, panOffset.y, isMobile])
 
   const streetTiles = useMemo(() => {
@@ -1003,7 +1037,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     const centerX = isMobile ? 500 : 660
     const isDefaultZoom = Math.abs(zoomLevel - 1) < 0.05
     const centerLng = isDefaultZoom ? (viewScope === 'Canada' ? -96 : 10) : selectedRegion.lng
-    const centerLat = isDefaultZoom ? (viewScope === 'Canada' ? 56 : 22) : selectedRegion.lat
+    const centerLat = isDefaultZoom ? (viewScope === 'Canada' ? 60 : 22) : selectedRegion.lat
 
     const lon2tile = (lon: number) => Math.floor(((lon + 180) / 360) * n)
     const lat2tile = (lat: number) => {
@@ -1081,7 +1115,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     setLoadingRegionalNews(true)
     setTickerIdx(0)
     const cacheKey = selectedRegion.regionCode
-    const winCache = (typeof window !== 'undefined' ? ((window as unknown as { __tnrCacheV11?: Record<string, { ts: number; items: IncidentItem[] }> }).__tnrCacheV11 ||= {}) : {})
+    const winCache = (typeof window !== 'undefined' ? ((window as unknown as { __tnrCacheV20?: Record<string, { ts: number; items: IncidentItem[] }> }).__tnrCacheV20 ||= {}) : {})
     const cached = winCache[cacheKey]
     if (cached && Date.now() - cached.ts < 180000) {
       setLiveRegionalItems(cached.items)
@@ -1120,7 +1154,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   useEffect(() => {
     if (!globalOverview) return
     const globalCodes = ['US', 'GB', 'DE', 'JP', 'AU', 'NZ', 'IN', 'FR', 'IT', 'BR', 'KR', 'CN']
-    const winCache = (typeof window !== 'undefined' ? ((window as unknown as { __tnrCacheV11?: Record<string, { ts: number; items: IncidentItem[] }> }).__tnrCacheV11 ||= {}) : {})
+    const winCache = (typeof window !== 'undefined' ? ((window as unknown as { __tnrCacheV20?: Record<string, { ts: number; items: IncidentItem[] }> }).__tnrCacheV20 ||= {}) : {})
     globalCodes.forEach((code) => {
       const reg = regions.find((r) => r.regionCode === code)
       if (!reg) return
@@ -1129,7 +1163,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         setLiveByRegion((prev) => (prev[code] ? prev : { ...prev, [code]: cached.items }))
         return
       }
-      fetch(`/api/news?regionCode=${encodeURIComponent(code)}&regionName=${encodeURIComponent(reg.name)}`)
+      fetch(`/api/news?regionCode=${encodeURIComponent(code)}&regionName=${encodeURIComponent(reg.name)}&_v=20`)
         .then((res) => res.json())
         .then((data: { items?: IncidentItem[] }) => {
           const items = Array.isArray(data?.items) ? data.items : []
@@ -1141,9 +1175,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   }, [globalOverview, regions])
 
   useEffect(() => {
-    if (!canadaOverview) return
     const caCodes = ['CA-ON', 'CA-QC', 'CA-BC', 'CA-AB', 'CA-MB', 'CA-SK', 'CA-NS', 'CA-NB', 'CA-NL', 'CA-PE', 'CA-NT', 'CA-YT', 'CA-NU']
-    const winCache = (typeof window !== 'undefined' ? ((window as unknown as { __tnrCacheV11?: Record<string, { ts: number; items: IncidentItem[] }> }).__tnrCacheV11 ||= {}) : {})
+    const winCache = (typeof window !== 'undefined' ? ((window as unknown as { __tnrCacheV20?: Record<string, { ts: number; items: IncidentItem[] }> }).__tnrCacheV20 ||= {}) : {})
     caCodes.forEach((code) => {
       const reg = regions.find((r) => r.regionCode === code)
       if (!reg) return
@@ -1152,7 +1185,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         setLiveByRegion((prev) => (prev[code] ? prev : { ...prev, [code]: cached.items }))
         return
       }
-      fetch(`/api/news?regionCode=${encodeURIComponent(code)}&regionName=${encodeURIComponent(reg.name)}`)
+      fetch(`/api/news?regionCode=${encodeURIComponent(code)}&regionName=${encodeURIComponent(reg.name)}&_v=20`)
         .then((res) => res.json())
         .then((data: { items?: IncidentItem[] }) => {
           const items = Array.isArray(data?.items) ? data.items : []
@@ -1266,63 +1299,120 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     () => computeLiveSectorStatuses(selectedRegion, activeRegionItems, rawSelectedScore),
     [selectedRegion, activeRegionItems, rawSelectedScore]
   )
-  const globalCountrySummaries = useMemo(() => {
-    const worldRegs = regions.filter((r) => !r.regionCode.startsWith('CA-'))
-    const scoreItem = (it: IncidentItem): number => {
-      const txt = `${it.sourceFeed || ''} ${it.title}`
-      if (SECTOR_PATTERNS.telecom.test(txt) || SECTOR_PATTERNS.supplyChain.test(txt) || SECTOR_PATTERNS.powerWater.test(txt) || SECTOR_PATTERNS.healthcare.test(txt)) return 3
-      if (it.isOfficialGov && /(warning|advisory|alert|outage|critical|emergency|vulnerability|exploit|recall)/i.test(txt)) return 2
-      if (it.isOfficialGov) return 1
-      return 0
-    }
-    return worldRegs
-      .map((reg) => {
-        const cached = liveByRegion[reg.regionCode]
-        const stored = relevantIncidents.filter((i) => i.regionCode === reg.regionCode)
-        const pool = [...(cached || []), ...stored].sort((a, b) => scoreItem(b) - scoreItem(a))
-        const raw = computeLiveRegionScore(reg.threatScore, pool)
-        const sectors = computeLiveSectorStatuses(reg, pool, raw)
-        const risk = getRiskDetails(sectors.syncedScore)
-        return {
-          region: reg,
-          topItem: pool[0] || null,
-          allItems: pool,
-          score: sectors.syncedScore,
-          sectors,
-          risk,
-        }
-      })
-      .sort((a, b) => b.score - a.score)
-  }, [regions, liveByRegion, relevantIncidents])
+  const PROVINCE_CITY_HINTS: Record<string, RegExp> = {
+    'CA-ON': /\b(ontario|toronto|ottawa|mississauga|brampton|hamilton|london|markham|vaughan|kitchener|waterloo|windsor|oshawa|barrie|kingston|sudbury|thunder bay|hydro one|toronto hydro)\b/i,
+    'CA-QC': /\b(quebec|québec|montreal|montréal|laval|gatineau|longueuil|sherbrooke|saguenay|trois-rivières|hydro-québec|hydro-quebec)\b/i,
+    'CA-BC': /\b(british columbia|vancouver|surrey|burnaby|richmond|kelowna|victoria|abbotsford|coquitlam|nanaimo|kamloops|bc hydro)\b/i,
+    'CA-AB': /\b(alberta|calgary|edmonton|red deer|lethbridge|fort mcmurray|medicine hat|grande prairie|enmax|epcor|atco)\b/i,
+    'CA-MB': /\b(manitoba|winnipeg|brandon|steinbach|thompson|portage la prairie|manitoba hydro)\b/i,
+    'CA-SK': /\b(saskatchewan|saskatoon|regina|prince albert|moose jaw|swift current|saskpower)\b/i,
+    'CA-NS': /\b(nova scotia|halifax|cape breton|sydney|dartmouth|truro|new glasgow|nova scotia power)\b/i,
+    'CA-NB': /\b(new brunswick|moncton|saint john|fredericton|dieppe|miramichi|nb power)\b/i,
+    'CA-NL': /\b(newfoundland|labrador|st\. john's|corner brook|mount pearl|gander|newfoundland power|nl hydro)\b/i,
+    'CA-PE': /\b(prince edward island|charlottetown|summerside|maritime electric)\b/i,
+    'CA-NT': /\b(northwest territories|yellowknife|hay river|inuvik|fort smith|ntpc)\b/i,
+    'CA-YT': /\b(yukon|whitehorse|dawson city|watson lake|atco electric yukon)\b/i,
+    'CA-NU': /\b(nunavut|iqaluit|rankin inlet|arviat|baker lake|qulliq)\b/i,
+  }
 
-  const canadaProvinceSummaries = useMemo(() => {
-    const caRegs = regions.filter((r) => r.regionCode.startsWith('CA-'))
-    const scoreItem = (it: IncidentItem): number => {
-      const txt = `${it.sourceFeed || ''} ${it.title}`
-      if (SECTOR_PATTERNS.telecom.test(txt) || SECTOR_PATTERNS.supplyChain.test(txt) || SECTOR_PATTERNS.powerWater.test(txt) || SECTOR_PATTERNS.healthcare.test(txt)) return 3
-      if (it.isOfficialGov && /(warning|advisory|alert|outage|critical|emergency|vulnerability|exploit|recall)/i.test(txt)) return 2
-      if (it.isOfficialGov) return 1
-      return 0
-    }
-    return caRegs
-      .map((reg) => {
-        const cached = liveByRegion[reg.regionCode]
-        const stored = relevantIncidents.filter((i) => i.regionCode === reg.regionCode)
-        const pool = [...(cached || []), ...stored].sort((a, b) => scoreItem(b) - scoreItem(a))
-        const raw = computeLiveRegionScore(reg.threatScore, pool)
-        const sectors = computeLiveSectorStatuses(reg, pool, raw)
-        const risk = getRiskDetails(sectors.syncedScore)
-        return {
-          region: reg,
-          topItem: pool[0] || null,
-          allItems: pool,
-          score: sectors.syncedScore,
-          sectors,
-          risk,
-        }
+  const isProvincialOrRegionalAlert = (it: IncidentItem | null | undefined) =>
+    !!it &&
+    (!it.isOfficialGov ||
+      it.govLevel === 'provincial' ||
+      /(environment canada|weather\.gc\.ca|noaa|national weather service|usgs|seismic)/i.test(it.sourceFeed || ''))
+
+  const filterIndividualRegionFeed = (reg: RegionItem, items: IncidentItem[]) =>
+    items.filter((it) => it.regionCode === reg.regionCode && !isSyntheticFallbackItem(it) && isSiteObjectiveRelevant(it))
+
+  const buildAllProvincesOverview = (caRegs: RegionItem[], byRegion: Record<string, IncidentItem[]>) => {
+    const usedRegionalTitles = new Set<string>()
+    return caRegs.map((reg) => {
+      const cityRx = PROVINCE_CITY_HINTS[reg.regionCode]
+      const regItems = (byRegion[reg.regionCode] || []).filter(
+        (x) => x.regionCode === reg.regionCode && !isSyntheticFallbackItem(x) && isSiteObjectiveRelevant(x)
+      )
+      const seenLocal = new Set<string>()
+      const deduped = regItems.filter((it) => {
+        const key = plainEnglishHeadline(it.title).toLowerCase()
+        if (!key || seenLocal.has(key)) return false
+        seenLocal.add(key)
+        return true
       })
-      .sort((a, b) => b.score - a.score)
-  }, [regions, liveByRegion, relevantIncidents])
+      const part = partitionRegionTelemetry(reg, deduped)
+      const rankedRegional = [...part.regionalItems].sort((a, b) => {
+        const hayA = (a.title || '') + ' ' + (a.sourceFeed || '')
+        const hayB = (b.title || '') + ' ' + (b.sourceFeed || '')
+        const affA = cityRx ? Number(cityRx.test(hayA)) : 0
+        const affB = cityRx ? Number(cityRx.test(hayB)) : 0
+        if (affB !== affA) return affB - affA
+        const timeDiff = (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0)
+        if (timeDiff !== 0) return timeDiff
+        return getAdvisorySeverityScore(b) - getAdvisorySeverityScore(a)
+      })
+      const uniqueRegional = rankedRegional.filter((it) => !usedRegionalTitles.has(plainEnglishHeadline(it.title).toLowerCase()))
+      const topPick = uniqueRegional[0] || rankedRegional[0] || null
+      if (topPick && isProvincialOrRegionalAlert(topPick)) {
+        usedRegionalTitles.add(plainEnglishHeadline(topPick.title).toLowerCase())
+      }
+      return {
+        region: reg,
+        score: part.overallScore,
+        risk: getRiskDetails(part.overallScore),
+        sectors: part.sectors,
+        topItem: topPick,
+        allItems: deduped,
+      }
+    })
+  }
+
+  const buildAllGlobalOverview = (globalRegs: RegionItem[], byRegion: Record<string, IncidentItem[]>) => {
+    const usedTitles = new Set<string>()
+    return globalRegs.map((reg) => {
+      const regItems = (byRegion[reg.regionCode] || []).filter(
+        (x) => x.regionCode === reg.regionCode && !isSyntheticFallbackItem(x) && isSiteObjectiveRelevant(x)
+      )
+      const seenLocal = new Set<string>()
+      const deduped = regItems.filter((it) => {
+        const key = plainEnglishHeadline(it.title).toLowerCase()
+        if (!key || seenLocal.has(key)) return false
+        seenLocal.add(key)
+        return true
+      })
+
+      const sorted = [...deduped]
+        .filter((it) => !usedTitles.has(plainEnglishHeadline(it.title).toLowerCase()))
+        .sort(
+          (a, b) =>
+            (Math.floor(getAdvisorySeverityScore(b) / 31) - Math.floor(getAdvisorySeverityScore(a) / 31)) ||
+            ((Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0))
+        )
+
+      const topPick = sorted[0] || null
+      if (topPick) {
+        usedTitles.add(plainEnglishHeadline(topPick.title).toLowerCase())
+      }
+      const topScore = topPick ? getAdvisorySeverityScore(topPick) : 18
+      return {
+        region: reg,
+        score: topScore,
+        risk: getRiskDetails(topScore),
+        sectors: partitionRegionTelemetry(reg, deduped).sectors,
+        topItem: topPick,
+        allItems: deduped,
+      }
+    })
+  }
+
+  const globalCountrySummaries = useMemo(
+    () => buildAllGlobalOverview(regions.filter((r) => !r.regionCode.startsWith('CA-')), liveByRegion),
+    [regions, liveByRegion]
+  )
+
+  const canadaProvinceSummaries = useMemo(
+    () => buildAllProvincesOverview(regions.filter((r) => r.regionCode.startsWith('CA-')), liveByRegion),
+    [regions, liveByRegion]
+  )
+
   const globalAggregate = useMemo(() => {
     if (!globalCountrySummaries.length) {
       return { score: 35, telecom: 'normal', supplyChain: 'normal', powerWater: 'normal', healthcare: 'normal', telecomScore: 24, supplyChainScore: 22, powerWaterScore: 23, healthcareScore: 21 }
@@ -1693,6 +1783,28 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           transform-origin: center center;
         }
         .tnr-loading-pill { animation: tnrPulseLoad 1.2s ease-in-out infinite; }
+        .tnr-root, .tnr-root *, .tnr-root *::before, .tnr-root *::after {
+          box-sizing: border-box;
+        }
+        .tnr-root {
+          overflow-x: hidden;
+        }
+        @media (max-width: 820px) {
+          .tnr-root section,
+          .tnr-root header,
+          .tnr-root footer {
+            max-width: 100vw !important;
+            overflow-x: hidden !important;
+          }
+          .tnr-card-wrap,
+          .tnr-modal-dialog {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            overflow-wrap: break-word;
+            word-break: break-word;
+          }
+        }
         .tnr-root p,
         .tnr-root li,
         .tnr-root input,
@@ -2051,7 +2163,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                     </div>
                   </div>
                   {loadingRegionalNews && (<div className="tnr-loading-pill" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14.5px', fontWeight: 700, color: isLight ? '#991b1b' : '#fecaca', background: isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.18)', border: isLight ? '1px solid #fca5a5' : '1px solid rgba(248, 113, 113, 0.35)', borderRadius: '6px', padding: '5px 8px', marginBottom: '6px' }}><span className="tnr-timer-badge" aria-hidden="true"><span className="tnr-hourglass-spin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="5" y="2.5" width="14" height="2.4" rx="1" fill="#991b1b" /><rect x="5" y="19.1" width="14" height="2.4" rx="1" fill="#991b1b" /><path d="M7 4.9H17V7.2C17 9.6 14.8 11.2 12 12C9.2 11.2 7 9.6 7 7.2V4.9Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M7 19.1H17V16.8C17 14.4 14.8 12.8 12 12C9.2 12.8 7 14.4 7 16.8V19.1Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M8.8 7.5H15.2C14.7 9.1 13.5 10.2 12 10.7C10.5 10.2 9.3 9.1 8.8 7.5Z" fill="#dc2626" /><path d="M8.5 18.2H15.5C15.1 16.6 13.8 15.6 12 15.2C10.2 15.6 8.9 16.6 8.5 18.2Z" fill="#dc2626" /><line x1="12" y1="12" x2="12" y2="15.4" stroke="#dc2626" strokeWidth="1.3" strokeLinecap="round" /></svg></span></span><span>Syncing live telemetry...</span></div>)}
-                      {[{ l: 'Telecom / Cyber Attack', v: effectiveSectors.telecom, sc: effectiveSectors.telecomScore }, { l: 'Supply Chain', v: effectiveSectors.supplyChain, sc: effectiveSectors.supplyChainScore }, { l: 'Power/Water', v: effectiveSectors.powerWater, sc: effectiveSectors.powerWaterScore }, { l: 'Healthcare', v: effectiveSectors.healthcare, sc: effectiveSectors.healthcareScore }].map((r) => (
+                      {[{ l: 'Telecom / Cyber Attack', v: effectiveSectors.telecom, sc: effectiveSectors.telecomScore }, { l: 'Supply Chain', v: effectiveSectors.supplyChain, sc: effectiveSectors.supplyChainScore }, { l: 'Power / Water / Weather', v: effectiveSectors.powerWater, sc: effectiveSectors.powerWaterScore }, { l: 'Healthcare', v: effectiveSectors.healthcare, sc: effectiveSectors.healthcareScore }].map((r) => (
                     <div key={r.l} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3.5px 0', borderBottom: `1px solid ${ui.borderStrong}`, fontSize: '15px' }}>
                       <span>{r.l}</span>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
@@ -2380,12 +2492,12 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                 </div>
                 {leftPanel === 'open' && (
                   <div>
-                    <div style={{ position: 'relative', width: '100%', marginBottom: '7px' }}><input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="🔍 Search province or country..." style={{ width: '100%', boxSizing: 'border-box', padding: '6px 28px 6px 9px', borderRadius: '5px', border: `1px solid ${ui.borderStrong}`, background: ui.innerBg, color: ui.textMain, fontSize: '15px' }} />{searchQuery && <button type="button" onClick={() => setSearchQuery('')} title="Clear search" aria-label="Clear search" style={{ position: 'absolute', right: '6px', top: '50%', transform: 'translateY(-50%)', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, color: ui.textMain, borderRadius: '4px', width: '20px', height: '20px', fontSize: '11px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>✕</button>}</div>
+                    <div style={{ position: 'relative', width: '100%', marginBottom: '7px' }}><input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="🔍 Search province or country..." style={{ width: '100%', boxSizing: 'border-box', padding: '6px 28px 6px 9px', borderRadius: '5px', border: `1px solid ${ui.borderStrong}`, background: ui.innerBg, color: ui.textMain, fontSize: '15px' }} />{searchQuery && <button type="button" onClick={() => setSearchQuery('')} title="Clear search" aria-label="Clear search" style={{ position: 'absolute', right: '6px', top: '50%', transform: 'translateY(-50%)', background: isLight ? '#cbd5e1' : '#1e293b', border: `1px solid ${ui.borderStrong}`, color: ui.textMain, borderRadius: '4px', width: '22px', height: '22px', fontSize: '12px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, zIndex: 5 }}>✕</button>}</div>
                     {searchQuery.trim() ? (
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px' }}>
                         {visibleCanadianRegions.map((reg) => (
                           <div key={reg.id} onClick={() => { setAutoDetected(false); setGlobalOverview(false); setCanadaOverview(false); setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global', reg); setLeftPanel('minimized'); setRightPanel('open') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', padding: '4px 7px', borderRadius: '4px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? ui.activeTileBg : ui.innerGlass, border: selectedRegion.regionCode === reg.regionCode ? `1px solid ${ui.borderStrong}` : '1px solid transparent', fontSize: '15px', overflow: 'hidden' }}>
-                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '')}</span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0, overflow: 'hidden' }}><RegionFlagBadge code={reg.regionCode} width={16} height={10} /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '')}</span></span>
                             {renderStatusOrb(getRegionLiveScore(reg), 12)}
                           </div>
                         ))}
@@ -2397,7 +2509,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                             onClick={() => { setAutoDetected(false); setGlobalOverview(false); setCanadaOverview(true); resetCamera('Canada'); setLeftPanel('minimized'); setRightPanel('open') }}
                             style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', padding: '4px 7px', borderRadius: '4px', cursor: 'pointer', background: canadaOverview ? ui.activeTileBg : ui.innerGlass, border: canadaOverview ? `1px solid ${ui.borderStrong}` : '1px solid transparent', fontSize: '15px', fontWeight: 700, color: ui.accentBlue, overflow: 'hidden' }}
                           >
-                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Canada</span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><CanadaFlagIcon width={16} height={10} /><span>Canada</span></span>
                             {renderStatusOrb(canadaProvinceSummaries.length ? Math.max(...canadaProvinceSummaries.map((p) => p.score)) : 35, 12)}
                           </div>
                           {['CA-ON', 'CA-AB', 'CA-QC', 'CA-BC'].map((code) => {
@@ -2406,7 +2518,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                             const isAct = !canadaOverview && !globalOverview && selectedRegion.regionCode === reg.regionCode
                             return (
                               <div key={reg.id} onClick={() => { setAutoDetected(false); setGlobalOverview(false); setCanadaOverview(false); setSelectedRegion(reg); resetCamera('Canada', reg); setLeftPanel('minimized'); setRightPanel('open') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', padding: '4px 7px', borderRadius: '4px', cursor: 'pointer', background: isAct ? ui.activeTileBg : ui.innerGlass, border: isAct ? `1px solid ${ui.borderStrong}` : '1px solid transparent', fontSize: '15px', overflow: 'hidden' }}>
-                                <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '')}</span>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0, overflow: 'hidden' }}><RegionFlagBadge code={reg.regionCode} width={16} height={10} /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '')}</span></span>
                                 {renderStatusOrb(getRegionLiveScore(reg), 12)}
                               </div>
                             )
@@ -2419,7 +2531,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                             const isAct = !canadaOverview && !globalOverview && selectedRegion.regionCode === reg.regionCode
                             return (
                               <div key={reg.id} onClick={() => { setAutoDetected(false); setGlobalOverview(false); setCanadaOverview(false); setSelectedRegion(reg); resetCamera('Global', reg); setLeftPanel('minimized'); setRightPanel('open') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', padding: '4px 7px', borderRadius: '4px', cursor: 'pointer', background: isAct ? ui.activeTileBg : ui.innerGlass, border: isAct ? `1px solid ${ui.borderStrong}` : '1px solid transparent', fontSize: '15px', overflow: 'hidden' }}>
-                                <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name}</span>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0, overflow: 'hidden' }}><RegionFlagBadge code={reg.regionCode} width={16} height={10} /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name}</span></span>
                                 {renderStatusOrb(getRegionLiveScore(reg), 12)}
                               </div>
                             )
@@ -2437,7 +2549,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                       const extraGlobal = extraRegions.filter((r) => !r.regionCode.startsWith('CA-'))
                       const renderTile = (reg: RegionItem) => (
                         <div key={reg.id} onClick={() => { setAutoDetected(false); setGlobalOverview(false); setCanadaOverview(false); setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global', reg); setLeftPanel('minimized'); setRightPanel('open') }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '3px', padding: '4px 6px', borderRadius: '4px', cursor: 'pointer', background: selectedRegion.regionCode === reg.regionCode ? ui.activeTileBg : ui.innerGlass, border: selectedRegion.regionCode === reg.regionCode ? `1px solid ${ui.borderStrong}` : '1px solid transparent', fontSize: '15px', overflow: 'hidden' }}>
-                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '')}</span>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0, overflow: 'hidden' }}><RegionFlagBadge code={reg.regionCode} width={16} height={10} /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '')}</span></span>
                           {renderStatusOrb(getRegionLiveScore(reg), 12)}
                         </div>
                       )
@@ -2525,7 +2637,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                         </div>
                       </div>
                       {loadingRegionalNews && (<div className="tnr-loading-pill" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14.5px', fontWeight: 700, color: isLight ? '#991b1b' : '#fecaca', background: isLight ? '#fee2e2' : 'rgba(239, 68, 68, 0.18)', border: isLight ? '1px solid #fca5a5' : '1px solid rgba(248, 113, 113, 0.35)', borderRadius: '6px', padding: '5px 8px', marginBottom: '6px' }}><span className="tnr-timer-badge" aria-hidden="true"><span className="tnr-hourglass-spin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="5" y="2.5" width="14" height="2.4" rx="1" fill="#991b1b" /><rect x="5" y="19.1" width="14" height="2.4" rx="1" fill="#991b1b" /><path d="M7 4.9H17V7.2C17 9.6 14.8 11.2 12 12C9.2 11.2 7 9.6 7 7.2V4.9Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M7 19.1H17V16.8C17 14.4 14.8 12.8 12 12C9.2 12.8 7 14.4 7 16.8V19.1Z" fill="#ffffff" stroke="#b91c1c" strokeWidth="1.6" strokeLinejoin="round" /><path d="M8.8 7.5H15.2C14.7 9.1 13.5 10.2 12 10.7C10.5 10.2 9.3 9.1 8.8 7.5Z" fill="#dc2626" /><path d="M8.5 18.2H15.5C15.1 16.6 13.8 15.6 12 15.2C10.2 15.6 8.9 16.6 8.5 18.2Z" fill="#dc2626" /><line x1="12" y1="12" x2="12" y2="15.4" stroke="#dc2626" strokeWidth="1.3" strokeLinecap="round" /></svg></span></span><span>Syncing live telemetry...</span></div>)}
-                      {[{ l: 'Telecom / Cyber Attack', v: effectiveSectors.telecom, sc: effectiveSectors.telecomScore }, { l: 'Supply Chain', v: effectiveSectors.supplyChain, sc: effectiveSectors.supplyChainScore }, { l: 'Power/Water', v: effectiveSectors.powerWater, sc: effectiveSectors.powerWaterScore }, { l: 'Healthcare', v: effectiveSectors.healthcare, sc: effectiveSectors.healthcareScore }].map((r) => (
+                      {[{ l: 'Telecom / Cyber Attack', v: effectiveSectors.telecom, sc: effectiveSectors.telecomScore }, { l: 'Supply Chain', v: effectiveSectors.supplyChain, sc: effectiveSectors.supplyChainScore }, { l: 'Power / Water / Weather', v: effectiveSectors.powerWater, sc: effectiveSectors.powerWaterScore }, { l: 'Healthcare', v: effectiveSectors.healthcare, sc: effectiveSectors.healthcareScore }].map((r) => (
                         <div key={r.l} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4.5px 0', borderBottom: isLight ? '1px solid #e2e8f0' : '1px solid #1e293b', fontSize: '15px' }}>
                           <span style={{ color: ui.textBody, fontWeight: 600 }}>{r.l}</span>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -2578,7 +2690,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
 
       {/* COMPACT REGIONAL INFRASTRUCTURE STATUS EXPLANATION */}
-      <section style={{ maxWidth: '1140px', margin: '0 auto', padding: '20px 20px 0 20px' }}>
+      <section style={{ maxWidth: '1140px', margin: '0 auto', padding: isMobile ? '14px 12px 0 12px' : '20px 20px 0 20px' }}>
         <div
           id="ministry-alerts"
           style={{
@@ -2724,73 +2836,186 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               <span>Fetching live federal &amp; provincial ministry advisories for {selectedRegion.name}...</span>
             </div>
           ) : (globalOverview || canadaOverview) ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '14px' }}>
-              {(canadaOverview ? canadaProvinceSummaries : globalCountrySummaries).map((entry) => (
-                <div
-                  key={`global-card-${entry.region.regionCode}`}
-                  style={{
-                    background: ui.innerBg,
-                    borderRight: `1px solid ${ui.border}`, borderBottom: `1px solid ${ui.border}`, borderLeft: `1px solid ${ui.border}`, borderTop: `3px solid ${entry.risk.color}`,
-                    borderRadius: '10px',
-                    padding: '15px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    gap: '10px',
-                  }}
-                >
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '14.5px', fontWeight: 700, color: ui.textMain }}>
-                        {entry.region.regionCode.startsWith('CA-') ? <ProvincialFlagIcon code={entry.region.regionCode} /> : <CountryFlagIcon code={entry.region.regionCode} width={22} height={14} />}
-                        <span>{entry.region.name.replace(', Canada', '')}</span>
-                      </span>
-                      <span style={{ padding: '3px 8px', borderRadius: '5px', background: entry.risk.color, color: isLight ? '#1e293b' : '#090d16', fontSize: '15px', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                        {entry.risk.level} • {entry.score}/100
-                      </span>
-                    </div>
-                    {entry.topItem ? (
-                      <>
-                        {isAdvisoryAlertItem(entry.topItem) && (
-                          <div style={{ fontSize: '10.5px', fontWeight: 700, color: ui.accentGold, marginBottom: '4px', letterSpacing: '0.03em' }}>
-                            ⚠ TOP PRIORITY ADVISORY
-                          </div>
-                        )}
-                        <div style={{ fontSize: '15px', fontWeight: 700, color: ui.accentBlue, marginBottom: '3px' }}>
-                          {entry.topItem.isOfficialGov ? `🏛️ ${entry.topItem.sourceFeed}` : `📰 ${entry.topItem.sourceFeed}`}
-                        </div>
-                        <div style={{ fontSize: '15px', fontWeight: 600, color: ui.textSub, lineHeight: 1.45 }}>
-                          {plainEnglishHeadline(entry.topItem.title)}
-                        </div>
-                      </>
-                    ) : (
-                      <p style={{ fontSize: '15px', color: ui.textMuted, margin: 0, lineHeight: 1.5 }}>
-                        {entry.region.briefingSummary}
-                      </p>
-                    )}
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'auto auto', justifyContent: isMobile ? 'stretch' : 'space-between', alignItems: 'center', gap: '8px', paddingTop: '8px', borderTop: `1px solid ${ui.border}` }}>
-                    {entry.topItem?.externalUrl ? (
-                      <a href={entry.topItem.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px', padding: '7px 8px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, color: ui.textMain, fontSize: isMobile ? '12px' : '13px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>
-                        <span>Read Notice</span>
-                        <span>↗</span>
-                      </a>
-                    ) : (
-                      <span style={{ color: ui.textMuted, fontSize: '12px', fontWeight: 600, whiteSpace: 'nowrap' }}>Routine Active</span>
-                    )}
-                    <button
-                      onClick={() => {
-                        setModalCountryFilter(entry.region.regionCode)
-                        setModalOpen(true)
+            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
+              {[...(canadaOverview ? canadaProvinceSummaries : globalCountrySummaries)]
+                .sort((a, b) => (Date.parse(b.topItem?.createdAt || '') || 0) - (Date.parse(a.topItem?.createdAt || '') || 0))
+                .map((entry) => {
+                  const tItem = entry.topItem
+                  const tSev = entry.score
+                  const tSt = getCategoryStatusStyle(tSev)
+                  const tLife = tItem ? getAdvisoryLifecycleBadge(tItem.createdAt) : null
+                  const shortRegName = entry.region.name.split(',')[0].trim()
+                  const isCaProv = entry.region.regionCode.startsWith('CA-')
+                  return (
+                    <div
+                      key={`ov-${entry.region.regionCode}`}
+                      style={{
+                        background: ui.cardBg,
+                        borderTop: `1px solid ${ui.border}`,
+                        borderRight: `1px solid ${ui.border}`,
+                        borderBottom: `1px solid ${ui.border}`,
+                        borderLeft: `5px solid ${tSt.border}`,
+                        borderRadius: '10px',
+                        padding: '16px 18px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                        boxShadow: ui.cardShadow,
                       }}
-                      style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, color: ui.textMain, borderRadius: '6px', padding: '7px 8px', fontSize: isMobile ? '12px' : '13px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
                     >
-                      <span>{entry.region.regionCode.startsWith('CA-') ? 'Province Brief' : 'Country Brief'}</span>
-                      <span>↗</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setModalCountryFilter(entry.region.regionCode)
+                            setModalOpen(true)
+                          }}
+                          title={`Open ${shortRegName} Briefing & Guidance`}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'flex-start',
+                            gap: '8px',
+                            minWidth: 0,
+                            flex: 1,
+                            background: 'transparent',
+                            border: 'none',
+                            padding: 0,
+                            margin: 0,
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            color: ui.textMain,
+                            fontFamily: 'inherit',
+                          }}
+                        >
+                          <span style={{ paddingTop: '3px', flexShrink: 0 }}><RegionFlagBadge code={entry.region.regionCode} width={22} height={14} /></span>
+                          <span style={{ fontSize: isMobile ? '18.5px' : '20px', fontWeight: 800, color: ui.textMain, lineHeight: 1.28, whiteSpace: 'normal', overflow: 'visible', wordBreak: 'break-word', textDecoration: 'underline', textDecorationColor: ui.borderStrong, textUnderlineOffset: '3px' }}>
+                            {shortRegName}
+                          </span>
+                        </button>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            padding: '3px 10px',
+                            borderRadius: '6px',
+                            background: tSt.pillBg,
+                            border: `1px solid ${tSt.pillBorder}`,
+                            color: '#1e293b',
+                            fontSize: '11.5px',
+                            fontWeight: 700,
+                            letterSpacing: '0.03em',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <span>{tSev > 60 ? '⚠' : '●'} {tSt.label.toUpperCase()}</span>
+                          <span>• {tSev}/100</span>
+                        </span>
+                      </div>
+
+                      {tItem && tLife ? (
+                        <>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                            <span style={{ padding: '2px 8px', borderRadius: '5px', background: tLife.bg, border: `1px solid ${tLife.border}`, color: '#0f172a', fontSize: '11px', fontWeight: 700 }}>
+                              {tLife.text}
+                            </span>
+                            <span style={{ fontSize: '12px', fontWeight: 600, color: ui.textMuted }}>
+                              🕒 Verified {lastOfflineSync || formatFeedTimestamp(tItem.createdAt) || 'Live'}
+                            </span>
+                          </div>
+
+                          <div style={{ fontSize: '15px', fontWeight: 600, color: ui.textMain, lineHeight: 1.5, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                            {plainEnglishHeadline(tItem.title)}
+                          </div>
+
+                          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ padding: '3px 9px', borderRadius: '5px', background: ui.innerBg, border: `1px solid ${ui.border}`, fontSize: '12px', fontWeight: 600, color: ui.textSub }}>
+                              {tItem.isOfficialGov ? '✅ Official Agency Confirmed' : '📡 Media Report • Monitoring'}
+                            </span>
+                            <span style={{ padding: '3px 9px', borderRadius: '5px', background: ui.innerBg, border: `1px solid ${ui.border}`, fontSize: '12px', fontWeight: 600, color: ui.textSub }}>
+                              {isCaProv ? '📍 Regional' : `🌐 ${shortRegName} National`}
+                            </span>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', paddingTop: '10px', borderTop: `1px solid ${ui.border}` }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+                              <span style={{ fontSize: '12.5px', fontWeight: 600, color: ui.textSub }}>
+                                {(tItem.isOfficialGov ? '🏛️ ' : '📰 ') + tItem.sourceFeed}
+                              </span>
+                              {formatFeedTimestamp(tItem.createdAt) && (
+                                <span style={{ fontSize: '12px', fontWeight: 600, color: ui.textMuted }}>
+                                  Published {formatFeedTimestamp(tItem.createdAt)}
+                                </span>
+                              )}
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                              {tItem.externalUrl && (
+                                <a
+                                  href={/^https?:\/\//i.test(tItem.externalUrl) ? tItem.externalUrl : countryGuidance.portalUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 11px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, color: ui.textMain, fontSize: '12.5px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}
+                                >
+                                  <span>Read Notice</span>
+                                  <span>↗</span>
+                                </a>
+                              )}
+                              <button
+                                onClick={() => {
+                                  setModalCountryFilter(entry.region.regionCode)
+                                  setModalOpen(true)
+                                }}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 11px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, color: ui.textMain, fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                              >
+                                <span>{isCaProv ? 'Province Brief' : 'Country Brief'}</span>
+                                <span>↗</span>
+                              </button>
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                            <span style={{ padding: '2px 8px', borderRadius: '5px', background: '#dcfce7', border: '1px solid #22c55e', color: '#0f172a', fontSize: '11px', fontWeight: 700 }}>
+                              🟢 NORMAL BASELINE
+                            </span>
+                            <span style={{ fontSize: '12px', fontWeight: 600, color: ui.textMuted }}>
+                              🕒 Verified {lastOfflineSync || 'Live'}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '14.5px', fontWeight: 500, color: ui.textSub, lineHeight: 1.5 }}>
+                            Normal provincial operations across {shortRegName}. No active provincial weather, grid, or infrastructure alerts.
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ padding: '3px 9px', borderRadius: '5px', background: ui.innerBg, border: `1px solid ${ui.border}`, fontSize: '12px', fontWeight: 600, color: ui.textSub }}>
+                              ✅ Official Portal Monitoring
+                            </span>
+                            <span style={{ padding: '3px 9px', borderRadius: '5px', background: ui.innerBg, border: `1px solid ${ui.border}`, fontSize: '12px', fontWeight: 600, color: ui.textSub }}>
+                              {isCaProv ? '📍 Regional' : `🌐 ${shortRegName} National`}
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', paddingTop: '10px', borderTop: `1px solid ${ui.border}` }}>
+                            <span style={{ fontSize: '12.5px', fontWeight: 600, color: ui.textMuted }}>
+                              🏛️ Routine Baseline Active
+                            </span>
+                            <button
+                              onClick={() => {
+                                setModalCountryFilter(entry.region.regionCode)
+                                setModalOpen(true)
+                              }}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 11px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, color: ui.textMain, fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                            >
+                              <span>{isCaProv ? 'Province Brief' : 'Country Brief'}</span>
+                              <span>↗</span>
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )
+                })}
             </div>
           ) : (
             // UNIFIED 2-COLUMN STREAM: PROVINCIAL/REGIONAL FEED + FEDERAL/NATIONAL FEED (ZERO EMPTY BOXES)
@@ -2815,7 +3040,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                 },
                 {
                   key: 'federal_stream',
-                  scopeBadge: isProv ? '🇨🇦 CANADA FEDERAL AGENCIES' : '🛡️ NATIONAL & GLOBAL CYBER / HAZARD AGENCIES',
+                  scopeBadge: isProv ? 'CANADA FEDERAL AGENCIES' : '🛡️ NATIONAL & GLOBAL CYBER / HAZARD AGENCIES',
                   title: isProv
                     ? '🛡️ Federal Advisories (CCCS Cyber, Public Safety, Health Canada / CFIA & Transport)'
                     : `🛡️ Official Cyber, Security & Hazard Advisories (${regionNameShort})`,
@@ -2859,6 +3084,13 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                           <div style={{ fontSize: '15px', fontWeight: 700, color: ui.textMain, lineHeight: 1.35 }}>
                             {card.title} ({Math.max(1, card.items.length)})
                           </div>
+                          <div style={{ fontSize: '12.5px', fontWeight: 500, color: ui.textSub, lineHeight: 1.4 }}>
+                            {card.key === 'federal_stream'
+                              ? (isProv
+                                  ? 'National cyber software patch bulletins & federal safety alerts across Canada (0–30 = routine vendor updates; everyday services normal).'
+                                  : `National cyber & emergency agency advisories for ${regionNameShort} (0–30 = routine monitoring).`)
+                              : `Local power grid, severe weather warnings, telecom & transit reports specific to ${regionNameShort}.`}
+                          </div>
                         </div>
 
                         {card.items.length > 0 ? (
@@ -2869,59 +3101,113 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                               <div
                                 key={`min-item-${adv.id}`}
                                 style={{
-                                  padding: '10px 12px',
+                                  padding: '15px 16px',
                                   background: itemSev >= 61 ? ui.advisoryCardBg : ui.cardBg,
                                   borderTop: `1px solid ${ui.border}`,
                                   borderRight: `1px solid ${ui.border}`,
                                   borderBottom: `1px solid ${ui.border}`,
                                   borderLeft: `4px solid ${itemSt.border}`,
-                                  borderRadius: '7px',
+                                  borderRadius: '8px',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: '10px',
                                 }}
                               >
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginBottom: '5px' }}>
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '1.5px 7px', borderRadius: '4px', background: itemSt.pillBg, border: `1px solid ${itemSt.pillBorder}`, color: '#1e293b', fontSize: '11px', fontWeight: 700, letterSpacing: '0.03em' }}>
-                                    <span>{itemSev > 60 ? '⚠' : '●'} {itemSt.label.toUpperCase()}</span>
-                                    <span>• {itemSev}/100</span>
-                                  </span>
-                                </div>
-                                <div style={{ fontSize: '15px', fontWeight: 600, color: ui.textSub, lineHeight: 1.48 }}>
-                                  {plainEnglishHeadline(adv.title)}
-                                </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '8px', marginTop: '8px', paddingTop: '6px', borderTop: `1px dashed ${ui.border}` }}>
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: ui.textMuted }}>
-                                      {(adv.isOfficialGov ? '🏛️ Official Agency • ' : '📰 Verified Media Report • ') + adv.sourceFeed}
-                                    </span>
-                                    {formatFeedTimestamp(adv.createdAt) && (
-                                      <span style={{ fontSize: '12px', fontWeight: 700, color: ui.textMain }}>
-                                        🕒 {formatFeedTimestamp(adv.createdAt)}
-                                      </span>
-                                    )}
-                                  </div>
-                                  {adv.externalUrl && (
-                                    <a href={adv.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 10px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, fontSize: '13px', fontWeight: 700, color: ui.textMain, textDecoration: 'none', whiteSpace: 'nowrap' }}>
-                                      <span>Read Notice</span><span>↗</span>
-                                    </a>
-                                  )}
-                                </div>
+                                {(() => {
+                                  const itemLife = getAdvisoryLifecycleBadge(adv.createdAt)
+                                  return (
+                                    <>
+                                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                          <span style={{ padding: '2.5px 9px', borderRadius: '5px', background: itemLife.bg, border: `1px solid ${itemLife.border}`, color: '#0f172a', fontSize: '11px', fontWeight: 700, letterSpacing: '0.02em' }}>
+                                            {itemLife.text}
+                                          </span>
+                                          {itemSev > 30 && (
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2.5px 9px', borderRadius: '5px', background: itemSt.pillBg, border: `1px solid ${itemSt.pillBorder}`, color: '#1e293b', fontSize: '11px', fontWeight: 700, letterSpacing: '0.03em' }}>
+                                              <span>{itemSev > 60 ? '⚠' : '●'} {itemSt.label.toUpperCase()}</span>
+                                              <span>• {itemSev}/100</span>
+                                            </span>
+                                          )}
+                                        </div>
+                                        <span style={{ fontSize: '12px', fontWeight: 600, color: ui.textMuted }}>
+                                          🕒 Verified {lastOfflineSync || formatFeedTimestamp(adv.createdAt) || 'Live'}
+                                        </span>
+                                      </div>
+
+                                      <div style={{ fontSize: '15px', fontWeight: 600, color: ui.textMain, lineHeight: 1.55, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                                        {plainEnglishHeadline(adv.title)}
+                                      </div>
+                                      {/security advisory \(av\d+/i.test(adv.title || '') && (
+                                        <div style={{ fontSize: '12.5px', fontWeight: 500, color: ui.textSub, lineHeight: 1.4 }}>
+                                          ℹ️ Routine vendor software patch bulletin for IT teams — everyday public power, internet, and banking services remain normal.
+                                        </div>
+                                      )}
+
+                                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+                                        <span style={{ padding: '3px 9px', borderRadius: '5px', background: ui.innerBg, border: `1px solid ${ui.border}`, fontSize: '12px', fontWeight: 600, color: ui.textSub }}>
+                                          {adv.isOfficialGov ? '✅ Official Agency Confirmed' : '📡 Media Report • Monitoring'}
+                                        </span>
+                                        <span style={{ padding: '3px 9px', borderRadius: '5px', background: ui.innerBg, border: `1px solid ${ui.border}`, fontSize: '12px', fontWeight: 600, color: ui.textSub }}>
+                                          {card.key === 'federal_stream'
+                                            ? (isProv ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}><CanadaFlagIcon width={15} height={10} /><span>National / Federal</span></span> : `🌐 ${regionNameShort} National`)
+                                            : '📍 Regional'}
+                                        </span>
+                                      </div>
+
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', paddingTop: '8px', borderTop: `1px solid ${ui.border}` }}>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                          <span style={{ fontSize: '12.5px', fontWeight: 600, color: ui.textSub }}>
+                                            {(adv.isOfficialGov ? '🏛️ ' : '📰 ') + adv.sourceFeed}
+                                          </span>
+                                          {formatFeedTimestamp(adv.createdAt) && (
+                                            <span style={{ fontSize: '12px', fontWeight: 600, color: ui.textMuted }}>
+                                              Published {formatFeedTimestamp(adv.createdAt)}
+                                            </span>
+                                          )}
+                                        </div>
+                                        {adv.externalUrl && (
+                                          <a href={/^https?:\/\//i.test(adv.externalUrl) ? adv.externalUrl : countryGuidance.portalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 12px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, fontSize: '13px', fontWeight: 700, color: ui.textMain, textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                                            <span>Read Notice</span><span>↗</span>
+                                          </a>
+                                        )}
+                                      </div>
+                                    </>
+                                  )
+                                })()}
                               </div>
                             )
                           })
                         ) : (
-                          <div style={{ padding: '12px', background: ui.cardBg, borderTop: `1px solid ${ui.border}`, borderRight: `1px solid ${ui.border}`, borderBottom: `1px solid ${ui.border}`, borderLeft: '4px solid #10b981', borderRadius: '7px' }}>
-                            <div style={{ marginBottom: '5px' }}>
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '1.5px 7px', borderRadius: '4px', background: '#a7f3d0', border: '1px solid #10b981', color: '#1e293b', fontSize: '11px', fontWeight: 700 }}>
+                          <div style={{ padding: '16px 18px', background: ui.cardBg, borderTop: `1px solid ${ui.border}`, borderRight: `1px solid ${ui.border}`, borderBottom: `1px solid ${ui.border}`, borderLeft: '4px solid #10b981', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '3px 10px', borderRadius: '6px', background: '#a7f3d0', border: '1px solid #10b981', color: '#1e293b', fontSize: '11.5px', fontWeight: 700 }}>
                                 ● NORMAL • {card.score}/100
                               </span>
+                              <span style={{ fontSize: '12px', fontWeight: 600, color: ui.textMuted }}>
+                                🕒 Verified {lastOfflineSync || 'Live'}
+                              </span>
                             </div>
-                            <div style={{ fontSize: '15px', fontWeight: 600, color: ui.textSub, lineHeight: 1.48 }}>
+                            <div>
+                              <span style={{ padding: '2.5px 9px', borderRadius: '5px', background: '#dcfce7', border: '1px solid #22c55e', color: '#0f172a', fontSize: '11px', fontWeight: 700 }}>
+                                🟢 NORMAL BASELINE
+                              </span>
+                            </div>
+                            <div style={{ fontSize: '15px', fontWeight: 600, color: ui.textMain, lineHeight: 1.55, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                               {card.fallbackTitle}
                             </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '8px', paddingTop: '6px', borderTop: `1px dashed ${ui.border}` }}>
-                              <span style={{ fontSize: '12.5px', fontWeight: 600, color: ui.textMuted }}>
-                                🏛️ Official Portal • {card.fallbackSource}
+                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+                              <span style={{ padding: '3px 9px', borderRadius: '5px', background: ui.innerBg, border: `1px solid ${ui.border}`, fontSize: '12px', fontWeight: 600, color: ui.textSub }}>
+                                ✅ Official Portal Monitoring
                               </span>
-                              <a href={card.fallbackUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 10px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, fontSize: '13px', fontWeight: 700, color: ui.textMain, textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                              <span style={{ padding: '3px 9px', borderRadius: '5px', background: ui.innerBg, border: `1px solid ${ui.border}`, fontSize: '12px', fontWeight: 600, color: ui.textSub }}>
+                                {card.key === 'federal_stream' ? (isProv ? '🇨🇦 National / Federal' : `🌐 ${regionNameShort} National`) : '📍 Regional'}
+                              </span>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', paddingTop: '10px', borderTop: `1px solid ${ui.border}` }}>
+                              <span style={{ fontSize: '12.5px', fontWeight: 600, color: ui.textSub }}>
+                                🏛️ {card.fallbackSource}
+                              </span>
+                              <a href={card.fallbackUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 12px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, fontSize: '13px', fontWeight: 700, color: ui.textMain, textDecoration: 'none', whiteSpace: 'nowrap' }}>
                                 <span>Open Portal</span><span>↗</span>
                               </a>
                             </div>
@@ -2991,7 +3277,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         </div>
       </section>
 
-      <section id="index-guide" style={{ maxWidth: '1140px', margin: '0 auto', padding: '20px 20px 0 20px', scrollMarginTop: '72px' }}>
+      <section id="index-guide" style={{ maxWidth: '1140px', margin: '0 auto', padding: isMobile ? '14px 12px 0 12px' : '20px 20px 0 20px', scrollMarginTop: '72px' }}>
         <div style={{ background: isLight ? '#e2e8f0' : ui.cardBg, border: `1px solid ${ui.borderStrong}`, borderRadius: '10px', padding: '18px 20px', boxShadow: ui.cardShadow }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px', marginBottom: '6px' }}>
             <h2 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: ui.textMain, fontFamily: 'inherit' }}>
@@ -3002,7 +3288,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           <p style={{ fontSize: '15px', color: ui.textSub, margin: '0 0 12px 0', lineHeight: 1.55 }}>
             Measures how likely cyberattacks, internet drops, or utility issues are to impact everyday services (internet, banking, transit, power) across your selected province, state, or country.
           </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
             {[
               { range: '0–30 • Low Risk', color: '#10b981', pillBg: '#a7f3d0', pillBorder: '#10b981', desc: 'Normal daily operations; no widespread disruptions.' },
               { range: '31–60 • Moderate', color: '#eab308', pillBg: '#fde68a', pillBorder: '#eab308', desc: 'Routine monitoring or minor localized alerts; services normal.' },
@@ -3015,13 +3301,38 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
               </div>
             ))}
           </div>
-          <div style={{ marginTop: '10px', padding: '9px 12px', borderRadius: '7px', background: isLight ? '#f1f5f9' : ui.innerBg, border: `1px solid ${ui.borderStrong}`, fontSize: '15px', color: ui.textSub, lineHeight: 1.55 }}>
-            <strong style={{ color: ui.textMain }}>How Scores Are Calculated:</strong> Each region and sector (<strong style={{ color: ui.textMain }}>Telecom / Cyber Attack</strong>, <strong style={{ color: ui.textMain }}>Supply Chain</strong>, <strong style={{ color: ui.textMain }}>Power/Water</strong>, <strong style={{ color: ui.textMain }}>Healthcare</strong>) is scored live from <strong style={{ color: ui.textMain }}>0 to 100</strong> by combining baseline infrastructure telemetry with active official federal, provincial, and national advisories. If any sector enters <strong style={{ color: isLight ? '#92400e' : '#fef08a' }}>Advisory</strong> or <strong style={{ color: isLight ? '#b91c1c' : '#fecaca' }}>Disruption</strong> status, the overall score automatically elevates to match the highest active sector risk.
+          <div style={{ marginTop: '10px', padding: '12px 14px', borderRadius: '7px', background: isLight ? '#f1f5f9' : ui.innerBg, border: `1px solid ${ui.borderStrong}`, fontSize: '14.5px', color: ui.textSub, lineHeight: 1.6, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div>
+              <strong style={{ color: ui.textMain }}>How Scores Are Calculated:</strong> Each region and sector (<strong style={{ color: ui.textMain }}>Telecom / Cyber Attack</strong>, <strong style={{ color: ui.textMain }}>Supply Chain</strong>, <strong style={{ color: ui.textMain }}>Power / Water / Weather</strong>, <strong style={{ color: ui.textMain }}>Healthcare</strong>) is scored live from <strong style={{ color: ui.textMain }}>0 to 100</strong> by combining baseline telemetry with active official federal, provincial, and national advisories. If any sector enters <strong style={{ color: isLight ? '#92400e' : '#fef08a' }}>Advisory (31–60)</strong> or <strong style={{ color: isLight ? '#b91c1c' : '#fecaca' }}>Elevated/High Alert (61–100)</strong>, the overall region score automatically elevates to match the highest active sector risk.
+            </div>
+            <div style={{ borderTop: `1px dashed ${ui.border}`, paddingTop: '10px', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(250px, 1fr))', gap: '10px' }}>
+              <div style={{ background: ui.cardBg, border: `1px solid ${ui.border}`, borderRadius: '7px', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: ui.textMain }}>🕒 Card Age &amp; Recency Pills</div>
+                <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13.5px', color: ui.textSub, lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                  <li><strong style={{ color: ui.textMain }}>🔴 JUST REPORTED (&lt;1h) &amp; 🟠 TODAY (&lt;24h):</strong> Shows publication freshness, not danger level.</li>
+                  <li><strong style={{ color: ui.textMain }}>🟡 1–3d ago &amp; 🔵 4–7d ago:</strong> Tracks ongoing active multi-day advisories.</li>
+                </ul>
+              </div>
+              <div style={{ background: ui.cardBg, border: `1px solid ${ui.border}`, borderRadius: '7px', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: ui.textMain }}>🏛️ Regional vs. Federal Feeds</div>
+                <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13.5px', color: ui.textSub, lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                  <li><strong style={{ color: ui.textMain }}>Left Column (Provincial/Regional):</strong> Local power outages, severe weather, transit &amp; regional incidents.</li>
+                  <li><strong style={{ color: ui.textMain }}>Right Column (Federal/National):</strong> National cyber &amp; safety bulletins (0–30 = routine IT vendor patches).</li>
+                </ul>
+              </div>
+              <div style={{ background: ui.cardBg, border: `1px solid ${ui.border}`, borderRadius: '7px', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: ui.textMain }}>⏳ Auto-Expiry &amp; Freshness</div>
+                <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13.5px', color: ui.textSub, lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                  <li><strong style={{ color: ui.textMain }}>72-Hour Media Window:</strong> Verified news wire reports expire automatically after 3 days.</li>
+                  <li><strong style={{ color: ui.textMain }}>7-Day Official Agency Window:</strong> Government &amp; CERT advisories expire after 7 days.</li>
+                </ul>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section id="about" style={{ maxWidth: '1140px', margin: '0 auto', padding: '44px 20px', lineHeight: 1.7 }}>
+      <section id="about" style={{ maxWidth: '1140px', margin: '0 auto', padding: isMobile ? '28px 12px' : '44px 20px', lineHeight: 1.7 }}>
         <div style={{ textAlign: 'center', maxWidth: '780px', margin: '0 auto 36px auto' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '6px' }}>
             <svg width="34" height="34" viewBox="0 0 32 32" fill="none" style={{ flexShrink: 0 }}>
@@ -3055,7 +3366,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         </div>
 
         {/* 4 KEY BENEFITS CARDS */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '18px', marginBottom: '36px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(240px, 1fr))', gap: '18px', marginBottom: '36px' }}>
           {[
             {
               icon: '🏠',
@@ -3296,6 +3607,46 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         </div>
       </section>
 
+      <section style={{ maxWidth: '1140px', margin: '0 auto', padding: isMobile ? '14px 12px 24px 12px' : '16px 20px 28px 20px' }}>
+        <div
+          role="note"
+          aria-label="Independent Platform Disclosure"
+          style={{
+            background: isLight ? '#e2e8f0' : ui.cardBg,
+            border: `1px solid ${ui.borderStrong}`,
+            borderRadius: '10px',
+            padding: '14px 18px',
+            boxShadow: ui.cardShadow,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ padding: '2px 8px', borderRadius: '5px', background: isLight ? '#e0f2fe' : 'rgba(56, 189, 248, 0.16)', border: `1px solid ${isLight ? '#7dd3fc' : 'rgba(56, 189, 248, 0.4)'}`, color: isLight ? '#0369a1' : '#7dd3fc', fontWeight: 700, fontSize: '11.5px', letterSpacing: '0.03em' }}>
+              🛡️ INDEPENDENT OPEN-DATA INITIATIVE
+            </span>
+            <a
+              href="#index-guide"
+              onClick={(e) => {
+                e.preventDefault()
+                document.getElementById('index-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }}
+              style={{ color: isLight ? '#0369a1' : '#7dd3fc', fontSize: '13px', fontWeight: 700, textDecoration: 'underline', whiteSpace: 'nowrap' }}
+            >
+              Scoring Methodology &amp; Data Sources ↑
+            </a>
+          </div>
+          <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13.5px', color: ui.textSub, lineHeight: 1.5 }}>
+            <li>
+              <strong style={{ color: ui.textMain }}>Non-Government Affiliation:</strong> Community-built open-data dashboard created independently by Kapil Mehta — <strong style={{ color: ui.textMain }}>not affiliated with or endorsed by the Government of Canada</strong> or any ministry.
+            </li>
+            <li>
+              <strong style={{ color: ui.textMain }}>Public Feed Aggregation:</strong> Pulls live headlines directly from official federal/provincial RSS feeds and verified news wires without editorial alteration.
+            </li>
+          </ul>
+        </div>
+      </section>
       <footer style={{ borderTop: `1px solid ${ui.border}`, background: ui.cardBg, padding: '20px', textAlign: 'center', fontSize: '15px', color: ui.textMuted }}>
         TrueNorthRadar — Real-Time Cyber, Outage &amp; Infrastructure Radar • Created by Kapil Mehta
       </footer>
@@ -3345,8 +3696,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         const isAllGlobalModal = (globalOverview || canadaOverview) && modalCountryFilter === 'ALL'
 
         return (
-          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.82)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 2000, padding: '16px' }}>
-            <div style={{ background: ui.cardBg, border: `1px solid ${ui.borderStrong}`, borderRadius: '12px', width: '100%', maxWidth: '680px', maxHeight: '88vh', overflowY: 'auto', padding: '22px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.82)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 2000, padding: isMobile ? '10px' : '16px', boxSizing: 'border-box' }}>
+            <div className="tnr-modal-dialog" style={{ background: ui.cardBg, border: `1px solid ${ui.borderStrong}`, borderRadius: '12px', width: '100%', maxWidth: '680px', maxHeight: isMobile ? '90vh' : '88vh', overflowY: 'auto', overflowX: 'hidden', padding: isMobile ? '14px' : '22px', display: 'flex', flexDirection: 'column', gap: '12px', boxSizing: 'border-box' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: `1px solid ${ui.border}`, paddingBottom: '12px', gap: '12px' }}>
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontSize: '11.5px', fontWeight: 700, color: ui.textMuted, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
@@ -3562,7 +3913,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                   {[
                     { l: 'Telecom / Cyber Attack', v: modalSectors.telecom, sc: modalSectors.telecomScore },
                     { l: 'Supply Chain', v: modalSectors.supplyChain, sc: modalSectors.supplyChainScore },
-                    { l: 'Power/Water', v: modalSectors.powerWater, sc: modalSectors.powerWaterScore },
+                    { l: 'Power / Water / Weather', v: modalSectors.powerWater, sc: modalSectors.powerWaterScore },
                     { l: 'Healthcare', v: modalSectors.healthcare, sc: modalSectors.healthcareScore },
                   ].map((sRow) => (
                     <div key={sRow.l} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '7px 10px', borderRadius: '6px', background: ui.cardBg, border: `1px solid ${statusColor(sRow.v)}55` }}>
@@ -3656,52 +4007,88 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                     if (aEsc !== bEsc) return bEsc - aEsc
                     return a.baseOrder - b.baseOrder
                   })
-                  const activeGroups = groups.filter((g) => g.items.length > 0)
 
-                  if (activeGroups.length > 0) {
+                  if (groups.length > 0) {
                     return (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                        {activeGroups.map((grp) => (
+                        {groups.map((grp) => (
                           <div key={grp.key} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: '14px', fontWeight: 700, color: ui.textMain, paddingBottom: '4px', borderBottom: `1px solid ${ui.border}` }}>
-                              <span>{grp.heading} ({grp.items.length})</span>
+                              <span>{grp.heading} ({Math.max(1, grp.items.length)})</span>
                               {grp.peakScore >= 61 && (
                                 <span style={{ padding: '2px 8px', borderRadius: '5px', background: grp.peakScore > 80 ? '#fecaca' : '#fed7aa', border: `1px solid ${grp.peakScore > 80 ? '#f87171' : '#fb923c'}`, color: '#1e293b', fontSize: '11.5px', fontWeight: 700 }}>
                                   {grp.peakScore > 80 ? '🔴 PRIMARY HIGH-ALERT DRIVER' : '🟠 PRIMARY ELEVATED-RISK DRIVER'}
                                 </span>
                               )}
                             </div>
-                            {grp.items.map((item) => {
+                            {grp.items.length === 0 ? (
+                              <div style={{ padding: '14px 16px', background: ui.cardBg, borderTop: `1px solid ${ui.border}`, borderRight: `1px solid ${ui.border}`, borderBottom: `1px solid ${ui.border}`, borderLeft: '4px solid #10b981', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '2.5px 9px', borderRadius: '5px', background: '#a7f3d0', border: '1px solid #10b981', color: '#1e293b', fontSize: '11.5px', fontWeight: 700 }}>
+                                    ● NORMAL • {grp.peakScore}/100
+                                  </span>
+                                  <span style={{ padding: '2px 8px', borderRadius: '5px', background: '#dcfce7', border: '1px solid #22c55e', color: '#0f172a', fontSize: '11px', fontWeight: 700 }}>
+                                    🟢 NORMAL BASELINE
+                                  </span>
+                                </div>
+                                <div style={{ fontSize: '14.5px', fontWeight: 600, color: ui.textMain, lineHeight: 1.5 }}>
+                                  {mNameShort} Official Emergency &amp; Infrastructure Portal — Routine Monitoring Active (no active provincial outages or severe weather alerts).
+                                </div>
+                              </div>
+                            ) : grp.items.map((item) => {
                               const mSev = getAdvisorySeverityScore(item)
                               const mSt = getCategoryStatusStyle(mSev)
                               return (
-                              <div key={`modal-inc-${item.id}`} style={{ padding: '10px', background: mSev >= 61 ? ui.advisoryCardBg : ui.cardBg, borderTop: `1px solid ${ui.border}`, borderRight: `1px solid ${ui.border}`, borderBottom: `1px solid ${ui.border}`, borderLeft: `4px solid ${mSt.border}`, borderRadius: '6px' }}>
-                                <div style={{ marginBottom: '4px' }}>
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '1.5px 7px', borderRadius: '4px', background: mSt.pillBg, border: `1px solid ${mSt.pillBorder}`, color: '#1e293b', fontSize: '11px', fontWeight: 700, letterSpacing: '0.03em' }}>
-                                    <span>{mSev > 60 ? '⚠' : '●'} {mSt.label.toUpperCase()}</span>
-                                    <span>• {mSev}/100</span>
-                                  </span>
-                                </div>
-                                <div style={{ fontSize: '15px', fontWeight: 600, color: ui.textSub, lineHeight: 1.45 }}>
-                                  {plainEnglishHeadline(item.title)}
-                                </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '8px', marginTop: '7px', paddingTop: '5px', borderTop: `1px dashed ${ui.border}` }}>
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                                    <span style={{ fontSize: '12px', fontWeight: 600, color: ui.textMuted }}>
-                                      {(item.isOfficialGov ? '🏛️ Official Agency • ' : '📰 Verified Media Report • ') + item.sourceFeed}
-                                    </span>
-                                    {formatFeedTimestamp(item.createdAt) && (
-                                      <span style={{ fontSize: '12px', fontWeight: 700, color: ui.textMain }}>
-                                        🕒 {formatFeedTimestamp(item.createdAt)}
-                                      </span>
-                                    )}
-                                  </div>
-                                  {item.externalUrl && (
-                                    <a href={item.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 10px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, fontSize: '13px', fontWeight: 700, color: ui.textMain, textDecoration: 'none', whiteSpace: 'nowrap' }}>
-                                      <span>Verify Source</span><span>↗</span>
-                                    </a>
-                                  )}
-                                </div>
+                              <div key={`modal-inc-${item.id}`} style={{ padding: '15px 16px', background: mSev >= 61 ? ui.advisoryCardBg : ui.cardBg, borderTop: `1px solid ${ui.border}`, borderRight: `1px solid ${ui.border}`, borderBottom: `1px solid ${ui.border}`, borderLeft: `4px solid ${mSt.border}`, borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                {(() => {
+                                  const mLife = getAdvisoryLifecycleBadge(item.createdAt)
+                                  return (
+                                    <>
+                                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '2.5px 9px', borderRadius: '5px', background: mSt.pillBg, border: `1px solid ${mSt.pillBorder}`, color: '#1e293b', fontSize: '11.5px', fontWeight: 700, letterSpacing: '0.03em' }}>
+                                          <span>{mSev > 60 ? '⚠' : '●'} {mSt.label.toUpperCase()}</span>
+                                          <span>• {mSev}/100</span>
+                                        </span>
+                                        <span style={{ fontSize: '12px', fontWeight: 600, color: ui.textMuted }}>
+                                          🕒 Verified {lastOfflineSync || formatFeedTimestamp(item.createdAt) || 'Live'}
+                                        </span>
+                                      </div>
+                                      <div>
+                                        <span style={{ padding: '2px 8px', borderRadius: '5px', background: mLife.bg, border: `1px solid ${mLife.border}`, color: '#0f172a', fontSize: '11px', fontWeight: 700 }}>
+                                          {mLife.text}
+                                        </span>
+                                      </div>
+                                      <div style={{ fontSize: '15px', fontWeight: 600, color: ui.textMain, lineHeight: 1.5, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                                        {plainEnglishHeadline(item.title)}
+                                      </div>
+                                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+                                        <span style={{ padding: '2.5px 8px', borderRadius: '4px', background: ui.innerBg, border: `1px solid ${ui.border}`, fontSize: '11.5px', fontWeight: 600, color: ui.textSub }}>
+                                          {item.isOfficialGov ? '✅ Official Agency Confirmed' : '📡 Media Report • Monitoring'}
+                                        </span>
+                                        <span style={{ padding: '2.5px 8px', borderRadius: '4px', background: ui.innerBg, border: `1px solid ${ui.border}`, fontSize: '11.5px', fontWeight: 600, color: ui.textSub }}>
+                                          {grp.key === 'federal_stream' ? (mIsProv ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}><CanadaFlagIcon width={15} height={10} /><span>National / Federal</span></span> : `🌐 ${mNameShort} National`) : '📍 Regional'}
+                                        </span>
+                                      </div>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', paddingTop: '8px', borderTop: `1px solid ${ui.border}` }}>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                          <span style={{ fontSize: '12.5px', fontWeight: 600, color: ui.textSub }}>
+                                            {(item.isOfficialGov ? '🏛️ ' : '📰 ') + item.sourceFeed}
+                                          </span>
+                                          {formatFeedTimestamp(item.createdAt) && (
+                                            <span style={{ fontSize: '12px', fontWeight: 600, color: ui.textMuted }}>
+                                              Published {formatFeedTimestamp(item.createdAt)}
+                                            </span>
+                                          )}
+                                        </div>
+                                        {item.externalUrl && (
+                                          <a href={item.externalUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 11px', borderRadius: '6px', background: ui.tileBg, border: `1px solid ${ui.borderStrong}`, fontSize: '12.5px', fontWeight: 700, color: ui.textMain, textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                                            <span>Read Notice</span><span>↗</span>
+                                          </a>
+                                        )}
+                                      </div>
+                                    </>
+                                  )
+                                })()}
                               </div>
                             )})}
                           </div>
