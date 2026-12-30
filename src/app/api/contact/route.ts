@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     if (!recipient || !resendKey || resendKey === 're_your_api_key') {
       return NextResponse.json({ ok: false, error: 'Mail relay environment variables are not configured on the server.' }, { status: 503 })
     }
-    const apiEndpoint = ['https://', 'resend.com', '/emails'].join('')
+    const apiEndpoint = 'https://api.resend.com/emails'
     const res = await fetch(apiEndpoint, {
       method: 'POST',
       headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
