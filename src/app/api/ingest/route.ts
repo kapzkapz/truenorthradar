@@ -1,12 +1,25 @@
+import crypto from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 
-export async function POST(req: Request) {
-  const authHeader = req.headers.get('authorization')
-  const expected = `Bearer ${process.env.PAYLOAD_SECRET || 'local-dev-secret-key'}`
+function isValidIngestBearer(authHeader: string | null, token: string | undefined): boolean {
+  if (!token || !token.trim() || !authHeader) return false
+  const expected = `Bearer ${token}`
+  const a = Buffer.from(authHeader, 'utf8')
+  const b = Buffer.from(expected, 'utf8')
+  if (a.length !== b.length) return false
+  return crypto.timingSafeEqual(a, b)
+}
 
-  if (authHeader !== expected) {
+export async function POST(req: Request) {
+  const ingestToken = process.env.INGEST_TOKEN
+  if (!ingestToken || !ingestToken.trim()) {
+    return NextResponse.json({ error: 'Ingest disabled: INGEST_TOKEN is not configured' }, { status: 503 })
+  }
+
+  const authHeader = req.headers.get('authorization')
+  if (!isValidIngestBearer(authHeader, ingestToken)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

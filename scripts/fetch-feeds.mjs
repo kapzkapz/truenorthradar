@@ -1,5 +1,9 @@
 const SITE_URL = process.env.SITE_URL || ['https://', 'truenorthradar.vercel.app'].join('')
-const SECRET = process.env.PAYLOAD_SECRET || 'local-dev-secret-key'
+const SECRET = process.env.INGEST_TOKEN
+if (!SECRET || !SECRET.trim()) {
+  console.error('Error: INGEST_TOKEN environment variable is required.')
+  process.exit(1)
+}
 
 const FEEDS = [
   { name: 'CCCS Gov Canada', url: ['https://', 'www.cyber.gc.ca/api/cccs/rss/v1/get?feed=alerts_advisories&lang=en'].join(''), region: 'CA-ON', cat: 'emergency', lat: 45.42, lng: -75.69 },
