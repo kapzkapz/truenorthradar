@@ -383,13 +383,13 @@ async function __computeNewsResponse(req: Request) {
     })
   }
 
-  await Promise.all(
-    officialFeeds.map(async (feed, fIdx) => {
+  await Promise.all([
+    ...officialFeeds.map(async (feed, fIdx) => {
       try {
         const res = await fetch(feed.url, {
           headers: { 'User-Agent': 'TrueNorthRadar/1.0 (+https://truenorthradar.ca)' },
           cache: 'no-store',
-          signal: AbortSignal.timeout(3800),
+          signal: AbortSignal.timeout(2500),
         })
         if (!res.ok) return
         const xml = await res.text()
@@ -416,47 +416,48 @@ async function __computeNewsResponse(req: Request) {
           })
         }
       } catch {}
-    })
-  )
+    }),
+    (async () => {
+      try {
+        const gdeltBase = b64('aHR0cHM6Ly9hcGkuZ2RlbHRwcm9qZWN0Lm9yZy9hcGkvdjIvZG9jL2RvYw==')
+        const locClause =
+          secondaryLocation && primaryLocation !== secondaryLocation
+            ? `("${primaryLocation}" "${secondaryLocation}")`
+            : `("${primaryLocation}")`
+        const query = `${locClause} (cyber OR outage OR power OR grid OR internet OR telecom OR transit OR emergency OR infrastructure OR supply)`
+        const fullUrl = `${gdeltBase}?query=${encodeURIComponent(query)}&mode=artlist&maxrecords=6&sort=datedesc&format=json`
 
-  try {
-    const gdeltBase = b64('aHR0cHM6Ly9hcGkuZ2RlbHRwcm9qZWN0Lm9yZy9hcGkvdjIvZG9jL2RvYw==')
-    const locClause =
-      secondaryLocation && primaryLocation !== secondaryLocation
-        ? `("${primaryLocation}" "${secondaryLocation}")`
-        : `("${primaryLocation}")`
-    const query = `${locClause} (cyber OR outage OR power OR grid OR internet OR telecom OR transit OR emergency OR infrastructure OR supply)`
-    const fullUrl = `${gdeltBase}?query=${encodeURIComponent(query)}&mode=artlist&maxrecords=6&sort=datedesc&format=json`
-
-    const res = await fetch(fullUrl, {
-      headers: { 'User-Agent': 'TrueNorthRadar/1.0 (+https://truenorthradar.ca)' },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(3800),
-    })
-    if (res.ok) {
-      const json = await res.json()
-      for (const [idx, art] of (json?.articles || []).slice(0, 5).entries()) {
-        const title = cleanText(art.title || '')
-        if (!title || !isMissionRelevantTitle(title)) continue
-        results.push({
-          id: `gdelt-${regionCode}-${idx}-${Date.now()}`,
-          title,
-          category: 'supply_chain',
-          regionCode,
-          sourceFeed: art.domain || `${primaryLocation} Wire`,
-          externalUrl: art.url,
-          isOfficialGov: false,
-          createdAt: (() => {
-            const sd = String(art.seendate || '').trim()
-            const m = sd.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$/)
-            if (m) return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`
-            const p = sd ? Date.parse(sd) : NaN
-            return !Number.isNaN(p) ? new Date(p).toISOString() : ''
-          })(),
+        const res = await fetch(fullUrl, {
+          headers: { 'User-Agent': 'TrueNorthRadar/1.0 (+https://truenorthradar.ca)' },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(2500),
         })
-      }
-    }
-  } catch {}
+        if (res.ok) {
+          const json = await res.json()
+          for (const [idx, art] of (json?.articles || []).slice(0, 5).entries()) {
+            const title = cleanText(art.title || '')
+            if (!title || !isMissionRelevantTitle(title)) continue
+            results.push({
+              id: `gdelt-${regionCode}-${idx}-${Date.now()}`,
+              title,
+              category: 'supply_chain',
+              regionCode,
+              sourceFeed: art.domain || `${primaryLocation} Wire`,
+              externalUrl: art.url,
+              isOfficialGov: false,
+              createdAt: (() => {
+                const sd = String(art.seendate || '').trim()
+                const m = sd.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$/)
+                if (m) return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`
+                const p = sd ? Date.parse(sd) : NaN
+                return !Number.isNaN(p) ? new Date(p).toISOString() : ''
+              })(),
+            })
+          }
+        }
+      } catch {}
+    })(),
+  ])
 
   const prevGood = LAST_GOOD_CACHE.get(regionCode)
   if (prevGood && Date.now() - prevGood.savedAt < STALE_FALLBACK_TTL_MS) {

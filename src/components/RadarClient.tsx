@@ -1119,7 +1119,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     }
     const params = new URLSearchParams({
       regionCode: selectedRegion.regionCode,
-      regionName: selectedRegion.name, _v: '11',
+      regionName: selectedRegion.name, _v: '20',
     })
     fetch(`/api/news?${params.toString()}`)
       .then((res) => res.json())
@@ -1170,6 +1170,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   }, [globalOverview, regions])
 
   useEffect(() => {
+    if (!canadaOverview) return
     const caCodes = ['CA-ON', 'CA-QC', 'CA-BC', 'CA-AB', 'CA-MB', 'CA-SK', 'CA-NS', 'CA-NB', 'CA-NL', 'CA-PE', 'CA-NT', 'CA-YT', 'CA-NU']
     const winCache = (typeof window !== 'undefined' ? ((window as unknown as { __tnrCacheV20?: Record<string, { ts: number; items: IncidentItem[] }> }).__tnrCacheV20 ||= {}) : {})
     caCodes.forEach((code) => {
