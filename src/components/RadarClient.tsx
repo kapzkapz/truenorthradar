@@ -1517,13 +1517,11 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
   useEffect(() => {
     if (tickerItems.length <= 1 || tickerPaused) return
-    const prefersReduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (prefersReduced) return
-    const timer = setTimeout(() => {
+    const timer = setInterval(() => {
       setTickerIdx((prev) => (prev + 1) % tickerItems.length)
-    }, 6800)
-    return () => clearTimeout(timer)
-  }, [tickerIdx, tickerPaused, tickerItems.length])
+    }, 4500)
+    return () => clearInterval(timer)
+  }, [tickerPaused, tickerItems.length])
 
   const renderWaves = () => {
     const continentalHubs: Array<{ name: string; lng: number; lat: number; cat: string }> = [
@@ -1790,6 +1788,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           transform-origin: center center;
         }
         .tnr-loading-pill { animation: tnrPulseLoad 1.2s ease-in-out infinite; }
+        @keyframes tnrTickerFadeSlide { 0% { opacity: 0; transform: translateY(5px); } 100% { opacity: 1; transform: translateY(0); } }
+        .tnr-ticker-slide { animation: tnrTickerFadeSlide 0.32s cubic-bezier(0.16, 1, 0.3, 1); }
         .tnr-root, .tnr-root *, .tnr-root *::before, .tnr-root *::after {
           box-sizing: border-box;
         }
@@ -2089,26 +2089,62 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
             )
           })()}
         </div>
-        <button
-          type="button"
-          onClick={() => setTickerPaused((p) => !p)}
-          aria-pressed={tickerPaused}
-          title={tickerPaused ? 'Resume live alert rotation' : 'Pause live alert rotation'}
-          style={{
-            background: ui.tileBg,
-            border: 'none',
-            borderLeft: `1px solid ${ui.borderStrong}`,
-            color: ui.textMain,
-            padding: isMobile ? '0 10px' : '0 14px',
-            fontSize: '12px',
-            fontWeight: 700,
-            cursor: 'pointer',
-            flexShrink: 0,
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {tickerPaused ? '▶ Play' : '⏸ Pause'}
-        </button>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: isMobile ? '0 8px' : '0 12px', borderLeft: `1px solid ${ui.border}`, background: isLight ? 'rgba(241,245,249,0.85)' : 'rgba(15,23,42,0.75)', flexShrink: 0 }}>
+          {tickerItems.length > 1 && (
+            <>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: ui.textMuted, fontVariantNumeric: 'tabular-nums', paddingRight: '2px' }}>
+                {(tickerIdx % tickerItems.length) + 1}/{tickerItems.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => { setTickerPaused(true); setTickerIdx((prev) => (prev - 1 + tickerItems.length) % tickerItems.length) }}
+                aria-label="Previous alert"
+                title="Previous alert"
+                style={{ width: '26px', height: '26px', borderRadius: '999px', border: `1px solid ${ui.borderStrong}`, background: ui.cardBg, color: ui.textMain, fontSize: '14px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                onClick={() => { setTickerPaused(true); setTickerIdx((prev) => (prev + 1) % tickerItems.length) }}
+                aria-label="Next alert"
+                title="Next alert"
+                style={{ width: '26px', height: '26px', borderRadius: '999px', border: `1px solid ${ui.borderStrong}`, background: ui.cardBg, color: ui.textMain, fontSize: '14px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}
+              >
+                ›
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setTickerPaused((p) => !p)}
+            aria-pressed={tickerPaused}
+            title={tickerPaused ? 'Ticker is paused — click to resume' : 'Ticker is live — click to pause'}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              height: '28px',
+              padding: '0 11px',
+              borderRadius: '999px',
+              border: tickerPaused ? '1.5px solid #f59e0b' : '1.5px solid #10b981',
+              background: tickerPaused
+                ? (isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.18)')
+                : (isLight ? '#dcfce7' : 'rgba(16, 185, 129, 0.16)'),
+              color: tickerPaused
+                ? (isLight ? '#92400e' : '#fcd34d')
+                : (isLight ? '#065f46' : '#6ee7b7'),
+              fontSize: '12px',
+              fontWeight: 800,
+              letterSpacing: '0.02em',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: tickerPaused ? '#f59e0b' : '#10b981', flexShrink: 0 }} />
+            <span>{tickerPaused ? '▶ Resume' : '⏸ Pause'}</span>
+          </button>
+        </div>
       </div>
 
       {isOffline && (
