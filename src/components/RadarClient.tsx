@@ -3137,11 +3137,6 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                                       <div style={{ fontSize: '15px', fontWeight: 600, color: ui.textMain, lineHeight: 1.55, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                                         {plainEnglishHeadline(adv.title)}
                                       </div>
-                                      {/security advisory \(av\d+/i.test(adv.title || '') && (
-                                        <div style={{ fontSize: '12.5px', fontWeight: 500, color: ui.textSub, lineHeight: 1.4 }}>
-                                          ℹ️ Routine vendor software patch bulletin for IT teams — everyday public power, internet, and banking services remain normal.
-                                        </div>
-                                      )}
 
                                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
                                         <span style={{ padding: '3px 9px', borderRadius: '5px', background: ui.innerBg, border: `1px solid ${ui.border}`, fontSize: '12px', fontWeight: 600, color: ui.textSub }}>
