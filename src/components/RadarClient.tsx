@@ -219,11 +219,6 @@ function getAdvisorySeverityScore(item: IncidentItem): number {
   }
   // Moderate / Advisory (31-60): Weather watches/statements, localized delays/closures, data breaches, active cyber incidents
   else if (/(watch|weather statement|special weather|advisory|warning|alert|data breach|breach|hack|hacked|cybersecurity incident|cyber incident|cyberattack|disruption|delay|closure|boil water|water main|outage)/i.test(txt) && !/security advisory \(av\d+/i.test(txt)) {
-    score = item.isOfficialGov ? 42 : 36
-  }
-  // Routine vendor software patch bulletins (e.g., CCCS AV26-xxxx vendor updates) stay in Routine Monitoring (26-30/100) unless actively exploited
-  else if (/security advisory \(av\d+/i.test(txt) || /(vulnerability|security update|patch)/i.test(txt)) {
-    score = 26
   }
 
   // Recency boost (+0 to +6 points for fresher reports within 48h)
