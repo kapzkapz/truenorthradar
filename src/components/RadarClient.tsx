@@ -898,7 +898,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const prevMobileRef = useRef<boolean | null>(null)
   useEffect(() => {
     const check = () => {
-      const mobile = window.innerWidth <= 820
+      const mobile = window.innerWidth <= 1024
       setIsMobile(mobile)
       setIsTablet(window.innerWidth > 820 && window.innerWidth <= 1080)
       if (prevMobileRef.current !== mobile) {
@@ -1645,7 +1645,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     } catch {}
     const onScroll = () => {
       const y = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0
-      setShowBackToTop(y > (window.innerWidth <= 820 ? 80 : 260))
+      setShowBackToTop(y > (window.innerWidth <= 1024 ? 80 : 260))
     }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
@@ -1868,6 +1868,19 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         .tnr-ticker-wrap:hover .tnr-ticker-track {
           animation-play-state: paused;
           -webkit-animation-play-state: paused;
+        }
+      
+        @media (max-width: 1024px) {
+          .tnr-root header { flex-wrap: wrap !important; gap: 8px !important; padding: 10px 12px !important; }
+          .tnr-root header > div { max-width: 100% !important; min-width: 0 !important; flex-wrap: wrap !important; }
+          .tnr-root main, .tnr-root section, .tnr-root article, .tnr-root footer { max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; overflow-x: hidden !important; }
+          .tnr-root input, .tnr-root select { font-size: 16px !important; max-width: 100% !important; min-width: 0 !important; }
+          .tnr-modal-dialog { width: calc(100vw - 20px) !important; max-width: calc(100vw - 20px) !important; max-height: 90dvh !important; margin: 0 auto !important; padding: 14px !important; box-sizing: border-box !important; overflow-x: hidden !important; }
+          .tnr-modal-dialog * { max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; overflow-wrap: anywhere !important; }
+        }
+        @media (max-width: 420px) {
+          .tnr-root header button, .tnr-root nav a { padding-left: 8px !important; padding-right: 8px !important; }
+          .tnr-modal-dialog { width: calc(100vw - 12px) !important; max-width: calc(100vw - 12px) !important; padding: 12px !important; }
         }
       `}</style>
 
