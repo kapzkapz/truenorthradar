@@ -1793,6 +1793,13 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         .tnr-root, .tnr-root *, .tnr-root *::before, .tnr-root *::after {
           box-sizing: border-box;
         }
+        @media (max-width: 820px) {
+  .tnr-root header { flex-wrap: wrap !important; gap: 8px !important; padding: 10px 12px !important; }
+  .tnr-root header > div { max-width: 100% !important; min-width: 0 !important; flex-wrap: wrap !important; }
+  .tnr-root main, .tnr-root section, .tnr-root article { max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; overflow-x: hidden !important; }
+  .tnr-modal-dialog { width: calc(100vw - 20px) !important; max-width: calc(100vw - 20px) !important; margin: 0 auto !important; padding: 14px !important; box-sizing: border-box !important; overflow-x: hidden !important; }
+  .tnr-modal-dialog * { max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; overflow-wrap: anywhere !important; }
+}
         .tnr-root {
           overflow-x: hidden;
         }
