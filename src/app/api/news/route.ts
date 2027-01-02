@@ -620,8 +620,26 @@ export async function GET(req: Request) {
     else if (/Health/i.test(firstTitle)) topSignalTopic = 'Public Health Watch'
   }
   const brewingScore = Math.min(95, Math.max(29, Math.round(rawBrewingPoints)))
-  const overallScore = deduped.length === 0 ? 22 : Math.min(95, Math.max(22, ...deduped.map((x) => x.severityScore || 22)))
-  const scores = { overallScore, brewingScore, brewingTopic: topSignalTopic }
+  const bySec = (s: PrimarySector) => deduped.filter((x) => x.primarySector === s)
+  const secMax = (arr: TelemetryFeedItem[], fb: number) => arr.length === 0 ? fb : Math.max(...arr.map((x) => x.severityScore || 26))
+  const pulseBoost = (arr: TelemetryFeedItem[]) => {
+    let b = 0
+    for (const it of arr) {
+      const hrs = it.createdAt ? Math.max(0, (Date.now() - (Date.parse(it.createdAt) || Date.now())) / 3600000) : 24
+      b += (it.isDevelopingPulse ? 3.5 : 0.15) * (hrs <= 4 ? 1.45 : hrs <= 24 ? 1.15 : 0.85)
+    }
+    return Math.min(24, Math.round(b))
+  }
+  const telecomScore = Math.min(99, secMax(bySec('telecom'), 11) + pulseBoost(bySec('telecom')))
+  const supplyChainScore = Math.min(99, secMax(bySec('supply'), 15) + pulseBoost(bySec('supply')))
+  const powerWaterScore = Math.min(99, secMax(bySec('power'), 16) + pulseBoost(bySec('power')))
+  const healthcareScore = Math.min(99, secMax(bySec('health'), 15) + pulseBoost(bySec('health')))
+  const activeCnt = [telecomScore, supplyChainScore, powerWaterScore, healthcareScore].filter((s) => s > 28).length
+  const mult = activeCnt >= 3 ? 1.18 : activeCnt === 2 ? 1.09 : 1.0
+  const avgSc = Math.min(99, Math.round(((telecomScore + supplyChainScore + powerWaterScore + healthcareScore) / 4) * mult))
+  const peakSc = Math.min(99, Math.round(Math.max(telecomScore, supplyChainScore, powerWaterScore, healthcareScore) * mult))
+  const overallScore = peakSc > 30 ? peakSc : avgSc
+  const scores = { overallScore, telecomScore, supplyChainScore, powerWaterScore, healthcareScore, brewingScore, brewingTopic: topSignalTopic }
   const payload = { regionCode, updatedAt: new Date().toISOString(), scores, brewingScore, brewingTopic: topSignalTopic, items: deduped }
   REGION_CACHE.set(cacheKey, { expires: Date.now() + CACHE_TTL_MS, payload })
 

@@ -280,7 +280,7 @@ function mergeRegionItems(existing: IncidentItem[] | undefined, incoming: Incide
   return merged
 }
 
-function partitionRegionTelemetry(region: RegionItem, items: IncidentItem[]) {
+function partitionRegionTelemetry(region: RegionItem, items: IncidentItem[], serverScores?: Record<string, { overallScore: number; telecomScore: number; supplyChainScore: number; powerWaterScore: number; healthcareScore: number }>) {
   const uniqueItems = (items || []).filter(
     (x, idx, arr) =>
       x.regionCode === region.regionCode &&
@@ -320,33 +320,17 @@ function partitionRegionTelemetry(region: RegionItem, items: IncidentItem[]) {
   const healthSc = scoreBucket(healthItems, 15)
 
   // Transparent Overall Score = Average of all 4 sectors (with safety floor if any sector is Elevated >=61 or High Alert >=81)
-  // Proprietary Multi-Signal TNR-Pulse Scoring Engine:
-  // Combines verified official severity + 4-hour recency decay + developing signal momentum + cross-sector compounding
-  const calcPulseBoost = (bucket: IncidentItem[]) => {
-    let boost = 0
-    for (const it of bucket) {
-      const ageHrs = it.createdAt ? Math.max(0, (Date.now() - (Date.parse(it.createdAt) || Date.now())) / 3600000) : 24
-      const recencyMult = ageHrs <= 4 ? 1.45 : ageHrs <= 24 ? 1.15 : 0.85
-      const devWeight = it.isDevelopingPulse ? 3.5 : 0.15
-      boost += devWeight * recencyMult
-    }
-    return Math.min(24, Math.round(boost))
-  }
+  // Scores are computed exclusively on the server (/api/news); client renders pre-computed values only
+  const srv = serverScores?.[region.regionCode]
+  const overallScore = srv ? srv.overallScore : (uniqueItems.length === 0 ? 17 : Math.max(telecomSc, weatherSc, supplySc, healthSc))
+  const adjTelecom = srv ? srv.telecomScore : telecomSc
+  const adjWeather = srv ? srv.powerWaterScore : weatherSc
+  const adjSupply = srv ? srv.supplyChainScore : supplySc
+  const adjHealth = srv ? srv.healthcareScore : healthSc
+  const peakSector = overallScore
 
-  const adjTelecom = Math.min(99, telecomSc + calcPulseBoost(telecomItems))
-  const adjWeather = Math.min(99, weatherSc + calcPulseBoost(weatherItems))
-  const adjSupply = Math.min(99, supplySc + calcPulseBoost(supplyItems))
-  const adjHealth = Math.min(99, healthSc + calcPulseBoost(healthItems))
-
-  const activeSectorsCount = [adjTelecom, adjWeather, adjSupply, adjHealth].filter((s) => s > 28).length
-  const cascadeMult = activeSectorsCount >= 3 ? 1.18 : activeSectorsCount === 2 ? 1.09 : 1.0
-
-  const sectorAvg = Math.min(99, Math.round(((adjTelecom + adjWeather + adjSupply + adjHealth) / 4) * cascadeMult))
-  const peakSector = Math.min(99, Math.round(Math.max(adjTelecom, adjWeather, adjSupply, adjHealth) * cascadeMult))
-  const overallScore = peakSector > 30 ? peakSector : sectorAvg
-
-  const regionalCardScore = Math.min(99, regionalItems.length > 0 ? scoreBucket(regionalItems, 16) + calcPulseBoost(regionalItems) : 15)
-  const federalCardScore = Math.min(99, federalItems.length > 0 ? scoreBucket(federalItems, 18) + calcPulseBoost(federalItems) : 16)
+  const regionalCardScore = regionalItems.length > 0 ? scoreBucket(regionalItems, 16) : 15
+  const federalCardScore = federalItems.length > 0 ? scoreBucket(federalItems, 18) : 16
 
   const toStatus = (sc: number) => (sc > 80 ? 'high alert' : sc > 60 ? 'elevated' : sc > 30 ? 'advisory' : 'normal')
   const devCount = uniqueItems.filter((i) => i.isDevelopingPulse).length
@@ -1482,6 +1466,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const [liveRegionalItems, setLiveRegionalItems] = useState<IncidentItem[]>([])
   const [liveByRegion, setLiveByRegion] = useState<Record<string, IncidentItem[]>>({})
   const [brewingByRegion, setBrewingByRegion] = useState<Record<string, { score: number; topic: string }>>({})
+  const [serverScoresByRegion, setServerScoresByRegion] = useState<Record<string, { overallScore: number; telecomScore: number; supplyChainScore: number; powerWaterScore: number; healthcareScore: number }>>({})
   const [loadingRegionalNews, setLoadingRegionalNews] = useState<boolean>(false)
   const [isOffline, setIsOffline] = useState<boolean>(false)
   const [lastOfflineSync, setLastOfflineSync] = useState<string>('')
@@ -1515,6 +1500,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           setLiveRegionalItems(items)
           setLiveByRegion((prev) => ({ ...prev, [cacheKey]: items }))
           if (typeof data?.brewingScore === 'number') setBrewingByRegion((prev) => ({ ...prev, [cacheKey]: { score: data.brewingScore!, topic: data.brewingTopic || 'Infrastructure Watch' } }))
+          if ((data as { scores?: { overallScore: number; telecomScore: number; supplyChainScore: number; powerWaterScore: number; healthcareScore: number } })?.scores) { setServerScoresByRegion((prev) => ({ ...prev, [cacheKey]: (data as { scores: { overallScore: number; telecomScore: number; supplyChainScore: number; powerWaterScore: number; healthcareScore: number } }).scores })) }
           setLoadingRegionalNews(false)
         }
       })
@@ -1647,7 +1633,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       .filter((r) => !r.regionCode.startsWith('CA-'))
       .map((r) => {
         const itemsForReg = liveByRegion[r.regionCode] || incidents.filter((i) => i.regionCode === r.regionCode)
-        const sec = partitionRegionTelemetry(r, itemsForReg).sectors
+        const sec = partitionRegionTelemetry(r, itemsForReg, serverScoresByRegion).sectors
         return { region: r, score: sec.syncedScore, sectors: sec, topItem: itemsForReg[0] || null }
       })
   }, [regions, liveByRegion, incidents])
@@ -1671,7 +1657,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     if (canadaOverview) {
       const caSectors = regions
         .filter((r) => r.regionCode.startsWith('CA-'))
-        .map((r) => partitionRegionTelemetry(r, geoFilteredIncidents.filter((i) => i.regionCode === r.regionCode)).sectors)
+        .map((r) => partitionRegionTelemetry(r, geoFilteredIncidents.filter((i) => i.regionCode === r.regionCode), serverScoresByRegion).sectors)
       if (caSectors.length > 0) {
         const telecomScore = Math.max(...caSectors.map((s) => s.telecomScore))
         const supplyChainScore = Math.max(...caSectors.map((s) => s.supplyChainScore))
@@ -1680,7 +1666,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         return { telecomScore, supplyChainScore, powerWaterScore, healthcareScore, syncedScore: Math.max(telecomScore, supplyChainScore, powerWaterScore, healthcareScore) }
       }
     }
-    return partitionRegionTelemetry(selectedRegion, geoFilteredIncidents).sectors
+    return partitionRegionTelemetry(selectedRegion, geoFilteredIncidents, serverScoresByRegion).sectors
   }, [canadaOverview, regions, selectedRegion, geoFilteredIncidents])
   const effectiveSectors = globalOverview ? globalAggregate : liveSectors
   const liveSelectedScore = globalOverview ? globalAggregate.score : liveSectors.syncedScore
