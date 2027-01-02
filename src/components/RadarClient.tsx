@@ -34,8 +34,13 @@ export interface IncidentItem {
   targetLat?: number
   targetLng?: number
   externalUrl?: string
+  primarySector?: 'telecom' | 'supply' | 'power' | 'health'
   isOfficialGov?: boolean
-  govLevel?: 'federal' | 'provincial'
+  govLevel?: 'federal' | 'provincial' | 'municipal'
+  licenseNote?: string
+  isDevelopingPulse?: boolean
+  severityScore?: number
+  factBrief?: string
   createdAt: string
 }
 
@@ -83,7 +88,7 @@ const SITE_OBJECTIVE_RX = /(cyber|ransomware|malware|vulnerability|exploit|breac
 function isSiteObjectiveRelevant(item: IncidentItem): boolean {
   if (!isFreshActiveAlert(item)) return false
   if (/(recalled due to undeclared|food recall|undeclared peanut|undeclared sesame|undeclared milk|undeclared egg|cfia|recalls-rappels|on this day|scmp archive|2006 taiwan|xbox|playstation|nintendo|gta 6|fortnite|gaming outage|network outage report and internet health check|forest management|domestic harvesters|op-ed|defence sector|strengthening of canada|commemorating|worker day|ministerial statement)/i.test(`${item.title || ''} ${item.sourceFeed || ''}`)) return false
-  if (item.isOfficialGov) return true
+  if (item.isOfficialGov || item.isDevelopingPulse || item.primarySector) return true
   return SITE_OBJECTIVE_RX.test(`${item.title || ''} ${item.sourceFeed || ''}`)
 }
 
@@ -189,7 +194,7 @@ function isFreshActiveAlert(item: IncidentItem): boolean {
   const ms = Date.parse(item.createdAt)
   if (Number.isNaN(ms)) return true
   const ageHours = (Date.now() - Math.min(Date.now(), ms)) / 3600000
-  const maxHours = item.isOfficialGov ? 168 : 72
+  const maxHours = item.isOfficialGov ? 720 : 168
   return ageHours <= maxHours
 }
 
@@ -207,6 +212,7 @@ function getAdvisoryLifecycleBadge(iso?: string): { text: string; bg: string; bo
 }
 
 function getAdvisorySeverityScore(item: IncidentItem): number {
+  if (typeof item.severityScore === 'number') return item.severityScore
   if (isSyntheticFallbackItem(item)) return 18
   const txt = `${item.title || ''} ${item.sourceFeed || ''}`.toLowerCase()
   let score = item.isOfficialGov ? 26 : 22
@@ -239,7 +245,7 @@ function getAdvisorySeverityScore(item: IncidentItem): number {
 function isAdvisoryAlertItem(item: IncidentItem): boolean {
   if (item.createdAt) {
     const ms = Date.parse(item.createdAt)
-    if (!Number.isNaN(ms) && Date.now() - ms > 72 * 3600 * 1000) return false
+    if (!Number.isNaN(ms) && Date.now() - ms > 74 * 3600 * 1000) return false
   }
   const titleOnly = item.title || ''
   const isSectorHit =
@@ -308,21 +314,46 @@ function partitionRegionTelemetry(region: RegionItem, items: IncidentItem[]) {
   const supplyItems = uniqueItems.filter((i) => /transport|travel|supply|port|rail|freight|border|transit|highway/i.test(`${i.title} ${i.sourceFeed}`))
   const healthItems = uniqueItems.filter((i) => /health|cfia|recall|allergen|medical|hospital|outbreak/i.test(`${i.title} ${i.sourceFeed}`))
 
-  const telecomSc = scoreBucket(telecomItems, 16)
+  const telecomSc = scoreBucket(telecomItems, 11)
   const weatherSc = scoreBucket(weatherItems, 16)
   const supplySc = scoreBucket(supplyItems, 15)
   const healthSc = scoreBucket(healthItems, 15)
 
   // Transparent Overall Score = Average of all 4 sectors (with safety floor if any sector is Elevated >=61 or High Alert >=81)
-  const sectorAvg = Math.round((telecomSc + weatherSc + supplySc + healthSc) / 4)
-  const peakSector = Math.max(telecomSc, weatherSc, supplySc, healthSc)
+  // Proprietary Multi-Signal TNR-Pulse Scoring Engine:
+  // Combines verified official severity + 4-hour recency decay + developing signal momentum + cross-sector compounding
+  const calcPulseBoost = (bucket: IncidentItem[]) => {
+    let boost = 0
+    for (const it of bucket) {
+      const ageHrs = it.createdAt ? Math.max(0, (Date.now() - (Date.parse(it.createdAt) || Date.now())) / 3600000) : 24
+      const recencyMult = ageHrs <= 4 ? 1.45 : ageHrs <= 24 ? 1.15 : 0.85
+      const devWeight = it.isDevelopingPulse ? 3.5 : 0.15
+      boost += devWeight * recencyMult
+    }
+    return Math.min(24, Math.round(boost))
+  }
+
+  const adjTelecom = Math.min(99, telecomSc + calcPulseBoost(telecomItems))
+  const adjWeather = Math.min(99, weatherSc + calcPulseBoost(weatherItems))
+  const adjSupply = Math.min(99, supplySc + calcPulseBoost(supplyItems))
+  const adjHealth = Math.min(99, healthSc + calcPulseBoost(healthItems))
+
+  const activeSectorsCount = [adjTelecom, adjWeather, adjSupply, adjHealth].filter((s) => s > 28).length
+  const cascadeMult = activeSectorsCount >= 3 ? 1.18 : activeSectorsCount === 2 ? 1.09 : 1.0
+
+  const sectorAvg = Math.min(99, Math.round(((adjTelecom + adjWeather + adjSupply + adjHealth) / 4) * cascadeMult))
+  const peakSector = Math.min(99, Math.round(Math.max(adjTelecom, adjWeather, adjSupply, adjHealth) * cascadeMult))
   const overallScore = peakSector > 30 ? peakSector : sectorAvg
 
-  const regionalCardScore = scoreBucket(regionalItems, 16)
-  const federalCardScore = scoreBucket(federalItems, 18)
+  const regionalCardScore = Math.min(99, regionalItems.length > 0 ? scoreBucket(regionalItems, 16) + calcPulseBoost(regionalItems) : 15)
+  const federalCardScore = Math.min(99, federalItems.length > 0 ? scoreBucket(federalItems, 18) + calcPulseBoost(federalItems) : 16)
 
   const toStatus = (sc: number) => (sc > 80 ? 'high alert' : sc > 60 ? 'elevated' : sc > 30 ? 'advisory' : 'normal')
-  const reasonText = peakSector > 30 ? `Peak Active Sector: ${peakSector}/100 (Telecom ${telecomSc} • Power/Weather ${weatherSc} • Supply ${supplySc} • Health ${healthSc})` : `All Sectors Normal (Avg ${sectorAvg}/100)`
+  const devCount = uniqueItems.filter((i) => i.isDevelopingPulse).length
+  const reasonText =
+    peakSector > 30
+      ? `TNR-Pulse Active: ${overallScore}/100 (Telecom ${adjTelecom} • Power/Weather ${adjWeather} • Supply ${adjSupply} • Health ${adjHealth}${devCount > 0 ? ` • ${devCount} Developing` : ''})`
+      : `Baseline Telemetry (${overallScore}/100 • ${uniqueItems.length} Active Signals Monitored)`
 
   return {
     regionalItems,
@@ -390,6 +421,21 @@ const READINESS_ITEMS = [
   { id: 'doc_backup', label: 'Store encrypted digital and waterproof copies of IDs, insurance policies, and property records.' },
 ]
 
+const REGION_SUBZONES: Record<string, string[]> = {
+  'CA-ON': ['Greater Toronto & Hamilton (GTA)', 'Ottawa & Eastern ON', 'Southwestern ON', 'Central / Niagara', 'Northern ON'],
+  'CA-QC': ['Greater Montréal', 'Québec City & Capitale-Nationale', 'Outaouais / Gatineau', 'Eastern Townships', 'Northern QC'],
+  'CA-BC': ['Metro Vancouver & Fraser Valley', 'Vancouver Island / Victoria', 'Okanagan & Interior', 'Northern BC'],
+  'CA-AB': ['Calgary Metro', 'Edmonton Metro', 'Central AB / Red Deer', 'Northern AB / Wood Buffalo'],
+  'CA-MB': ['Winnipeg Metro', 'Southern MB', 'Northern MB'],
+  'CA-SK': ['Saskatoon Metro', 'Regina Metro', 'Northern SK'],
+  'CA-NS': ['Halifax Regional (HRM)', 'Cape Breton', 'South Shore / Valley'],
+  'CA-NB': ['Moncton / Dieppe', 'Fredericton', 'Saint John'],
+  'CA-NL': ["St. John's Metro", 'Central / Western NL', 'Labrador'],
+  'CA-PE': ['Charlottetown / Queens', 'Summerside / Prince', 'Kings County'],
+  'CA-NT': ['Yellowknife', 'Inuvik / Beaufort', 'Hay River / South Slave'],
+  'CA-YT': ['Whitehorse', 'Dawson City / Klondike', 'Southern Lakes'],
+  'CA-NU': ['Iqaluit / Baffin', 'Rankin Inlet / Kivalliq', 'Cambridge Bay / Kitikmeot'],
+}
 const PROVINCIAL_GUIDES: Record<string, { label: string; url: string }> = {
   'CA-ON': { label: 'Ontario Emergency Preparedness Guide', url: ['https://', 'www.', 'ontario.ca', '/page/be-prepared-emergency'].join('') },
   'CA-QC': { label: 'Qu├⌐bec S├⌐curit├⌐ Publique — Emergency Kit', url: 'https://quebec.ca' },
@@ -849,7 +895,7 @@ function getAgeBadgeStyle(iso: string | undefined, sevScore: number, isLight: bo
   const hrs = getAdvisoryAgeHours(iso)
   const st = getCategoryStatusStyle(sevScore)
   // Within 3 hours: full vibrant advisory severity color; 3-24h: soft severity tint; >24h: neutral aged slate
-  if (hrs === null || hrs <= 3) {
+  if (hrs === null || hrs <= 4) {
     return {
       bg: isLight ? `linear-gradient(155deg, rgba(255,255,255,0.92) 0%, ${st.pillBg} 100%)` : 'rgba(30,41,59,0.9)',
       border: st.pillBorder,
@@ -921,12 +967,64 @@ function AnimatedScoreCounter({ value, duration = 1400 }: { value: number; durat
   }, [value, duration])
   return <>{displayVal}</>
 }
-function AnimatedSectorBar({ value, color, trackBg }: { regionKey?: string; value: number; color: string; trackBg: string }) {
-  const clamped = Math.max(10, Math.min(100, value))
-  const spectrumPos = Math.max(0, Math.min(100, ((clamped - 15) / 75) * 100))
+function AnimatedSectorBar({ regionKey, value, color, trackBg }: { regionKey?: string; value: number; color: string; trackBg: string }) {
+  const [fillReady, setFillReady] = useState<boolean>(false)
+  useEffect(() => {
+    setFillReady(false)
+    let raf1 = 0
+    let raf2 = 0
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => setFillReady(true))
+    })
+    return () => {
+      if (raf1) window.cancelAnimationFrame(raf1)
+      if (raf2) window.cancelAnimationFrame(raf2)
+    }
+  }, [regionKey])
+  const clamped = fillReady ? Math.max(10, Math.min(100, value)) : 0
+  const spectrumPos = Math.max(0, Math.min(100, ((Math.max(10, Math.min(100, value)) - 15) / 75) * 100))
   return (
-    <div style={{ width: '100%', height: '10px', borderRadius: '999px', background: trackBg, overflow: 'hidden', padding: '1.5px', boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.2)' }}>
-      <div style={{ width: `${clamped}%`, height: '100%', borderRadius: '999px', backgroundImage: 'linear-gradient(90deg, #10b981 0%, #34d399 24%, #eab308 48%, #f97316 74%, #ef4444 100%)', backgroundSize: '360% 100%', backgroundPosition: `${spectrumPos}% 50%`, boxShadow: `0 2px 8px ${color}66`, transition: 'width 2s cubic-bezier(0.16,1,0.3,1), background-position 2s cubic-bezier(0.16,1,0.3,1)' }} />
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '13px',
+        borderRadius: '999px',
+        background: trackBg,
+        border: '1px solid rgba(148,163,184,0.45)',
+        overflow: 'hidden',
+        padding: '2px',
+        boxShadow: 'inset 0 2.5px 5px rgba(15,23,42,0.22), inset 0 -1px 1px rgba(255,255,255,0.85), 0 1px 0 rgba(255,255,255,0.9)',
+      }}
+    >
+      <div
+        style={{
+          position: 'relative',
+          overflow: 'hidden',
+          width: `${clamped}%`,
+          height: '100%',
+          borderRadius: '999px',
+          backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.08) 48%, rgba(0,0,0,0.14) 100%), linear-gradient(90deg, #10b981 0%, #34d399 24%, #eab308 48%, #f97316 74%, #ef4444 100%)',
+          backgroundSize: '100% 100%, 360% 100%',
+          backgroundPosition: `0% 0%, ${spectrumPos}% 50%`,
+          boxShadow: `0 2px 10px ${color}77, inset 0 1.5px 1px rgba(255,255,255,0.92), inset 0 -1.5px 2px rgba(0,0,0,0.22)`,
+          transition: 'width 2.2s cubic-bezier(0.16, 1, 0.3, 1), background-position 2.2s cubic-bezier(0.16, 1, 0.3, 1)',
+        }}
+      >
+        <span
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: 0,
+            width: '45%',
+            background: 'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.65) 50%, rgba(255,255,255,0) 100%)',
+            animation: 'tnrCrystalShimmer 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite',
+            pointerEvents: 'none',
+          }}
+        />
+      </div>
     </div>
   )
 }
@@ -1001,9 +1099,14 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const [shareOpen, setShareOpen] = useState<boolean>(false)
   const [shareCopied, setShareCopied] = useState<boolean>(false)
   const [footerHoverIdx, setFooterHoverIdx] = useState<number>(0)
+  const [shareHoverIdx, setShareHoverIdx] = useState<number>(0)
   const [topScopeHover, setTopScopeHover] = useState<'Canada' | 'Global' | null>(null)
   const [leftScopeHover, setLeftScopeHover] = useState<'Canada' | 'Global' | null>(null)
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false)
+  const [hudDropdownOpen, setHudDropdownOpen] = useState<boolean>(false)
+  const [floatingDrawer, setFloatingDrawer] = useState<'none' | 'brief' | 'share'>('none')
+  const [lastFloatingTab, setLastFloatingTab] = useState<'brief' | 'share'>('brief')
+  useEffect(() => { if (floatingDrawer !== 'none') setLastFloatingTab(floatingDrawer) }, [floatingDrawer])
   const [modalOpen, setModalOpen] = useState<boolean>(false)
   const [headerVisible, setHeaderVisible] = useState<boolean>(true)
   const lastScrollYRef = useRef<number>(0)
@@ -1018,10 +1121,49 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [modalOpen, settingsOpen])
-  const [feedTab, setFeedTab] = useState<'all' | 'regional' | 'federal' | 'telecom' | 'supply' | 'power' | 'health'>('all')
+  const [feedTab, setFeedTab] = useState<'all' | 'developing' | 'regional' | 'federal' | 'telecom' | 'supply' | 'power' | 'health'>('all')
   const [feedOpen, setFeedOpen] = useState<boolean>(false)
+  const [pulseDrawerOpen, setPulseDrawerOpen] = useState<boolean>(false)
+  const [zoneMenuOpen, setZoneMenuOpen] = useState<boolean>(false)
+  const [crowdReported, setCrowdReported] = useState<Record<string, string>>({})
+  const [selectedSubZone, setSelectedSubZone] = useState<string>('')
+  useEffect(() => { setSelectedSubZone(''); setZoneMenuOpen(false) }, [selectedRegion.regionCode])
+  const pageMountTimeRef = useRef<number>(Date.now())
+  const submitCrowdPulse = async (issue: 'power' | 'telecom' | 'water' | 'transit' | 'weather' | 'health', label: string) => {
+    const key = `${selectedRegion.regionCode}:${issue}`
+    if (crowdReported[key]) return
+    setCrowdReported((prev) => ({ ...prev, [key]: label }))
+    try {
+      await fetch('/api/news', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-tnr-pulse': '1' },
+        body: JSON.stringify({ regionCode: selectedRegion.regionCode, subZone: selectedSubZone, issue, loadedAt: pageMountTimeRef.current, website: '' }),
+      })
+      const winCache = (window as unknown as { __tnrCacheV114?: Record<string, unknown> }).__tnrCacheV114
+      if (winCache) delete winCache[selectedRegion.regionCode]
+      const res = await fetch(`/api/news?regionCode=${encodeURIComponent(selectedRegion.regionCode)}&regionName=${encodeURIComponent(selectedRegion.name)}&_v=114&t=${Date.now()}`)
+      const data = await res.json()
+      if (Array.isArray(data?.items)) {
+        setLiveRegionalItems(data.items)
+        setLiveByRegion((prev) => ({ ...prev, [selectedRegion.regionCode]: data.items }))
+      }
+      if (typeof data?.brewingScore === 'number') {
+        setBrewingByRegion((prev) => ({ ...prev, [selectedRegion.regionCode]: { score: data.brewingScore, topic: data.brewingTopic || 'Community Early Buzz' } }))
+      }
+    } catch {}
+  }
   const [briefAccordion, setBriefAccordion] = useState<'actions' | 'scoring' | 'checklist' | null>(null)
   const feedSectionRef = useRef<HTMLElement | null>(null)
+  const radarSectionRef = useRef<HTMLElement | null>(null)
+  const citizenPulseRef = useRef<HTMLDivElement | null>(null)
+  const smoothScrollToCitizenPulse = () => {
+    window.setTimeout(() => {
+      smoothGlideToY(() => {
+        const el = citizenPulseRef.current || feedSectionRef.current
+        return el ? el.getBoundingClientRect().top + window.scrollY - 86 : window.scrollY
+      }, 1200)
+    }, 150)
+  }
   const smoothGlideToY = (getTargetY: () => number, duration = 1150) => {
     if (typeof window === 'undefined') return
     const startY = window.scrollY
@@ -1070,6 +1212,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   }, [modalOpen])
   const [modalCountryFilter, setModalCountryFilter] = useState<string>('ALL')
   const [checkedIds, setCheckedIds] = useState<string[]>([])
+  const [lastCheckedPulse, setLastCheckedPulse] = useState<string | null>(null)
 
   useEffect(() => {
     try {
@@ -1083,6 +1226,8 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
   const toggleChecklistItem = (id: string) => {
     setCheckedIds((prev) => {
+      const adding = !prev.includes(id)
+      if (adding) { setLastCheckedPulse(id); window.setTimeout(() => setLastCheckedPulse((cur) => (cur === id ? null : cur)), 650) }
       const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
       try {
         window.localStorage.setItem('tnr_readiness_checklist_v1', JSON.stringify(next))
@@ -1099,8 +1244,12 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   }
   const [isMobile, setIsMobile] = useState<boolean>(false)
   const [isTablet, setIsTablet] = useState<boolean>(false)
+  const [isTabletPort, setIsTabletPort] = useState<boolean>(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false)
   const [showBackToTop, setShowBackToTop] = useState<boolean>(false)
+  const [barResetKey, setBarResetKey] = useState<number>(0)
+  const wasScrolledDownRef = useRef<boolean>(false)
+  useEffect(() => { if (!showBackToTop) { setFloatingDrawer('none'); setHudDropdownOpen(false) } }, [showBackToTop])
 
   const [leftPanel, setLeftPanel] = useState<'open' | 'minimized' | 'closed'>('minimized')
   const [menuPos, setMenuPos] = useState<{ x: number; y: number }>({ x: 14, y: 14 })
@@ -1119,9 +1268,11 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   const prevMobileRef = useRef<boolean | null>(null)
   useEffect(() => {
     const check = () => {
-      const mobile = window.innerWidth <= 1024
+      const w = window.innerWidth
+      const mobile = w <= 1024
       setIsMobile(mobile)
-      setIsTablet(window.innerWidth > 820 && window.innerWidth <= 1080)
+      setIsTabletPort(w >= 700 && w <= 1024)
+      setIsTablet(w > 820 && w <= 1080)
       if (prevMobileRef.current !== mobile) {
         prevMobileRef.current = mobile
         if (mobile) {
@@ -1214,7 +1365,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
   const globeCenterX = (viewScope === 'Canada' ? (isMobile ? 500 : 670) : (isMobile ? 500 : 585)) + panOffset.x
   const globeCenterY = (isMobile ? 245 : (viewScope === 'Canada' ? 275 : 260)) + panOffset.y
-  const globeScale = (isMobile ? (viewScope === 'Canada' ? 245 : 225) : (viewScope === 'Canada' ? 325 : 230)) * zoomLevel
+  const globeScale = (isMobile ? (viewScope === 'Canada' ? 215 : 205) : (viewScope === 'Canada' ? 250 : 215)) * zoomLevel
 
   const projection = useMemo(() => {
     const centerX = isMobile ? 500 : 585
@@ -1330,6 +1481,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
   const [liveRegionalItems, setLiveRegionalItems] = useState<IncidentItem[]>([])
   const [liveByRegion, setLiveByRegion] = useState<Record<string, IncidentItem[]>>({})
+  const [brewingByRegion, setBrewingByRegion] = useState<Record<string, { score: number; topic: string }>>({})
   const [loadingRegionalNews, setLoadingRegionalNews] = useState<boolean>(false)
   const [isOffline, setIsOffline] = useState<boolean>(false)
   const [lastOfflineSync, setLastOfflineSync] = useState<string>('')
@@ -1340,7 +1492,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     setLoadingRegionalNews(true)
     setTickerIdx(0)
     const cacheKey = selectedRegion.regionCode
-    const winCache = (typeof window !== 'undefined' ? ((window as unknown as { __tnrCacheV20?: Record<string, { ts: number; items: IncidentItem[] }> }).__tnrCacheV20 ||= {}) : {})
+    const winCache = (typeof window !== 'undefined' ? ((window as unknown as { __tnrCacheV114?: Record<string, { ts: number; items: IncidentItem[] }> }).__tnrCacheV114 ||= {}) : {})
     const cached = winCache[cacheKey]
     if (cached && Date.now() - cached.ts < 180000) {
       setLiveRegionalItems(cached.items)
@@ -1349,11 +1501,11 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     }
     const params = new URLSearchParams({
       regionCode: selectedRegion.regionCode,
-      regionName: selectedRegion.name, _v: '20',
+      regionName: selectedRegion.name, _v: '114',
     })
     fetch(`/api/news?${params.toString()}`)
       .then((res) => res.json())
-      .then((data: { regionCode?: string; items?: IncidentItem[] }) => {
+      .then((data: { regionCode?: string; brewingScore?: number; brewingTopic?: string; items?: IncidentItem[] }) => {
         if (!cancelled) {
           const rawItems = Array.isArray(data?.items) ? data.items : []
           const items = rawItems
@@ -1362,6 +1514,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           winCache[cacheKey] = { ts: Date.now(), items }
           setLiveRegionalItems(items)
           setLiveByRegion((prev) => ({ ...prev, [cacheKey]: items }))
+          if (typeof data?.brewingScore === 'number') setBrewingByRegion((prev) => ({ ...prev, [cacheKey]: { score: data.brewingScore!, topic: data.brewingTopic || 'Infrastructure Watch' } }))
           setLoadingRegionalNews(false)
         }
       })
@@ -1379,7 +1532,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   useEffect(() => {
     if (!globalOverview) return
     const globalCodes = ['US', 'GB', 'DE', 'JP', 'AU', 'NZ', 'IN', 'FR', 'IT', 'BR', 'KR', 'CN']
-    const winCache = (typeof window !== 'undefined' ? ((window as unknown as { __tnrCacheV20?: Record<string, { ts: number; items: IncidentItem[] }> }).__tnrCacheV20 ||= {}) : {})
+    const winCache = (typeof window !== 'undefined' ? ((window as unknown as { __tnrCacheV114?: Record<string, { ts: number; items: IncidentItem[] }> }).__tnrCacheV114 ||= {}) : {})
     globalCodes.forEach((code) => {
       const reg = regions.find((r) => r.regionCode === code)
       if (!reg) return
@@ -1388,7 +1541,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         setLiveByRegion((prev) => (prev[code] ? prev : { ...prev, [code]: cached.items }))
         return
       }
-      fetch(`/api/news?regionCode=${encodeURIComponent(code)}&regionName=${encodeURIComponent(reg.name)}&_v=20`)
+      fetch(`/api/news?regionCode=${encodeURIComponent(code)}&regionName=${encodeURIComponent(reg.name)}&_v=114`)
         .then((res) => res.json())
         .then((data: { items?: IncidentItem[] }) => {
           const items = Array.isArray(data?.items) ? data.items : []
@@ -1400,9 +1553,9 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   }, [globalOverview, regions])
 
   useEffect(() => {
-    if (!canadaOverview) return
+    if (viewScope !== 'Canada' && !canadaOverview) return
     const caCodes = ['CA-ON', 'CA-QC', 'CA-BC', 'CA-AB', 'CA-MB', 'CA-SK', 'CA-NS', 'CA-NB', 'CA-NL', 'CA-PE', 'CA-NT', 'CA-YT', 'CA-NU']
-    const winCache = (typeof window !== 'undefined' ? ((window as unknown as { __tnrCacheV20?: Record<string, { ts: number; items: IncidentItem[] }> }).__tnrCacheV20 ||= {}) : {})
+    const winCache = (typeof window !== 'undefined' ? ((window as unknown as { __tnrCacheV114?: Record<string, { ts: number; items: IncidentItem[] }> }).__tnrCacheV114 ||= {}) : {})
     caCodes.forEach((code) => {
       const reg = regions.find((r) => r.regionCode === code)
       if (!reg) return
@@ -1411,7 +1564,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         setLiveByRegion((prev) => (prev[code] ? prev : { ...prev, [code]: cached.items }))
         return
       }
-      fetch(`/api/news?regionCode=${encodeURIComponent(code)}&regionName=${encodeURIComponent(reg.name)}&_v=20`)
+      fetch(`/api/news?regionCode=${encodeURIComponent(code)}&regionName=${encodeURIComponent(reg.name)}&_v=114`)
         .then((res) => res.json())
         .then((data: { items?: IncidentItem[] }) => {
           const items = Array.isArray(data?.items) ? data.items : []
@@ -1420,7 +1573,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         })
         .catch(() => {})
     })
-  }, [canadaOverview, regions])
+  }, [viewScope, canadaOverview, regions])
   const [tickerPaused, setTickerPaused] = useState<boolean>(false)
 
   const geoFilteredIncidents = useMemo(() => {
@@ -1486,8 +1639,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       liveRegionalItems.filter((x) => x.regionCode === code),
       code
     ).filter(matchesExactRegion)
-    const storedForExactRegion = [...relevantIncidents, ...incidents].filter(matchesExactRegion)
-    return dedupeAndSort([...liveForExactRegion, ...storedForExactRegion], 28)
+    return dedupeAndSort(liveForExactRegion, 28)
   }, [globalOverview, canadaOverview, liveByRegion, relevantIncidents, incidents, liveRegionalItems, selectedRegion.regionCode])
   const sortedAllRegions = useMemo(() => [...regions].sort((a, b) => a.name.localeCompare(b.name)), [regions])
   const globalCountrySummaries = useMemo(() => {
@@ -1538,8 +1690,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     const itemsForReg = cachedForReg && cachedForReg.length > 0
       ? cachedForReg
       : incidents.filter((i) => i.regionCode === reg.regionCode)
-    const raw = computeLiveRegionScore(reg.threatScore, itemsForReg)
-    return computeLiveSectorStatuses(reg, itemsForReg, raw).syncedScore
+    return partitionRegionTelemetry(reg, itemsForReg).sectors.syncedScore
   }
   const riskInfo = getRiskDetails(liveSelectedScore)
 
@@ -1738,7 +1889,14 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     } catch {}
     const onScroll = () => {
       const y = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0
-      setShowBackToTop(y > (window.innerWidth <= 1024 ? 80 : 260))
+      if (y > 240) { wasScrolledDownRef.current = true } else if (y <= 24 && wasScrolledDownRef.current) { wasScrolledDownRef.current = false; setBarResetKey((k) => k + 1) }
+      const targetEl = citizenPulseRef.current || feedSectionRef.current
+      if (targetEl) {
+        const rect = targetEl.getBoundingClientRect()
+        setShowBackToTop(rect.top <= window.innerHeight * 0.55)
+      } else {
+        setShowBackToTop(y > 360)
+      }
     }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
@@ -1828,7 +1986,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
     btnActiveBg: isLight ? '#cbd5e1' : '#0284c7',
     border: isLight ? '#94a3b8' : '#1e293b',
     borderStrong: isLight ? '#64748b' : '#334155',
-    textMain: isLight ? '#0f172a' : '#f1f5f9',
+    textMain: isLight ? '#1e293b' : '#f1f5f9',
     textBody: isLight ? '#1e293b' : '#e2e8f0',
     textSub: isLight ? '#334155' : '#cbd5e1',
     textMuted: isLight ? '#475569' : '#94a3b8',
@@ -1856,20 +2014,20 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       .catch(() => {})
   }, [modalOpen, modalCountryFilter, regions])
   return (
-    <div className={`tnr-root ${themeMode === "light" ? "tnr-light" : ""} tnr-font-${fontScale}`} style={{ background: ui.pageBg, color: ui.textMain, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif', WebkitFontSmoothing: 'antialiased', MozOsxFontSmoothing: 'grayscale', textRendering: 'optimizeLegibility', minHeight: '100vh', width: '100%', maxWidth: '100%', fontSize: '16px' }}>
+    <div className={`tnr-root ${themeMode === "light" ? "tnr-light" : ""} tnr-font-${fontScale}`} style={{ background: ui.pageBg, color: ui.textMain, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif', WebkitFontSmoothing: 'antialiased', MozOsxFontSmoothing: 'grayscale', textRendering: 'geometricPrecision', minHeight: '100vh', width: '100%', maxWidth: '100%', fontSize: '16px' }}>
       <style>{`
-        .tnr-region-row, .tnr-pill-btn, .tnr-acc-item { backdrop-filter: blur(14px); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.94), 0 3px 0 rgba(148,163,184,0.34), 0 8px 18px rgba(15,23,42,0.08) !important; transition: transform 0.36s cubic-bezier(0.22,1,0.36,1), border-color 0.3s ease, box-shadow 0.36s cubic-bezier(0.22,1,0.36,1) !important; }
+        .tnr-region-row, .tnr-pill-btn, .tnr-acc-item { backdrop-filter: blur(14px); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.94), 0 3px 0 rgba(148,163,184,0.34), 0 8px 18px rgba(15,23,42,0.08) !important; transition: transform 0.72s cubic-bezier(0.16,1,0.3,1), border-color 0.45s ease, box-shadow 0.72s cubic-bezier(0.16,1,0.3,1), background 0.55s ease !important; }
         .tnr-region-row:hover, .tnr-pill-btn:hover, .tnr-acc-item:hover { border-color: #0284c7 !important; transform: translateY(-2px) !important; }
         .tnr-pill-btn[data-active='true'] { background: linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(224,242,254,0.92) 55%, rgba(186,230,253,0.72) 100%) !important; color: #0369a1 !important; border-color: #0284c7 !important; box-shadow: 0 6px 16px rgba(2,132,199,0.18), 0 2.5px 0 rgba(2,132,199,0.34), inset 0 1.5px 1px rgba(255,255,255,0.98) !important; }
         .tnr-nav-active { background: linear-gradient(155deg, #38bdf8 0%, #0284c7 48%, #1d4ed8 100%) !important; color: #ffffff !important; border-color: #0284c7 !important; box-shadow: 0 8px 20px rgba(2,132,199,0.36), 0 3px 0 rgba(3,105,161,0.45), inset 0 2px 1px rgba(255,255,255,0.68) !important; }
         .tnr-nav-active:hover { transform: translateY(-2.5px) !important; box-shadow: 0 12px 26px rgba(2,132,199,0.46), 0 4px 0 rgba(3,105,161,0.5), inset 0 2px 1px rgba(255,255,255,0.82) !important; }
         .tnr-pill-btn:hover { box-shadow: 0 10px 22px rgba(2,132,199,0.2), 0 4px 0 rgba(2,132,199,0.28), inset 0 2px 1px rgba(255,255,255,0.98) !important; }
-        html, body, button, input, select { font-family: var(--font-cyber), 'Rambla', sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+        html, body, button, input, select { font-family: var(--font-cyber), 'Rambla', sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: geometricPrecision; }
         @keyframes tnrShareUnfoldLeft { 0% { opacity: 0; transform: translateX(28px) scale(0.95); } 100% { opacity: 1; transform: translateX(0px) scale(1); } }
         .tnr-share-left-dock { transform-origin: right center; animation: tnrShareUnfoldLeft 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
         .tnr-region-row { transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), background 0.45s ease, border-color 0.42s ease, box-shadow 0.48s cubic-bezier(0.22, 1, 0.36, 1) !important; }
         .tnr-region-row:hover { transform: translateX(4px) translateY(-1px) !important; background: linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(224,242,254,0.92) 100%) !important; border-color: #38bdf8 !important; box-shadow: 0 8px 18px rgba(2,132,199,0.16), inset 0 1.5px 0 rgba(255,255,255,0.98) !important; }
-        .tnr-settings-glass { backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); transition: opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1), transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s !important; }
+        .tnr-settings-glass { backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); transition: opacity 1.05s cubic-bezier(0.16, 1, 0.3, 1), transform 1.05s cubic-bezier(0.16, 1, 0.3, 1) !important; }
         .tnr-futuristic-foot-link { position: relative; z-index: 1; transition: color 0.38s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.38s ease, background 0.38s ease !important; }
         .tnr-futuristic-foot-link:hover { background: rgba(224, 242, 254, 0.78) !important; color: #0369a1 !important; transform: translateY(-1.5px) !important; box-shadow: 0 4px 14px rgba(56, 189, 248, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important; }
         .tnr-futuristic-foot-link:active { transform: translateY(1.5px) scale(0.96) !important; transition-duration: 0.14s !important; }
@@ -1877,10 +2035,13 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         .tnr-acc-item:hover { transform: translateY(-2px) !important; border-color: #0284c7 !important; box-shadow: 0 16px 34px rgba(2,132,199,0.16), 0 4px 0 rgba(2,132,199,0.28), inset 0 2px 1px rgba(255,255,255,1) !important; }
         .tnr-acc-cross-btn { position: relative; overflow: hidden; width: 38px !important; height: 38px !important; min-width: 38px !important; min-height: 38px !important; border-radius: 12px !important; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(14px); transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), background 0.4s ease, border-color 0.35s ease, box-shadow 0.45s cubic-bezier(0.22, 1, 0.36, 1), color 0.35s ease !important; }
         .tnr-acc-item:hover .tnr-acc-cross-btn { border-color: #0284c7 !important; box-shadow: 0 8px 20px rgba(2,132,199,0.28), 0 2px 0 rgba(2,132,199,0.34), inset 0 2px 1px rgba(255,255,255,1) !important; }
-        .tnr-region-row:active, .tnr-pill-btn:active, .tnr-acc-item:active { transform: translateY(2px) scale(0.975) !important; transition-duration: 0.14s !important; }
+        .tnr-region-row:active, .tnr-pill-btn:active { transform: translateY(2.5px) scale(0.955) !important; filter: brightness(0.95) !important; box-shadow: 0 2px 6px rgba(2,132,199,0.22), inset 0 2px 4px rgba(15,23,42,0.16) !important; transition-duration: 0.09s !important; }
         .tnr-brief-cta { transition: transform 0.4s cubic-bezier(0.22,1,0.36,1), border-color 0.3s ease !important; }
         .tnr-brief-cta:hover { transform: translateY(-2px) !important; border-color: #0284c7 !important; }
         .tnr-brief-cta:active { transform: translateY(2px) scale(0.97) !important; transition-duration: 0.15s !important; }
+        @keyframes tnrSoftShake { 0%, 100% { transform: translateX(0) scale(1); } 20% { transform: translateX(-4px) scale(1.012); } 45% { transform: translateX(4px) scale(1.012); } 70% { transform: translateX(-2px) scale(1.005); } }
+        .tnr-check-shake { animation: tnrSoftShake 0.52s cubic-bezier(0.22, 1, 0.36, 1); }
+        @keyframes tnrCrystalShimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(220%); } }
         @keyframes tnrDash {
           from { stroke-dashoffset: 36; }
           to { stroke-dashoffset: 0; }
@@ -1991,9 +2152,14 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
         }
       
         @media (max-width: 1024px) {
-          .tnr-root header { flex-wrap: wrap !important; gap: 8px !important; padding: 10px 12px !important; }
+          .tnr-root { padding-bottom: env(safe-area-inset-bottom, 16px) !important; -webkit-tap-highlight-color: transparent; }
+          .tnr-root header { flex-wrap: wrap !important; gap: 8px !important; padding: 10px 14px !important; }
           .tnr-root header > div { max-width: 100% !important; min-width: 0 !important; flex-wrap: wrap !important; }
-          .tnr-root main, .tnr-root section, .tnr-root article, .tnr-root footer { max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; overflow-x: hidden !important; }
+          .tnr-root main, .tnr-root section, .tnr-root article, .tnr-root footer { max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; }
+          .tnr-root button, .tnr-root a.tnr-pill-btn { min-height: 40px; touch-action: manipulation; }
+          .tnr-mobile-region-strip { display: flex; overflow-x: auto; gap: 8px; padding: 4px 2px 8px; -webkit-overflow-scrolling: touch; scroll-snap-type: x mandatory; scrollbar-width: none; }
+          .tnr-mobile-region-strip::-webkit-scrollbar { display: none; }
+          .tnr-mobile-region-pill { scroll-snap-align: start; flex-shrink: 0; }
           .tnr-root input, .tnr-root select { font-size: 16px !important; max-width: 100% !important; min-width: 0 !important; }
           .tnr-modal-dialog { width: calc(100vw - 20px) !important; max-width: calc(100vw - 20px) !important; max-height: 90dvh !important; margin: 0 auto !important; padding: 14px !important; box-sizing: border-box !important; overflow-x: hidden !important; }
           .tnr-modal-dialog * { max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; word-break: normal !important; overflow-wrap: break-word !important; }
@@ -2006,7 +2172,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
 
       {/* TOP BAR WITH TIGHT, ZERO-GAP LOGO & NATURAL MAPLE LEAF */}
       <header style={{ position: 'relative', zIndex: 30, width: '100%', background: isLight ? 'linear-gradient(180deg, rgba(255,255,255,0.95) 0%, rgba(241,245,249,0.92) 100%)' : 'linear-gradient(180deg, rgba(17,25,46,0.94) 0%, rgba(9,14,28,0.9) 100%)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', borderBottom: `1px solid ${isLight ? 'rgba(203,213,225,0.85)' : ui.border}`, boxShadow: isLight ? '0 8px 24px rgba(15,23,42,0.06)' : '0 10px 28px rgba(0,0,0,0.45)', padding: isMobile ? '10px 12px' : '12px 24px' }}>
-  <div style={{ maxWidth: '1240px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+  <div style={{ maxWidth: '1240px', width: '100%', margin: '0 auto', paddingRight: isMobile ? '0px' : '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: isMobile ? 'wrap' : 'nowrap', gap: '10px' }}>
     <Link href="/" style={{ textDecoration: 'none', color: ui.textMain }}>
       <BrandWordmark accentColor={ui.accentBlue} subColor={ui.textMuted} compact={isMobile} />
     </Link>
@@ -2052,71 +2218,438 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   </div>
 </header>
 <div aria-hidden="true" style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0, background: isLight ? 'radial-gradient(circle at 18% 12%, rgba(56,189,248,0.12) 0%, transparent 45%), radial-gradient(circle at 84% 22%, rgba(14,165,233,0.09) 0%, transparent 48%), linear-gradient(180deg, #f4f7fb 0%, #e9eef5 100%)' : 'radial-gradient(circle at 20% 10%, rgba(14,165,233,0.14) 0%, transparent 45%), #060a14' }} />
-      <main style={{ position: 'relative', zIndex: 1, maxWidth: '1240px', margin: '0 auto', padding: isMobile ? '10px 12px 28px' : '12px 24px 36px', display: 'flex', flexDirection: 'column', gap: '12px', opacity: homeLanded ? 1 : 0, transition: 'opacity 1.8s cubic-bezier(0.16,1,0.3,1)' }}>
+<main style={{ position: 'relative', zIndex: 1, maxWidth: '1240px', margin: '0 auto', padding: isMobile ? '10px 12px 28px' : '12px 24px 36px', display: 'flex', flexDirection: 'column', gap: '12px', opacity: homeLanded ? 1 : 0, transition: 'opacity 1.8s cubic-bezier(0.16,1,0.3,1)' }}>
   <section aria-label="Region Status Summary" style={{ position: 'relative', zIndex: 20, background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(241,245,249,0.88) 100%)' : 'linear-gradient(155deg, rgba(17,25,46,0.94) 0%, rgba(9,14,28,0.88) 100%)', backdropFilter: 'blur(16px)', borderTop: `1px solid ${isLight ? 'rgba(203,213,225,0.85)' : ui.border}`, borderRight: `1px solid ${isLight ? 'rgba(203,213,225,0.85)' : ui.border}`, borderBottom: `1px solid ${isLight ? 'rgba(203,213,225,0.85)' : ui.border}`, borderLeft: `5px solid ${riskInfo.borderColor}`, borderRadius: '16px', padding: isMobile ? '10px 12px' : '11px 16px', boxShadow: isLight ? '0 12px 28px rgba(15,23,42,0.06), 0 3px 0 rgba(148,163,184,0.25), inset 0 1.5px 0 rgba(255,255,255,0.95)' : '0 12px 30px rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
     <AnimatedRegionHeader regionKey={selectedRegion.regionCode}
-      titleNode={
-              globalOverview ? (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
-                  <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '28px', borderRadius: '999px', background: 'linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%)', border: '1px solid rgba(2,132,199,0.35)', fontSize: '16px' }}>🌐</span>
-                  <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: ui.textMain, letterSpacing: '-0.02em' }}>Global Overview</h1>
-                </div>
-              ) : canadaOverview ? (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
-                  <RegionFlagBadge code="CA" width={26} height={16} />
-                  <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: ui.textMain, letterSpacing: '-0.02em' }}>Canada Overview</h1>
-                </div>
-              ) : (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
-                  <RegionFlagBadge code={selectedRegion.regionCode} width={26} height={16} />
-                  <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: ui.textMain, letterSpacing: '-0.02em' }}>{selectedRegion.name}</h1>
-                </div>
-              )
-            }
-      badgeNode={<span style={{ position: 'relative', overflow: 'hidden', display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 15px', borderRadius: '999px', background: liveSelectedScore > 60 ? 'linear-gradient(160deg, rgba(255,255,255,0.88) 0%, rgba(255,237,213,0.92) 52%, rgba(251,146,60,0.32) 100%)' : liveSelectedScore > 30 ? 'linear-gradient(160deg, rgba(255,255,255,0.88) 0%, rgba(254,243,199,0.92) 52%, rgba(245,158,11,0.3) 100%)' : 'linear-gradient(160deg, rgba(255,255,255,0.88) 0%, rgba(220,252,231,0.92) 52%, rgba(52,211,153,0.3) 100%)', border: `1.5px solid ${riskInfo.borderColor}`, boxShadow: `0 6px 16px ${riskInfo.borderColor}2e, 0 2.5px 0 ${riskInfo.borderColor}77, inset 0 1.5px 1px rgba(255,255,255,0.96)`, color: '#0f172a', fontSize: '14px', fontWeight: 800 }}><span style={{ width: '9px', height: '9px', borderRadius: '50%', background: liveSelectedScore > 60 ? '#ea580c' : liveSelectedScore > 30 ? '#f59e0b' : '#10b981' }} /><span>{liveSelectedScore > 30 ? riskInfo.level : 'All Systems Normal'} • <AnimatedScoreCounter value={liveSelectedScore} />/100</span></span>}
-      timeNode={<span style={{ fontSize: '13.5px', color: ui.textMuted }}>{lastOfflineSync ? `Updated ${lastOfflineSync}` : 'Syncing live telemetry...'}</span>}
-    />
-    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-      <button type="button" className="tnr-brief-cta" onClick={() => { setBriefAccordion(null); setModalOpen((prev) => !prev) }} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '7px 16px', borderRadius: '999px', border: `1.5px solid ${isLight ? 'rgba(2,132,199,0.45)' : 'rgba(56,189,248,0.45)'}`, background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.95) 0%, rgba(224,242,254,0.88) 52%, rgba(186,230,253,0.58) 100%)' : 'rgba(12,74,110,0.75)', color: isLight ? '#0369a1' : '#e0f2fe', fontSize: '13.5px', fontWeight: 700, cursor: 'pointer', boxShadow: isLight ? '0 6px 16px rgba(2,132,199,0.16), 0 2.5px 0 rgba(2,132,199,0.32), inset 0 1.5px 1px rgba(255,255,255,0.96)' : 'none' }}>
-        <span style={{ fontFamily: 'var(--font-cyber), "Rambla", sans-serif', letterSpacing: '0.01em' }}>{modalOpen ? 'Close Brief' : 'Situation Brief'}</span>
-      </button>
-      {(() => {
-        const p = getRegionSharePayload()
-        const eu = encodeURIComponent(p.url), et = encodeURIComponent(p.text), es = encodeURIComponent(p.title)
+      titleNode={<div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}><RegionFlagBadge code={selectedRegion.regionCode} width={26} height={16} /><h1 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: ui.textMain, letterSpacing: '-0.02em' }}>{globalOverview ? 'Global Overview' : canadaOverview ? 'Canada Overview' : selectedRegion.name}</h1></div>}
+      badgeNode={(() => {
+        const brewInfo = brewingByRegion[selectedRegion.regionCode] || { score: 31, topic: 'Routine Grid & Cyber Watch' }
+        const brewSc = brewInfo.score
+        const brewBorder = brewSc > 80 ? '#ef4444' : brewSc > 60 ? '#fb923c' : brewSc > 30 ? '#f59e0b' : '#34d399'
+        const brewDot = brewSc > 80 ? '#dc2626' : brewSc > 60 ? '#ea580c' : brewSc > 30 ? '#f59e0b' : '#10b981'
+        const brewBg = brewSc > 30 ? 'linear-gradient(160deg, rgba(255,255,255,0.92) 0%, rgba(254,243,199,0.92) 52%, rgba(245,158,11,0.28) 100%)' : 'linear-gradient(160deg, rgba(255,255,255,0.92) 0%, rgba(220,252,231,0.92) 52%, rgba(52,211,153,0.28) 100%)'
         return (
-          <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px', position: 'relative' }}>
-            <div aria-hidden={!shareOpen} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: shareOpen ? '4px 7px' : '4px 0px', borderRadius: '999px', background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(224,242,254,0.9) 100%)' : 'rgba(15,23,42,0.92)', border: shareOpen ? '1.5px solid rgba(56,189,248,0.55)' : '0px solid transparent', boxShadow: shareOpen ? '0 8px 20px rgba(2,132,199,0.16), inset 0 1.5px 0 rgba(255,255,255,0.96)' : 'none', maxWidth: shareOpen ? '440px' : '0px', opacity: shareOpen ? 1 : 0, transform: shareOpen ? 'translateX(0px) scale(1)' : 'translateX(18px) scale(0.95)', overflow: 'hidden', whiteSpace: 'nowrap', pointerEvents: shareOpen ? 'auto' : 'none', transition: 'max-width 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1), transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), padding 0.95s cubic-bezier(0.22, 1, 0.36, 1)' }}>
-              <button type="button" onClick={() => { handleCopyShareLink(); window.setTimeout(() => setShareOpen(false), 1800) }} className="tnr-pill-btn" data-active={shareCopied} style={{ padding: '5px 12px', borderRadius: '999px', border: '1px solid #0284c7', background: shareCopied ? '#059669' : '#0284c7', color: '#ffffff', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}>{shareCopied ? 'Copied ✓' : 'Copy Link'}</button>
-              {[{ name: 'X', href: `https://twitter.com{et}&url=${eu}` }, { name: 'LinkedIn', href: `https://linkedin.com{eu}` }, { name: 'WhatsApp', href: `https://whatsapp.com{et}%20${eu}` }, { name: 'Email', href: `mailto:?subject=${es}&body=${et}%0A%0A${eu}` }].map((n) => (
-                <a key={n.name} href={n.href} target={n.name === 'Email' ? undefined : '_blank'} rel={n.name === 'Email' ? undefined : 'noopener noreferrer'} onClick={() => setShareOpen(false)} className="tnr-pill-btn" style={{ padding: '5px 10px', borderRadius: '999px', border: `1px solid ${ui.border}`, background: ui.cardBg, color: ui.textMain, fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}>{n.name}</a>
-              ))}
-              <button type="button" aria-label="Close Share Dock" onClick={() => setShareOpen(false)} style={{ width: '24px', height: '24px', borderRadius: '999px', border: 'none', background: 'transparent', color: ui.textMuted, fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}>✕</button>
-            </div>
-            {!shareOpen && (
-              <button type="button" className="tnr-pill-btn" onClick={() => setShareOpen(true)} style={{ padding: '7px 16px', borderRadius: '999px', border: `1px solid ${isLight ? 'rgba(148,163,184,0.5)' : ui.border}`, background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(224,242,254,0.75) 55%, rgba(241,245,249,0.85) 100%)' : 'rgba(30,41,59,0.8)', color: ui.textMain, fontSize: '13.5px', fontWeight: 700, cursor: 'pointer' }}>Share</button>
-            )}
+          <div style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 15px', borderRadius: '999px', background: liveSelectedScore > 30 ? 'linear-gradient(160deg, rgba(255,255,255,0.88) 0%, rgba(254,243,199,0.92) 52%, rgba(245,158,11,0.3) 100%)' : 'linear-gradient(160deg, rgba(255,255,255,0.88) 0%, rgba(220,252,231,0.92) 52%, rgba(52,211,153,0.3) 100%)', border: `1.5px solid ${riskInfo.borderColor}`, boxShadow: `0 6px 16px ${riskInfo.borderColor}2e, 0 2.5px 0 ${riskInfo.borderColor}77, inset 0 1.5px 1px rgba(255,255,255,0.96)`, color: '#0f172a', fontSize: '14px', fontWeight: 800 }}>
+              <span style={{ width: '9px', height: '9px', borderRadius: '50%', background: liveSelectedScore > 60 ? '#ea580c' : liveSelectedScore > 30 ? '#f59e0b' : '#10b981' }} />
+              <span>{liveSelectedScore > 30 ? riskInfo.level : 'All Systems Normal'} {'\u2022'} <AnimatedScoreCounter value={liveSelectedScore} />/100</span>
+            </span>
+            <span title={`Early Signal Radar (${brewInfo.topic})`} style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', padding: '5px 11px', borderRadius: '999px', whiteSpace: 'nowrap', background: brewBg, border: `1.5px solid ${brewBorder}`, boxShadow: `0 6px 16px ${brewBorder}26, 0 2.5px 0 ${brewBorder}66, inset 0 1.5px 1px rgba(255,255,255,0.96)`, color: '#0f172a', fontSize: '13.5px', fontWeight: 800 }}>
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: brewDot }} />
+              <span>Early Signal Radar {'\u2022'} <AnimatedScoreCounter value={brewSc} />/100</span>
+            </span>
           </div>
         )
       })()}
+      timeNode={<span style={{ fontSize: '13.5px', color: ui.textMuted }}>{lastOfflineSync ? `Updated ${lastOfflineSync}` : 'Syncing live telemetry...'}</span>}
+    />
+    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+      <button type="button" className="tnr-brief-cta" onClick={() => { const next = !modalOpen; setBriefAccordion(null); setModalOpen(next); if (next) setShareOpen(false) }} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '7px 16px', borderRadius: '999px', border: `1.5px solid ${isLight ? 'rgba(2,132,199,0.45)' : 'rgba(56,189,248,0.45)'}`, background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.95) 0%, rgba(224,242,254,0.88) 52%, rgba(186,230,253,0.58) 100%)' : 'rgba(12,74,110,0.75)', color: isLight ? '#0369a1' : '#e0f2fe', fontSize: '13.5px', fontWeight: 700, cursor: 'pointer', boxShadow: isLight ? '0 6px 16px rgba(2,132,199,0.16), 0 2.5px 0 rgba(2,132,199,0.32), inset 0 1.5px 1px rgba(255,255,255,0.96)' : 'none' }}>
+        <span style={{ fontFamily: 'var(--font-cyber), "Rambla", sans-serif', letterSpacing: '0.01em' }}>{modalOpen ? 'Close Brief' : 'Situation Brief'}</span>
+      </button>
+      <button
+        type="button"
+        className="tnr-pill-btn"
+        data-active={shareOpen}
+        aria-expanded={shareOpen}
+        onClick={() => {
+          const next = !shareOpen
+          setShareOpen(next)
+          if (next) setModalOpen(false)
+        }}
+        style={{
+          padding: '7px 16px',
+          borderRadius: '999px',
+          border: `1.5px solid ${shareOpen ? '#0284c7' : (isLight ? 'rgba(148,163,184,0.5)' : ui.border)}`,
+          background: isLight
+            ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(224,242,254,0.75) 55%, rgba(241,245,249,0.85) 100%)'
+            : 'rgba(30,41,59,0.8)',
+          color: shareOpen && isLight ? '#0369a1' : ui.textMain,
+          fontSize: '13.5px',
+          fontWeight: 700,
+          cursor: 'pointer',
+        }}
+      >
+        {shareOpen ? 'Close Share' : 'Share'}
+      </button>
     </div>
   </section>
-  <div aria-hidden={!modalOpen} style={{ display: 'grid', gridTemplateRows: modalOpen ? '1fr' : '0fr', opacity: modalOpen ? 1 : 0, visibility: modalOpen ? 'visible' : 'hidden', transition: 'grid-template-rows 0.85s cubic-bezier(0.22,1,0.36,1), opacity 0.65s ease' }}>
+  {(() => {
+    const p = getRegionSharePayload()
+    const eu = encodeURIComponent(p.url), et = encodeURIComponent(p.text), es = encodeURIComponent(p.title)
+    const slowCloseShare = () => window.setTimeout(() => setShareOpen(false), 1100)
+    const sharePlatforms = [
+      {
+        name: 'X / Twitter',
+        href: `https://twitter.com{et}&url=${eu}`,
+        accent: '#0f172a',
+        tint: 'rgba(226,232,240,0.92)',
+        edge: 'rgba(15,23,42,0.22)',
+        icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>,
+      },
+      {
+        name: 'Facebook',
+        href: `https://facebook.com{eu}`,
+        accent: '#1877f2',
+        tint: 'rgba(219,234,254,0.95)',
+        edge: 'rgba(24,119,242,0.28)',
+        icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z"/></svg>,
+      },
+      {
+        name: 'LinkedIn',
+        href: `https://linkedin.com{eu}`,
+        accent: '#0a66c2',
+        tint: 'rgba(224,242,254,0.95)',
+        edge: 'rgba(10,102,194,0.28)',
+        icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/></svg>,
+      },
+      {
+        name: 'WhatsApp',
+        href: `https://wa.me{et}%20${eu}`,
+        accent: '#16a34a',
+        tint: 'rgba(220,252,231,0.95)',
+        edge: 'rgba(22,163,74,0.28)',
+        icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2m5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.94-4.36-.14-.19-1.18-1.57-1.18-3s.75-2.13 1.01-2.42c.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.89 2.15.07.15.12.32.02.51-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.29.75 1.24 1.61 2.01 1.11.99 2.04 1.29 2.33 1.44.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.7.8 1.99.95.29.15.48.22.55.34.07.12.07.7-.17 1.38z"/></svg>,
+      },
+      {
+        name: 'Email',
+        href: `mailto:?subject=${es}&body=${et}%0A%0A${eu}`,
+        accent: '#0284c7',
+        tint: 'rgba(224,242,254,0.95)',
+        edge: 'rgba(2,132,199,0.28)',
+        icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>,
+      },
+    ]
+    return (
+      <div aria-hidden={!shareOpen} style={{ marginTop: shareOpen ? '0px' : '-12px', display: 'grid', gridTemplateRows: shareOpen ? '1fr' : '0fr', opacity: shareOpen ? 1 : 0, pointerEvents: shareOpen ? 'auto' : 'none', transition: 'margin-top 1.25s cubic-bezier(0.16, 1, 0.3, 1), grid-template-rows 1.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 1.05s cubic-bezier(0.16, 1, 0.3, 1)' }}>
+        <div style={{ minHeight: 0, overflow: 'hidden' }}>
+          <section aria-label="Share Region Radar" style={{ background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(241,245,249,0.92) 100%)' : 'rgba(17,25,46,0.94)', borderTop: `1px solid ${isLight ? 'rgba(203,213,225,0.88)' : ui.border}`, borderRight: `1px solid ${isLight ? 'rgba(203,213,225,0.88)' : ui.border}`, borderBottom: `1px solid ${isLight ? 'rgba(203,213,225,0.88)' : ui.border}`, borderLeft: '5px solid #0284c7', borderRadius: '18px', padding: isMobile ? '14px 16px' : '15px 22px', boxShadow: isLight ? '0 12px 28px rgba(15,23,42,0.06), 0 3px 0 rgba(148,163,184,0.22), inset 0 1.5px 0 rgba(255,255,255,0.96)' : '0 12px 30px rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+              <span style={{ fontSize: '13.5px', fontWeight: 800, color: ui.textMain, letterSpacing: '-0.01em' }}>Share {selectedRegion.name.split(',')[0]}:</span>
+              <div
+                onMouseLeave={() => setShareHoverIdx(0)}
+                style={{
+                  position: 'relative',
+                  display: 'inline-grid',
+                  gridTemplateColumns: isMobile ? 'repeat(2, minmax(112px, 1fr))' : 'repeat(6, minmax(108px, 1fr))',
+                  alignItems: 'center',
+                  padding: '4px',
+                  borderRadius: isMobile ? '16px' : '999px',
+                  background: isLight ? 'rgba(241,245,249,0.92)' : 'rgba(15, 23, 42, 0.88)',
+                  border: `1px solid ${isLight ? 'rgba(203,213,225,0.9)' : ui.borderStrong}`,
+                  boxShadow: 'inset 0 1px 2px rgba(15,23,42,0.06)',
+                }}
+              >
+                {isMobile && (
+      <section
+        aria-label="Mobile & Tablet Region Selector"
+        style={{
+          background: isLight
+            ? 'linear-gradient(155deg, rgba(255,255,255,0.97) 0%, rgba(224,242,254,0.78) 52%, rgba(241,245,249,0.94) 100%)'
+            : 'linear-gradient(155deg, rgba(17,25,46,0.95) 0%, rgba(9,14,28,0.92) 100%)',
+          backdropFilter: 'blur(20px) saturate(170%)',
+          WebkitBackdropFilter: 'blur(20px) saturate(170%)',
+          border: `1.5px solid ${isLight ? 'rgba(56,189,248,0.45)' : ui.borderStrong}`,
+          borderRadius: '18px',
+          padding: isTabletPort ? '14px 16px' : '12px 14px',
+          boxShadow: isLight
+            ? '0 12px 28px rgba(2,132,199,0.10), 0 3px 0 rgba(148,163,184,0.24), inset 0 1.5px 0 rgba(255,255,255,0.98)'
+            : '0 12px 30px rgba(0,0,0,0.5)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+          <span style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '0.06em', color: isLight ? '#0369a1' : '#7dd3fc', textTransform: 'uppercase' }}>
+            {viewScope === 'Canada' ? 'Select Province / Territory (13)' : 'Select Monitored Country (12)'}
+          </span>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={viewScope === 'Canada' ? 'Filter province...' : 'Filter country...'}
+            style={{
+              width: isTabletPort ? '230px' : '100%',
+              padding: '7px 12px',
+              borderRadius: '11px',
+              border: `1.5px solid ${isLight ? 'rgba(2,132,199,0.38)' : ui.borderStrong}`,
+              background: isLight ? '#ffffff' : ui.innerBg,
+              color: ui.textMain,
+              fontSize: '14px',
+              fontWeight: 600,
+              outline: 'none',
+            }}
+          />
+        </div>
+        <div
+          className={isTabletPort ? undefined : 'tnr-mobile-region-strip'}
+          style={isTabletPort ? { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' } : undefined}
+        >
+          {sortedAllRegions
+            .filter((r) => (viewScope === 'Canada' ? r.regionCode.startsWith('CA-') : !r.regionCode.startsWith('CA-')) && r.name.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+            .map((reg) => {
+              const isAct = selectedRegion.regionCode === reg.regionCode
+              const sc = getRegionLiveScore(reg)
+              return (
+                <button
+                  key={reg.id}
+                  type="button"
+                  className="tnr-pill-btn tnr-mobile-region-pill"
+                  data-active={isAct}
+                  onClick={() => {
+                    setSelectedRegion(reg)
+                    resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global', reg)
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '9px',
+                    padding: '9px 14px',
+                    borderRadius: '14px',
+                    border: `1.5px solid ${isAct ? '#0284c7' : (isLight ? 'rgba(148,163,184,0.48)' : ui.border)}`,
+                    background: isAct
+                      ? 'linear-gradient(155deg, #ffffff 0%, #bae6fd 100%)'
+                      : isLight
+                        ? 'linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(241,245,249,0.88) 100%)'
+                        : 'rgba(30,41,59,0.88)',
+                    color: isAct ? '#0369a1' : ui.textMain,
+                    fontSize: '14px',
+                    fontWeight: isAct ? 800 : 700,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                    <RegionFlagBadge code={reg.regionCode} width={20} height={13} />
+                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '')}</span>
+                  </span>
+                  {renderStatusOrb(sc, 10)}
+                </button>
+              )
+            })}
+        </div>
+      </section>
+    )}
+    {!isMobile && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      top: '4px',
+                      bottom: '4px',
+                      left: '4px',
+                      width: 'calc((100% - 8px) / 6)',
+                      borderRadius: '999px',
+                      background: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)',
+                      boxShadow: '0 4px 12px rgba(2, 132, 199, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45)',
+                      transform: `translateX(${Math.min(shareHoverIdx, 5) * 100}%)`,
+                      transition: 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)',
+                      pointerEvents: 'none',
+                      zIndex: 0,
+                    }}
+                  />
+                )}
+                <button
+                  type="button"
+                  onMouseEnter={() => setShareHoverIdx(0)}
+                  onClick={() => { handleCopyShareLink(); slowCloseShare() }}
+                  style={{
+                    position: 'relative',
+                    zIndex: 1,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '5px',
+                    padding: '6px 10px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    background: isMobile && shareHoverIdx === 0 ? '#0284c7' : 'transparent',
+                    color: shareHoverIdx === 0 ? '#ffffff' : ui.textSub,
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    transition: 'color 0.32s ease',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  <span>{shareCopied ? 'Copied ✓' : 'Copy Link'}</span>
+                </button>
+                {sharePlatforms.map((n, pIdx) => {
+                  const slot = pIdx + 1
+                  const active = shareHoverIdx === slot
+                  return (
+                    <a
+                      key={n.name}
+                      href={n.href}
+                      target={n.name === 'Email' ? undefined : '_blank'}
+                      rel={n.name === 'Email' ? undefined : 'noopener noreferrer'}
+                      onMouseEnter={() => setShareHoverIdx(slot)}
+                      onClick={slowCloseShare}
+                      style={{
+                        position: 'relative',
+                        zIndex: 1,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '5px',
+                        padding: '6px 10px',
+                        borderRadius: '999px',
+                        background: isMobile && active ? '#0284c7' : 'transparent',
+                        color: active ? '#ffffff' : ui.textSub,
+                        fontSize: '12.5px',
+                        fontWeight: 700,
+                        textDecoration: 'none',
+                        transition: 'color 0.32s ease',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {n.icon}
+                      <span>{n.name}</span>
+                    </a>
+                  )
+                })}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="tnr-pill-btn"
+              onClick={() => setShareOpen(false)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                minHeight: '39px',
+                padding: '6px 18px',
+                borderRadius: '999px',
+                border: '1.5px solid #0284c7',
+                background: 'linear-gradient(155deg, #38bdf8 0%, #0284c7 48%, #1d4ed8 100%)',
+                boxShadow: '0 8px 20px rgba(2,132,199,0.36), 0 3px 0 rgba(3,105,161,0.45), inset 0 2px 1px rgba(255,255,255,0.68)',
+                color: '#ffffff',
+                fontSize: '13.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              <span>Close ▲</span>
+            </button>
+          </section>
+        </div>
+      </div>
+    )
+  })()}
+  <div aria-hidden={!modalOpen} style={{ marginTop: modalOpen ? '0px' : '-12px', display: 'grid', gridTemplateRows: modalOpen ? '1fr' : '0fr', opacity: modalOpen ? 1 : 0, pointerEvents: modalOpen ? 'auto' : 'none', transition: 'margin-top 1.25s cubic-bezier(0.16, 1, 0.3, 1), grid-template-rows 1.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 1.05s cubic-bezier(0.16, 1, 0.3, 1)' }}>
     <div style={{ minHeight: 0, overflow: 'hidden' }}>
       <section aria-label="Situation Briefing Stage" style={{ background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(224,242,254,0.85) 55%, rgba(241,245,249,0.92) 100%)' : 'rgba(17,25,46,0.94)', borderTop: `1px solid ${isLight ? 'rgba(203,213,225,0.88)' : ui.border}`, borderRight: `1px solid ${isLight ? 'rgba(203,213,225,0.88)' : ui.border}`, borderBottom: `1px solid ${isLight ? 'rgba(203,213,225,0.88)' : ui.border}`, borderLeft: `5px solid ${riskInfo.borderColor}`, borderRadius: '18px', padding: isMobile ? '16px' : '20px 22px', boxShadow: isLight ? '0 14px 32px rgba(15,23,42,0.07), 0 3px 0 rgba(148,163,184,0.25), inset 0 1.5px 0 rgba(255,255,255,0.96)' : '0 14px 32px rgba(0,0,0,0.45)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
           <div><span style={{ fontSize: '11.5px', fontWeight: 800, color: ui.accentBlue, letterSpacing: '0.06em', textTransform: 'uppercase' }}>Regional Stability Index • {liveSelectedScore}/100 ({riskInfo.level})</span><p style={{ margin: '3px 0 0 0', fontSize: '14.5px', color: ui.textSub }}>{selectedRegion.briefingSummary || riskInfo.summary}</p></div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>  <button type="button" className="tnr-pill-btn" data-active={shareCopied} onClick={handleCopyShareLink} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 15px', borderRadius: '999px', border: `1.5px solid ${shareCopied ? '#059669' : (isLight ? 'rgba(2,132,199,0.45)' : 'rgba(56,189,248,0.45)')}`, background: shareCopied ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(209,250,229,0.92) 55%, rgba(167,243,208,0.72) 100%)' : (isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(224,242,254,0.88) 55%, rgba(186,230,253,0.6) 100%)' : 'linear-gradient(155deg, rgba(30,41,59,0.92) 0%, rgba(12,74,110,0.75) 100%)'), color: shareCopied ? '#065f46' : (isLight ? '#0369a1' : '#e0f2fe'), fontFamily: 'var(--font-cyber), "Rambla", sans-serif', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>    <span>{shareCopied ? 'Copied ✓' : 'Copy Brief Link'}</span>  </button>  <button type="button" className="tnr-pill-btn" onClick={() => setModalOpen(false)} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 15px', borderRadius: '999px', border: `1px solid ${isLight ? 'rgba(148,163,184,0.5)' : ui.borderStrong}`, background: isLight ? 'linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(241,245,249,0.72) 100%)' : 'linear-gradient(180deg, rgba(30,41,59,0.84) 0%, rgba(15,23,42,0.68) 100%)', color: ui.textMain, fontFamily: 'var(--font-cyber), "Rambla", sans-serif', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>    <span>Close</span>    <span style={{ fontSize: '11px', lineHeight: 1 }}>▲</span>  </button></div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <button type="button" className="tnr-pill-btn" data-active={shareCopied} onClick={handleCopyShareLink} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 15px', borderRadius: '999px', border: `1.5px solid ${shareCopied ? '#059669' : (isLight ? 'rgba(2,132,199,0.45)' : 'rgba(56,189,248,0.45)')}`, background: shareCopied ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(209,250,229,0.92) 55%, rgba(167,243,208,0.72) 100%)' : (isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(224,242,254,0.88) 55%, rgba(186,230,253,0.6) 100%)' : 'linear-gradient(155deg, rgba(30,41,59,0.92) 0%, rgba(12,74,110,0.75) 100%)'), color: shareCopied ? '#065f46' : (isLight ? '#0369a1' : '#e0f2fe'), fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>{shareCopied ? 'Copied ✓' : 'Copy Brief Link'}</button>
+            <button type="button" className="tnr-pill-btn" onClick={() => setModalOpen(false)} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px', minHeight: '39px', padding: '6px 18px', borderRadius: '999px', border: '1.5px solid #0284c7', background: 'linear-gradient(155deg, #38bdf8 0%, #0284c7 48%, #1d4ed8 100%)', boxShadow: '0 8px 20px rgba(2,132,199,0.36), 0 3px 0 rgba(3,105,161,0.45), inset 0 2px 1px rgba(255,255,255,0.68)', color: '#ffffff', fontSize: '13.5px', fontWeight: 800, cursor: 'pointer' }}><span>Close ▲</span></button>
+          </div>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '9px', minHeight: '96px', transition: 'min-height 0.55s cubic-bezier(0.22, 1, 0.36, 1)' }}>
-          {[{ id: 'actions' as const, title: 'Recommended Citizen Actions & Official Portal', sub: 'Verified local steps & government portal', body: <div style={{ paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>{countryGuidance.steps.map((s) => <div key={s} style={{ padding: '8px 11px', borderRadius: '9px', background: ui.cardBg, border: `1px solid ${ui.border}`, fontSize: '13.5px', color: ui.textSub }}>{s}</div>)}</div> }, { id: 'scoring' as const, title: 'How 0–100 Infrastructure Scores Work', sub: 'Severity bands & sector weighting', body: <div style={{ paddingTop: '10px', fontSize: '13.5px', color: ui.textSub }}>0–30 Low Risk • 31–60 Moderate • 61–80 Elevated • 81–100 High Alert</div> }, { id: 'checklist' as const, title: `72-Hour Household Readiness Checklist (${checkedIds.length}/${READINESS_ITEMS.length} Ready)`, sub: 'Interactive emergency kit tracker', body: <div style={{ paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>{READINESS_ITEMS.slice(0, 5).map((it) => <label key={it.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px', color: ui.textMain }}><input type="checkbox" checked={checkedIds.includes(it.id)} onChange={() => toggleChecklistItem(it.id)} /><span>{it.label}</span></label>)}</div> }].map((acc) => {
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+          {[{ id: 'actions' as const, title: 'Recommended Citizen Actions & Official Portal', sub: 'Verified local steps & government portal', body: <div style={{ paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>{countryGuidance.steps.map((s) => <div key={s} style={{ padding: '8px 11px', borderRadius: '9px', background: ui.cardBg, border: `1px solid ${ui.border}`, fontSize: '13.5px', color: ui.textSub }}>{s}</div>)}</div> }, { id: 'scoring' as const, title: 'How 0–100 Infrastructure Scores Work', sub: 'Severity bands & sector weighting', body: <div style={{ paddingTop: '10px', fontSize: '13.5px', color: ui.textSub }}>0–30 Low Risk • 31–60 Moderate • 61–80 Elevated • 81–100 High Alert</div> }, {
+  id: 'checklist' as const,
+  title: `72-Hour Household Readiness Checklist (${checkedIds.length}/${READINESS_ITEMS.length} Ready • ${Math.round((checkedIds.length / READINESS_ITEMS.length) * 100)}%)`,
+  sub: 'Interactive 0–100% completion tracker & printable emergency kit list',
+  body: (() => {
+    const pct = Math.round((checkedIds.length / READINESS_ITEMS.length) * 100)
+    return (
+      <div style={{ paddingTop: '14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        {/* Top 0-100% Emerald Green Crystal Progress Bar + Print & Reset Actions */}
+        <div style={{ padding: '12px 14px', borderRadius: '14px', background: isLight ? 'linear-gradient(155deg, #ffffff 0%, #ecfdf5 100%)' : 'rgba(6,78,59,0.28)', border: `1.5px solid ${pct === 100 ? '#10b981' : 'rgba(16,185,129,0.45)'}`, boxShadow: '0 6px 16px rgba(16,185,129,0.12), inset 0 1.5px 0 rgba(255,255,255,0.95)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '14.5px', fontWeight: 800, color: isLight ? '#065f46' : '#6ee7b7' }}>
+                Readiness Completion: {pct}% ({checkedIds.length}/{READINESS_ITEMS.length})
+              </span>
+              {pct === 100 && <span style={{ padding: '2px 10px', borderRadius: '999px', background: '#10b981', color: '#ffffff', fontSize: '11.5px', fontWeight: 800 }}>72-Hour Ready ✓</span>}
+            </div>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <button
+                type="button"
+                className="tnr-pill-btn"
+                onClick={() => { if (typeof window !== 'undefined') window.print() }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 13px', borderRadius: '999px', border: '1.5px solid #059669', background: 'linear-gradient(155deg, #34d399 0%, #059669 100%)', color: '#ffffff', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                <span>Print Checklist</span>
+              </button>
+              {checkedIds.length > 0 && (
+                <button
+                  type="button"
+                  className="tnr-pill-btn"
+                  onClick={resetChecklist}
+                  style={{ padding: '5px 12px', borderRadius: '999px', border: `1px solid ${ui.borderStrong}`, background: ui.cardBg, color: ui.textMain, fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+          {/* Sweeping 0-100% Green Crystal Bar */}
+          <div style={{ position: 'relative', width: '100%', height: '15px', borderRadius: '999px', background: isLight ? 'rgba(209,250,229,0.75)' : 'rgba(15,23,42,0.85)', border: '1px solid rgba(16,185,129,0.45)', overflow: 'hidden', padding: '2px', boxShadow: 'inset 0 2px 5px rgba(6,78,59,0.18), inset 0 -1px 1px rgba(255,255,255,0.9)' }}>
+            <div style={{ position: 'relative', overflow: 'hidden', width: `${pct}%`, height: '100%', borderRadius: '999px', background: 'linear-gradient(180deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.08) 48%, rgba(0,0,0,0.12) 100%), linear-gradient(90deg, #34d399 0%, #10b981 52%, #059669 100%)', boxShadow: '0 2px 10px rgba(16,185,129,0.55), inset 0 1.5px 1px rgba(255,255,255,0.9)', transition: 'width 1.15s cubic-bezier(0.16, 1, 0.3, 1)' }}>
+              {pct > 0 && <span aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '40%', background: 'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.7) 50%, rgba(255,255,255,0) 100%)', animation: 'tnrCrystalShimmer 3.6s ease-in-out infinite', pointerEvents: 'none' }} />}
+            </div>
+          </div>
+        </div>
+
+        {/* All 11 Large Interactive Checklist Items with Soft Shake on Selection */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {READINESS_ITEMS.map((it) => {
+            const isChecked = checkedIds.includes(it.id)
+            const isShaking = lastCheckedPulse === it.id
+            return (
+              <label
+                key={it.id}
+                className={isShaking ? 'tnr-check-shake' : undefined}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px 15px',
+                  borderRadius: '13px',
+                  background: isChecked
+                    ? (isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(209,250,229,0.9) 100%)' : 'rgba(6,78,59,0.42)')
+                    : (isLight ? 'rgba(255,255,255,0.95)' : ui.cardBg),
+                  border: `1.5px solid ${isChecked ? '#10b981' : (isLight ? 'rgba(203,213,225,0.88)' : ui.border)}`,
+                  boxShadow: isChecked ? '0 6px 16px rgba(16,185,129,0.16), inset 0 1.5px 0 rgba(255,255,255,0.98)' : '0 3px 10px rgba(15,23,42,0.04)',
+                  cursor: 'pointer',
+                  transition: 'background 0.75s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.65s ease, box-shadow 0.75s ease',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={() => toggleChecklistItem(it.id)}
+                  style={{ width: '21px', height: '21px', accentColor: '#059669', cursor: 'pointer', flexShrink: 0 }}
+                />
+                <span style={{ fontSize: '15.5px', fontWeight: isChecked ? 700 : 600, color: isChecked ? (isLight ? '#065f46' : '#a7f3d0') : ui.textMain, lineHeight: 1.45, transition: 'color 0.55s ease' }}>
+                  {it.label}
+                </span>
+              </label>
+            )
+          })}
+        </div>
+      </div>
+    )
+  })(),
+}].map((acc) => {
             const isOpen = briefAccordion === acc.id
             return (
               <div key={acc.id} className="tnr-acc-item" style={{ background: isOpen ? (isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.99) 0%, rgba(224,242,254,0.92) 48%, rgba(186,230,253,0.68) 100%)' : 'linear-gradient(155deg, rgba(30,41,59,0.94) 0%, rgba(12,74,110,0.78) 100%)') : (isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.97) 0%, rgba(240,249,255,0.84) 52%, rgba(226,232,240,0.74) 100%)' : 'linear-gradient(155deg, rgba(17,25,46,0.92) 0%, rgba(15,23,42,0.84) 100%)'), borderTop: `1.5px solid ${isOpen ? '#0284c7' : (isLight ? 'rgba(203,213,225,0.9)' : ui.border)}`, borderRight: `1.5px solid ${isOpen ? '#0284c7' : (isLight ? 'rgba(203,213,225,0.9)' : ui.border)}`, borderBottom: `1.5px solid ${isOpen ? '#0284c7' : (isLight ? 'rgba(203,213,225,0.9)' : ui.border)}`, borderLeft: '5px solid #0284c7', borderRadius: '15px', padding: '14px 16px' }}>
-                <button type="button" aria-expanded={isOpen} onClick={() => setBriefAccordion(isOpen ? null : acc.id)} style={{ width: '100%', background: 'transparent', border: 'none', padding: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', fontFamily: 'var(--font-cyber), "Rambla", sans-serif', color: ui.textMain, cursor: 'pointer', textAlign: 'left' }}>
-                  <span style={{ fontFamily: 'var(--font-cyber), "Rambla", sans-serif' }}><strong style={{ display: 'block', fontSize: '15px', fontWeight: 700, letterSpacing: '-0.01em' }}>{acc.title}</strong><span style={{ display: 'block', fontSize: '12.5px', color: ui.textMuted, marginTop: '2px' }}>{acc.sub}</span></span>
-                  <span className="tnr-acc-cross-btn" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: '12px', background: isOpen ? 'linear-gradient(145deg, #0284c7 0%, #2563eb 100%)' : (isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(224,242,254,0.88) 100%)' : 'rgba(30,41,59,0.9)'), border: `1.5px solid ${isOpen ? '#0284c7' : 'rgba(56,189,248,0.45)'}`, boxShadow: isOpen ? '0 8px 18px rgba(2,132,199,0.34), inset 0 1.5px 1px rgba(255,255,255,0.5)' : '0 4px 12px rgba(2,132,199,0.12), inset 0 1.5px 1px rgba(255,255,255,0.98)', color: isOpen ? '#ffffff' : '#0284c7' }}>                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: isOpen ? 'rotate(45deg)' : 'rotate(0deg)', transition: 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)' }}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>                  </span>
+                <button type="button" aria-expanded={isOpen} onClick={() => setBriefAccordion(isOpen ? null : acc.id)} style={{ width: '100%', background: 'transparent', border: 'none', padding: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', color: ui.textMain, cursor: 'pointer', textAlign: 'left' }}>
+                  <span><strong style={{ display: 'block', fontSize: '15px', fontWeight: 700 }}>{acc.title}</strong><span style={{ display: 'block', fontSize: '12.5px', color: ui.textMuted, marginTop: '2px' }}>{acc.sub}</span></span>
+                  <span className="tnr-acc-cross-btn" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: '12px', background: isOpen ? 'linear-gradient(145deg, #0284c7 0%, #2563eb 100%)' : (isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(224,242,254,0.88) 100%)' : 'rgba(30,41,59,0.9)'), border: `1.5px solid ${isOpen ? '#0284c7' : 'rgba(56,189,248,0.45)'}`, color: isOpen ? '#ffffff' : '#0284c7' }}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: isOpen ? 'rotate(45deg)' : 'rotate(0deg)', transition: 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)' }}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                  </span>
                 </button>
-                <div style={{ display: 'grid', gridTemplateRows: isOpen ? '1fr' : '0fr', opacity: isOpen ? 1 : 0, transition: 'grid-template-rows 0.65s cubic-bezier(0.22,1,0.36,1), opacity 0.55s ease' }}><div style={{ minHeight: 0, overflow: 'hidden' }}>{acc.body}</div></div>
+                <div style={{ display: 'grid', gridTemplateRows: isOpen ? '1fr' : '0fr', opacity: isOpen ? 1 : 0, pointerEvents: isOpen ? 'auto' : 'none', transition: 'grid-template-rows 1.05s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.88s cubic-bezier(0.16, 1, 0.3, 1)' }}><div style={{ minHeight: 0, overflow: 'hidden' }}>{acc.body}</div></div>
               </div>
             )
           })}
@@ -2124,7 +2657,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       </section>
     </div>
   </div>
-    <section aria-label="Sector Indicators" style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, 1fr)', gap: '12px' }}>
+  <section aria-label="Sector Indicators" style={{ display: 'grid', gridTemplateColumns: isMobile ? (isTabletPort ? 'repeat(4, 1fr)' : '1fr 1fr') : 'repeat(4, 1fr)', gap: '12px' }}>
     {[
       { tabId: 'telecom' as const, l: 'Telecom / Cyber', val: effectiveSectors.telecomScore, accent: '#0284c7' },
       { tabId: 'supply' as const, l: 'Supply Chain', val: effectiveSectors.supplyChainScore, accent: '#2563eb' },
@@ -2132,138 +2665,218 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       { tabId: 'health' as const, l: 'Healthcare', val: effectiveSectors.healthcareScore, accent: '#059669' },
     ].map((sec) => {
       const st = getCategoryStatusStyle(sec.val)
-      const isSelectedTab = feedOpen && feedTab === sec.tabId
       return (
-        <button key={sec.l} type="button" onClick={() => { setFeedTab(sec.tabId); setFeedOpen(true); smoothScrollToFeed() }} style={{ textAlign: 'left', background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(241,245,249,0.88) 100%)' : 'linear-gradient(155deg, rgba(17,25,46,0.94) 0%, rgba(9,14,28,0.88) 100%)', backdropFilter: 'blur(16px)', borderTop: `1px solid ${isSelectedTab ? sec.accent : (isLight ? 'rgba(203,213,225,0.85)' : ui.border)}`, borderRight: `1px solid ${isSelectedTab ? sec.accent : (isLight ? 'rgba(203,213,225,0.85)' : ui.border)}`, borderBottom: `1px solid ${isSelectedTab ? sec.accent : (isLight ? 'rgba(203,213,225,0.85)' : ui.border)}`, borderLeft: `5px solid ${st.border}`, borderRadius: '16px', padding: '12px 14px 10px', boxShadow: isLight ? '0 12px 28px rgba(15,23,42,0.06), 0 3px 0 rgba(148,163,184,0.25), inset 0 1.5px 0 rgba(255,255,255,0.95)' : '0 12px 30px rgba(0,0,0,0.45)', display: 'flex', flexDirection: 'column', gap: '8px', cursor: 'pointer' }}>
+        <button key={sec.l} type="button" className="tnr-pill-btn" onClick={() => { setFeedTab(sec.tabId); setPulseDrawerOpen(false); setZoneMenuOpen(false); setFeedOpen(true); smoothScrollToCitizenPulse() }} style={{ textAlign: 'left', background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.97) 0%, rgba(224,242,254,0.62) 52%, rgba(241,245,249,0.92) 100%)' : 'linear-gradient(155deg, rgba(17,25,46,0.94) 0%, rgba(9,14,28,0.88) 100%)', borderTop: `1.5px solid ${isLight ? 'rgba(255,255,255,0.98)' : ui.border}`, borderRight: `1.5px solid ${isLight ? 'rgba(148,163,184,0.45)' : ui.border}`, borderBottom: `1.5px solid ${isLight ? 'rgba(148,163,184,0.5)' : ui.border}`, borderLeft: `5px solid ${st.border}`, borderRadius: '16px', padding: '13px 15px 11px', display: 'flex', flexDirection: 'column', gap: '9px', cursor: 'pointer' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', width: '100%' }}>
-            <span style={{ fontFamily: 'var(--font-cyber), "Rambla", sans-serif', fontSize: '15.5px', fontWeight: 700, letterSpacing: '-0.01em', color: isLight ? '#273548' : '#e2e8f0', lineHeight: 1.25 }}>{sec.l}</span>
-            <span style={{ position: 'relative', overflow: 'hidden', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '54px', minHeight: '38px', padding: '6px 14px', borderRadius: '13px', background: `linear-gradient(155deg, rgba(255,255,255,0.78) 0%, ${st.pillBg} 46%, ${st.pillBorder}55 100%)`, border: `1.5px solid ${st.pillBorder}`, flexShrink: 0, boxShadow: `0 4px 10px ${st.pillBorder}22, 0 2px 0 ${st.pillBorder}55, inset 0 1.5px 1px rgba(255,255,255,0.96)` }}>
-              <span style={{ fontSize: '18px', fontWeight: 700, letterSpacing: '-0.02em', color: '#334155', opacity: 0.78 }}><AnimatedScoreCounter value={sec.val} /></span>
+            <span style={{ fontSize: '15.5px', fontWeight: 700, color: isLight ? '#273548' : '#e2e8f0' }}>{sec.l}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '54px', minHeight: '38px', padding: '6px 14px', borderRadius: '13px', background: `linear-gradient(155deg, rgba(255,255,255,0.78) 0%, ${st.pillBg} 46%, ${st.pillBorder}55 100%)`, border: `1.5px solid ${st.pillBorder}` }}>
+              <span style={{ fontSize: '18px', fontWeight: 700, color: '#334155' }}><AnimatedScoreCounter value={sec.val} /></span>
             </span>
           </div>
-          <AnimatedSectorBar value={sec.val} color={st.border} trackBg={ui.tileBg} />
+          <AnimatedSectorBar regionKey={`${selectedRegion.regionCode}-${barResetKey}`} value={sec.val} color={st.border} trackBg={ui.tileBg} />
         </button>
       )
     })}
   </section>
   <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '305px 1fr', gap: '12px', alignItems: 'stretch' }}>
-    {!isMobile && (
-      <aside aria-label="Regions Selector" style={{ height: '385px', background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(224,242,254,0.68) 48%, rgba(241,245,249,0.9) 100%)' : 'linear-gradient(155deg, rgba(17,25,46,0.94) 0%, rgba(9,14,28,0.88) 100%)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', border: `1px solid ${isLight ? 'rgba(186,230,253,0.85)' : ui.border}`, borderRadius: '18px', padding: '12px', boxShadow: isLight ? '0 14px 30px rgba(2,132,199,0.08), 0 3px 0 rgba(148,163,184,0.25), inset 0 1.5px 0 rgba(255,255,255,0.96)' : '0 12px 30px rgba(0,0,0,0.45)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {/* Floating Left Panel Canada | Global Toggle with Blue Mouse-Over Glider */}
-              {(() => {
-                const activeLeftScope = leftScopeHover ?? viewScope
-                return (
-                  <div onMouseLeave={() => setLeftScopeHover(null)} style={{ position: 'relative', display: 'grid', gridTemplateColumns: '1fr 1fr', background: isLight ? 'rgba(226, 232, 240, 0.72)' : ui.tileBg, border: `1px solid ${ui.border}`, borderRadius: '999px', padding: '3px' }}>
-                    <div aria-hidden="true" style={{ position: 'absolute', top: '3px', bottom: '3px', left: '3px', width: 'calc(50% - 3px)', borderRadius: '999px', background: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)', boxShadow: '0 4px 14px rgba(2,132,199,0.36), inset 0 1px 0 rgba(255,255,255,0.45)', transform: activeLeftScope === 'Global' ? 'translateX(100%)' : 'translateX(0%)', transition: 'transform 0.55s cubic-bezier(0.22,1,0.36,1)', pointerEvents: 'none' }} />
-                    <button type="button" onMouseEnter={() => setLeftScopeHover('Canada')} onClick={() => { setViewScope('Canada'); setCanadaOverview(false); setGlobalOverview(false); if (!selectedRegion.regionCode.startsWith('CA-')) { const detCa = resolveNearestSupportedRegion(regions.filter((r) => r.regionCode.startsWith('CA-'))); const onReg = detCa || regions.find((r) => r.regionCode === 'CA-ON') || regions[0]; if (onReg) { setSelectedRegion(onReg); resetCamera('Canada', onReg) } } else { resetCamera('Canada', selectedRegion) } }} style={{ position: 'relative', zIndex: 1, padding: '5px 8px', borderRadius: '999px', border: 'none', fontFamily: 'var(--font-cyber), "Rambla", sans-serif', fontSize: '13px', fontWeight: 700, cursor: 'pointer', background: 'transparent', color: activeLeftScope === 'Canada' ? '#ffffff' : ui.textMain, transition: 'color 0.35s ease' }}>Canada ({sortedAllRegions.filter((r) => r.regionCode.startsWith('CA-')).length})</button>
-                    <button type="button" onMouseEnter={() => setLeftScopeHover('Global')} onClick={() => { setViewScope('Global'); setCanadaOverview(false); setGlobalOverview(false); const det = resolveNearestSupportedRegion(regions.filter((r) => !r.regionCode.startsWith('CA-'))); const targetReg = det || regions.find((r) => r.regionCode === 'US') || regions.find((r) => !r.regionCode.startsWith('CA-')); if (selectedRegion.regionCode.startsWith('CA-') && targetReg) { setSelectedRegion(targetReg); resetCamera('Global', targetReg) } else { resetCamera('Global', selectedRegion) } }} style={{ position: 'relative', zIndex: 1, padding: '5px 8px', borderRadius: '999px', border: 'none', fontFamily: 'var(--font-cyber), "Rambla", sans-serif', fontSize: '13px', fontWeight: 700, cursor: 'pointer', background: 'transparent', color: activeLeftScope === 'Global' ? '#ffffff' : ui.textMain, transition: 'color 0.35s ease' }}>Global ({sortedAllRegions.filter((r) => !r.regionCode.startsWith('CA-')).length})</button>
-                  </div>
-                )
-              })()}
-              <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder={viewScope === 'Canada' ? 'Filter province or territory...' : 'Filter country or region...'} style={{ width: '100%', padding: '7px 11px', borderRadius: '10px', border: `1px solid ${ui.borderStrong}`, background: isLight ? 'rgba(255,255,255,0.92)' : ui.innerBg, color: ui.textMain, fontFamily: 'var(--font-cyber), "Rambla", sans-serif', fontSize: '13.5px', outline: 'none' }} />
-              <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '5px', paddingRight: '4px', paddingBottom: '56px', scrollBehavior: 'smooth' }}>
-                                {(() => {
-                  const q = searchQuery.trim().toLowerCase()
-                  const list = q
-                    ? sortedAllRegions.filter((r) => r.name.toLowerCase().includes(q) || r.regionCode.toLowerCase().includes(q))
-                    : sortedAllRegions.filter((r) => (viewScope === 'Canada' ? r.regionCode.startsWith('CA-') : !r.regionCode.startsWith('CA-')))
-                  return list.map((reg) => {
-                    const isAct = !(viewScope === 'Canada' ? canadaOverview : globalOverview) && selectedRegion.regionCode === reg.regionCode
-                    const sc = getRegionLiveScore(reg)
-                    return (
-                      <button key={reg.id} type="button" className="tnr-region-row" aria-pressed={isAct} onClick={(e) => { e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); setCanadaOverview(false); setGlobalOverview(false); setSelectedRegion(reg); const scScope = reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global'; setViewScope(scScope); resetCamera(scScope, reg) }} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '7px 10px', borderRadius: '10px', border: `1px solid ${isAct ? '#0284c7' : ui.border}`, background: isAct ? (isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(186,230,253,0.92) 100%)' : 'rgba(14,116,144,0.65)') : (isLight ? 'linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(241,245,249,0.72) 100%)' : 'rgba(30,41,59,0.78)'), color: ui.textMain, fontSize: '13.5px', fontWeight: isAct ? 700 : 600, cursor: 'pointer', textAlign: 'left' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0, overflow: 'hidden' }}>
-                          <RegionFlagBadge code={reg.regionCode} width={18} height={11} />
-                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '')}</span>
-                        </span>
-                        {renderStatusOrb(sc, 10)}
-                      </button>
-                    )
-                  })
-                })()}
-              </div>
-            </aside>
+    {isMobile && (
+      <section
+        aria-label="Mobile & Tablet Region Selector"
+        style={{
+          background: isLight
+            ? 'linear-gradient(155deg, rgba(255,255,255,0.97) 0%, rgba(224,242,254,0.78) 52%, rgba(241,245,249,0.94) 100%)'
+            : 'linear-gradient(155deg, rgba(17,25,46,0.95) 0%, rgba(9,14,28,0.92) 100%)',
+          backdropFilter: 'blur(20px) saturate(170%)',
+          WebkitBackdropFilter: 'blur(20px) saturate(170%)',
+          border: `1.5px solid ${isLight ? 'rgba(56,189,248,0.45)' : ui.borderStrong}`,
+          borderRadius: '18px',
+          padding: isTabletPort ? '14px 16px' : '12px 14px',
+          boxShadow: isLight
+            ? '0 12px 28px rgba(2,132,199,0.10), 0 3px 0 rgba(148,163,184,0.24), inset 0 1.5px 0 rgba(255,255,255,0.98)'
+            : '0 12px 30px rgba(0,0,0,0.5)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+          <span style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '0.06em', color: isLight ? '#0369a1' : '#7dd3fc', textTransform: 'uppercase' }}>
+            {viewScope === 'Canada' ? 'Select Province / Territory (13)' : 'Select Monitored Country (12)'}
+          </span>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={viewScope === 'Canada' ? 'Filter province...' : 'Filter country...'}
+            style={{
+              width: isTabletPort ? '230px' : '100%',
+              padding: '7px 12px',
+              borderRadius: '11px',
+              border: `1.5px solid ${isLight ? 'rgba(2,132,199,0.38)' : ui.borderStrong}`,
+              background: isLight ? '#ffffff' : ui.innerBg,
+              color: ui.textMain,
+              fontSize: '14px',
+              fontWeight: 600,
+              outline: 'none',
+            }}
+          />
+        </div>
+        <div
+          className={isTabletPort ? undefined : 'tnr-mobile-region-strip'}
+          style={isTabletPort ? { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' } : undefined}
+        >
+          {sortedAllRegions
+            .filter((r) => (viewScope === 'Canada' ? r.regionCode.startsWith('CA-') : !r.regionCode.startsWith('CA-')) && r.name.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+            .map((reg) => {
+              const isAct = selectedRegion.regionCode === reg.regionCode
+              const sc = getRegionLiveScore(reg)
+              return (
+                <button
+                  key={reg.id}
+                  type="button"
+                  className="tnr-pill-btn tnr-mobile-region-pill"
+                  data-active={isAct}
+                  onClick={() => {
+                    setSelectedRegion(reg)
+                    resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global', reg)
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '9px',
+                    padding: '9px 14px',
+                    borderRadius: '14px',
+                    border: `1.5px solid ${isAct ? '#0284c7' : (isLight ? 'rgba(148,163,184,0.48)' : ui.border)}`,
+                    background: isAct
+                      ? 'linear-gradient(155deg, #ffffff 0%, #bae6fd 100%)'
+                      : isLight
+                        ? 'linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(241,245,249,0.88) 100%)'
+                        : 'rgba(30,41,59,0.88)',
+                    color: isAct ? '#0369a1' : ui.textMain,
+                    fontSize: '14px',
+                    fontWeight: isAct ? 800 : 700,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                    <RegionFlagBadge code={reg.regionCode} width={20} height={13} />
+                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '')}</span>
+                  </span>
+                  {renderStatusOrb(sc, 10)}
+                </button>
+              )
+            })}
+        </div>
+      </section>
     )}
-    <section id="radar" aria-label="Interactive Radar Map" style={{ position: 'relative', width: '100%', height: isMobile ? '360px' : '385px', background: isLight ? 'radial-gradient(circle at 55% 45%, #e0f2fe 0%, #cbd5e1 100%)' : 'radial-gradient(circle at 55% 45%, #0f172a 0%, #03060f 100%)', border: `1px solid ${isLight ? 'rgba(203,213,225,0.85)' : ui.border}`, borderRadius: '16px', boxShadow: isLight ? '0 12px 28px rgba(15,23,42,0.06), 0 3px 0 rgba(148,163,184,0.25), inset 0 1.5px 0 rgba(255,255,255,0.95)' : '0 12px 30px rgba(0,0,0,0.45)', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', top: '12px', right: '12px', zIndex: 20, display: 'inline-flex', gap: '4px', background: ui.cardGlass, border: `1px solid ${ui.borderStrong}`, borderRadius: '10px', padding: '4px' }}>
+    {!isMobile && (
+      <aside aria-label="Regions Selector" style={{ height: '385px', background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(224,242,254,0.68) 48%, rgba(241,245,249,0.9) 100%)' : 'linear-gradient(155deg, rgba(17,25,46,0.94) 0%, rgba(9,14,28,0.88) 100%)', border: `1px solid ${ui.border}`, borderRadius: '18px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Filter province or territory..." style={{ width: '100%', padding: '7px 11px', borderRadius: '10px', border: `1px solid ${ui.borderStrong}`, background: isLight ? '#ffffff' : ui.innerBg, color: ui.textMain, fontSize: '13.5px' }} />
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px', paddingRight: '8px' }}>
+          {sortedAllRegions.filter((r) => (viewScope === 'Canada' ? r.regionCode.startsWith('CA-') : !r.regionCode.startsWith('CA-')) && r.name.toLowerCase().includes(searchQuery.trim().toLowerCase())).map((reg) => {
+            const isAct = selectedRegion.regionCode === reg.regionCode
+            const sc = getRegionLiveScore(reg)
+            return (
+              <button key={reg.id} type="button" className="tnr-region-row" onClick={() => { setSelectedRegion(reg); resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global', reg) }} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '7px 10px', borderRadius: '10px', border: `1px solid ${isAct ? '#0284c7' : ui.border}`, background: isAct ? '#e0f2fe' : '#ffffff', color: ui.textMain, fontSize: '13.5px', fontWeight: isAct ? 700 : 600, cursor: 'pointer', textAlign: 'left' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}><RegionFlagBadge code={reg.regionCode} width={18} height={11} /><span>{reg.name.replace(', Canada', '')}</span></span>
+                {renderStatusOrb(sc, 10)}
+              </button>
+            )
+          })}
+        </div>
+      </aside>
+    )}
+    <section ref={radarSectionRef} id="radar" aria-label="Interactive Radar Map" style={{ position: 'relative', width: '100%', height: isMobile ? '360px' : '385px', padding: '10px', background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(224,242,254,0.72) 52%, rgba(241,245,249,0.92) 100%)' : 'linear-gradient(155deg, rgba(17,25,46,0.94) 0%, rgba(9,14,28,0.9) 100%)', backdropFilter: 'blur(18px)', border: `1px solid ${isLight ? 'rgba(186,230,253,0.9)' : ui.border}`, borderRadius: '18px', boxShadow: isLight ? '0 14px 30px rgba(2,132,199,0.08), 0 3px 0 rgba(148,163,184,0.25), inset 0 1.5px 0 rgba(255,255,255,0.98)' : '0 12px 30px rgba(0,0,0,0.45)', display: 'flex' }}><div style={{ position: 'relative', flex: 1, width: '100%', height: '100%', borderRadius: '13px', overflow: 'hidden', background: isLight ? 'radial-gradient(circle at 55% 45%, #f0f9ff 0%, #dbeafe 100%)' : '#060c1a', border: `1px solid ${isLight ? 'rgba(148,163,184,0.42)' : ui.borderStrong}` }}>
+      <div style={{ position: 'absolute', top: '12px', right: '12px', zIndex: 20, display: 'inline-flex', gap: '4px', background: ui.cardGlass, border: `1px solid ${ui.borderStrong}`, borderRadius: '10px', padding: '4px', boxShadow: '0 6px 16px rgba(15,23,42,0.12)' }}>
         <button type="button" aria-label="Zoom In" onClick={() => setZoomLevel((z) => Math.min(4.5, +(z + 0.4).toFixed(2)))} style={{ width: '28px', height: '28px', border: 'none', borderRadius: '7px', background: ui.tileBg, color: ui.textMain, fontSize: '16px', fontWeight: 800, cursor: 'pointer' }}>+</button>
         <button type="button" aria-label="Zoom Out" onClick={() => setZoomLevel((z) => Math.max(0.75, +(z - 0.4).toFixed(2)))} style={{ width: '28px', height: '28px', border: 'none', borderRadius: '7px', background: ui.tileBg, color: ui.textMain, fontSize: '16px', fontWeight: 800, cursor: 'pointer' }}>−</button>
         <button type="button" aria-label="Reset View" onClick={() => resetCamera(viewScope, selectedRegion)} style={{ width: '28px', height: '28px', border: 'none', borderRadius: '7px', background: ui.tileBg, color: ui.textMain, fontSize: '14px', fontWeight: 800, cursor: 'pointer' }}>↺</button>
       </div>
       <svg viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid slice" onPointerDown={(e) => { pointerRef.current = { dragging: true, x: e.clientX, y: e.clientY } }} onPointerMove={(e) => { if (!pointerRef.current.dragging) return; const dx = e.clientX - pointerRef.current.x; const dy = e.clientY - pointerRef.current.y; pointerRef.current = { dragging: true, x: e.clientX, y: e.clientY }; if (mapMode === 'globe') { setGlobeYaw((prev) => (prev + dx * 0.35) % 360); setGlobePitch((prev) => Math.max(-80, Math.min(80, prev - dy * 0.35))) } else { setPanOffset((prev) => ({ x: prev.x + dx, y: prev.y + dy })) } }} onPointerUp={() => { pointerRef.current.dragging = false }} onPointerLeave={() => { pointerRef.current.dragging = false }} style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none', cursor: 'grab' }}>
-        <defs><radialGradient id="tnrOceanGrad" cx="38%" cy="35%" r="68%"><stop offset="0%" stopColor={themeMode === 'light' ? '#e0f2fe' : '#1e3a8a'} /><stop offset="65%" stopColor={themeMode === 'light' ? '#bae6fd' : '#0f172a'} /><stop offset="100%" stopColor={themeMode === 'light' ? '#7dd3fc' : '#020617'} /></radialGradient>          <radialGradient id="tnrOrbGreen" cx="32%" cy="28%" r="68%"><stop offset="0%" stopColor="#a7f3d0" /><stop offset="55%" stopColor="#34d399" /><stop offset="100%" stopColor="#059669" /></radialGradient>          <radialGradient id="tnrOrbAmber" cx="32%" cy="28%" r="68%"><stop offset="0%" stopColor="#fef08a" /><stop offset="55%" stopColor="#facc15" /><stop offset="100%" stopColor="#ca8a04" /></radialGradient>          <radialGradient id="tnrOrbOrange" cx="32%" cy="28%" r="68%"><stop offset="0%" stopColor="#fed7aa" /><stop offset="55%" stopColor="#fb923c" /><stop offset="100%" stopColor="#ea580c" /></radialGradient>          <radialGradient id="tnrOrbRed" cx="32%" cy="28%" r="68%"><stop offset="0%" stopColor="#fecaca" /><stop offset="55%" stopColor="#f87171" /><stop offset="100%" stopColor="#dc2626" /></radialGradient>          <filter id="tnrOrbShadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#0f172a" floodOpacity="0.32" /></filter>        </defs>
-        {mapMode === 'globe' && <circle cx={globeCenterX - (isMobile ? 0 : 95)} cy={globeCenterY} r={globeScale} fill="url(#tnrOceanGrad)" stroke={ui.accentBlue} strokeOpacity="0.45" strokeWidth="1.4" />}
-        {mapMode === 'street' && streetTiles.map((t) => <image key={t.key} href={t.url} x={t.x - (isMobile ? 0 : 95)} y={t.y} width={t.size} height={t.size} opacity={0.88} />)}
-        {countries.map((feat, idx) => { const d = pathGenerator(feat as never); return d ? <path key={idx} d={d} transform={isMobile ? undefined : 'translate(-95, 0)'} fill={mapMode === 'street' ? 'transparent' : (themeMode === 'light' ? '#ffffff' : '#1e293b')} stroke={themeMode === 'light' ? '#94a3b8' : '#38bdf8'} strokeOpacity={0.6} strokeWidth="0.9" /> : null })}
+        <defs>
+          <radialGradient id="tnrGlobe3DOcean" cx="34%" cy="28%" r="70%">
+            <stop offset="0%" stopColor={isLight ? '#f8fafc' : '#1e3a8a'} />
+            <stop offset="52%" stopColor={isLight ? '#bae6fd' : '#0f172a'} />
+            <stop offset="88%" stopColor={isLight ? '#7dd3fc' : '#020617'} />
+            <stop offset="100%" stopColor={isLight ? '#38bdf8' : '#020617'} />
+          </radialGradient>
+          <radialGradient id="tnrGlobe3DSpecular" cx="28%" cy="22%" r="55%">
+            <stop offset="0%" stopColor="rgba(255,255,255,0.68)" />
+            <stop offset="45%" stopColor="rgba(255,255,255,0.14)" />
+            <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+          </radialGradient>
+          <radialGradient id="tnrOrbGreen" cx="32%" cy="28%" r="68%"><stop offset="0%" stopColor="#a7f3d0" /><stop offset="55%" stopColor="#34d399" /><stop offset="100%" stopColor="#059669" /></radialGradient>
+          <radialGradient id="tnrOrbAmber" cx="32%" cy="28%" r="68%"><stop offset="0%" stopColor="#fef08a" /><stop offset="55%" stopColor="#facc15" /><stop offset="100%" stopColor="#ca8a04" /></radialGradient>
+          <radialGradient id="tnrOrbOrange" cx="32%" cy="28%" r="68%"><stop offset="0%" stopColor="#fed7aa" /><stop offset="55%" stopColor="#fb923c" /><stop offset="100%" stopColor="#ea580c" /></radialGradient>
+          <radialGradient id="tnrOrbRed" cx="32%" cy="28%" r="68%"><stop offset="0%" stopColor="#fecaca" /><stop offset="55%" stopColor="#f87171" /><stop offset="100%" stopColor="#dc2626" /></radialGradient>
+          <filter id="tnrGlobeDrop" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="14" floodColor="#0284c7" floodOpacity="0.28" /></filter>
+          <filter id="tnrOrbShadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#0f172a" floodOpacity="0.32" /></filter>
+        </defs>
+        {mapMode === 'globe' && (
+          <g filter="url(#tnrGlobeDrop)">
+            <circle cx={globeCenterX - (isMobile ? 0 : 95)} cy={globeCenterY} r={globeScale + 5} fill="none" stroke="#38bdf8" strokeOpacity="0.35" strokeWidth="3" />
+            <circle cx={globeCenterX - (isMobile ? 0 : 95)} cy={globeCenterY} r={globeScale} fill="url(#tnrGlobe3DOcean)" stroke="rgba(255,255,255,0.85)" strokeWidth="1.6" />
+          </g>
+        )}
+        {countries.map((feat, idx) => { const d = pathGenerator(feat as never); return d ? <path key={idx} d={d} transform={isMobile ? undefined : 'translate(-95, 0)'} fill={isLight ? '#f5f5f0' : '#1e293b'} stroke={isLight ? '#64748b' : '#38bdf8'} strokeOpacity={0.72} strokeWidth="0.95" /> : null })}
         <g transform={isMobile ? undefined : 'translate(-95, 0)'}>
           {renderWaves()}
           {regions.map((reg) => {
             const isCa = reg.regionCode.startsWith('CA-')
             if (viewScope === 'Canada' && !isCa) return null
             if (viewScope === 'Global' && isCa) return null
-            const pt = mapMode === 'street' ? streetProjection([reg.lng, reg.lat]) : projection([reg.lng, reg.lat])
+            const pt = projection([reg.lng, reg.lat])
             if (!pt) return null
-            const col = getRiskDetails(getRegionLiveScore(reg)).borderColor
-            const isSel = selectedRegion.regionCode === reg.regionCode
             const scVal = getRegionLiveScore(reg)
+            const col = getRiskDetails(scVal).borderColor
+            const isSel = selectedRegion.regionCode === reg.regionCode
             const orbGrad = scVal <= 30 ? 'url(#tnrOrbGreen)' : scVal <= 60 ? 'url(#tnrOrbAmber)' : scVal <= 80 ? 'url(#tnrOrbOrange)' : 'url(#tnrOrbRed)'
-            const rSize = isSel ? 9 : 6
+            const rSize = isSel ? 9.5 : 6.2
             return (
-              <g key={reg.regionCode} onClick={() => { setCanadaOverview(false); setGlobalOverview(false); setSelectedRegion(reg); const scScope = reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global'; setViewScope(scScope) }} style={{ cursor: 'pointer' }}>
-                {isSel && <circle cx={pt[0]} cy={pt[1]} r={rSize + 5.5} fill={col} fillOpacity={0.22} stroke={col} strokeOpacity={0.55} strokeWidth="1.2" />}
-                <circle cx={pt[0]} cy={pt[1]} r={rSize} fill={orbGrad} stroke="rgba(255,255,255,0.88)" strokeWidth="1.5" filter="url(#tnrOrbShadow)" />
-                <ellipse cx={pt[0] - rSize * 0.28} cy={pt[1] - rSize * 0.32} rx={rSize * 0.34} ry={rSize * 0.2} fill="rgba(255,255,255,0.75)" />
-                {isSel && <text x={pt[0] + 13} y={pt[1] + 4.5} fill={ui.textMain} fontFamily='var(--font-cyber), "Rambla", sans-serif' fontSize="14px" fontWeight="700">{reg.name.split(',')[0]}</text>}
+              <g key={reg.regionCode} onClick={() => { setSelectedRegion(reg); resetCamera(isCa ? 'Canada' : 'Global', reg) }} style={{ cursor: 'pointer' }}>
+                {isSel && <circle cx={pt[0]} cy={pt[1]} r={rSize + 5.5} fill={col} fillOpacity={0.22} stroke={col} strokeOpacity={0.6} strokeWidth="1.3" />}
+                <circle cx={pt[0]} cy={pt[1]} r={rSize} fill={orbGrad} stroke="rgba(255,255,255,0.92)" strokeWidth="1.5" filter="url(#tnrOrbShadow)" />
+                <ellipse cx={pt[0] - rSize * 0.28} cy={pt[1] - rSize * 0.32} rx={rSize * 0.34} ry={rSize * 0.2} fill="rgba(255,255,255,0.8)" />
+                {isSel && <text x={pt[0] + 13} y={pt[1] + 4.5} fill={ui.textMain} fontSize="14px" fontWeight="800">{reg.name.split(',')[0]}</text>}
               </g>
             )
           })}
         </g>
+        {mapMode === 'globe' && <circle cx={globeCenterX - (isMobile ? 0 : 95)} cy={globeCenterY} r={globeScale} fill="url(#tnrGlobe3DSpecular)" style={{ pointerEvents: 'none' }} />}
       </svg>
+      </div>
     </section>
   </div>
-    {(() => {
+  {(() => {
     const allRelevant = geoFilteredIncidents.filter((it) => !isSyntheticFallbackItem(it) && isSiteObjectiveRelevant(it))
-    const regNameShort = globalOverview ? 'Global' : canadaOverview ? 'Canada' : selectedRegion.name.split(',')[0]
-    const matchTelecom = (it: typeof allRelevant[number]) => {
-      const hay = `${it.category || ''} ${it.sourceFeed || ''} ${it.title || ''}`
-      return it.category === 'cyber' || SECTOR_PATTERNS.telecom.test(hay) || /cyber|cccs|cisa|ncsc|bsi|cert|vulnerability|rogers|bell|telus|internet|telecom|network outage/i.test(hay)
+    const regNameShort = selectedRegion.name.split(',')[0]
+    const matchTelecom = (it: typeof allRelevant[number]) => it.primarySector === 'telecom'
+    const matchPower = (it: typeof allRelevant[number]) => it.primarySector === 'power'
+    const matchSupply = (it: typeof allRelevant[number]) => it.primarySector === 'supply'
+    const matchHealth = (it: typeof allRelevant[number]) => it.primarySector === 'health'
+    const isFed = (it: typeof allRelevant[number]) => it.govLevel === 'federal' && !it.isDevelopingPulse
+    const sortedRelevant = [...allRelevant].sort((a, b) => getAdvisorySeverityScore(b) - getAdvisorySeverityScore(a))
+    const getGlossyOrbBadge = (itemsInBucket: typeof allRelevant, fallbackScore = 20) => {
+      const peak = itemsInBucket.length === 0 ? Math.min(28, fallbackScore) : Math.max(...itemsInBucket.map((x) => getAdvisorySeverityScore(x)))
+      const st = getCategoryStatusStyle(peak)
+      return { bg: `linear-gradient(155deg, rgba(255,255,255,0.92) 0%, ${st.pillBg} 52%, ${st.pillBorder}55 100%)`, ring: st.pillBorder, glow: `0 4px 10px ${st.pillBorder}28`, text: '#0f172a', textShadow: 'none' }
     }
-    const matchPower = (it: typeof allRelevant[number]) => {
-      const hay = `${it.category || ''} ${it.sourceFeed || ''} ${it.title || ''}`
-      return it.category === 'outage' || it.category === 'weather' || SECTOR_PATTERNS.powerWater.test(hay) || /weather|environment canada|noaa|national weather|usgs|seismic|grid|power|hydro|water|boil|storm|flood|wildfire|heat|tornado|freezing rain|snow|wind warning|air quality/i.test(hay)
-    }
-    const matchSupply = (it: typeof allRelevant[number]) => {
-      const hay = `${it.category || ''} ${it.sourceFeed || ''} ${it.title || ''}`
-      return it.category === 'supply' || it.category === 'transport' || /transport|travel|supply|port|rail|freight|border|transit|highway|traffic|flight|cargo|aviation|maritime|511/i.test(hay)
-    }
-    const matchHealth = (it: typeof allRelevant[number]) => {
-      const hay = `${it.category || ''} ${it.sourceFeed || ''} ${it.title || ''}`
-      return it.category === 'health' || /health|cfia|recall|allergen|medical|hospital|outbreak|flu|virus|food|phac|public health|paramedic/i.test(hay)
-    }
-    const isFed = (it: typeof allRelevant[number]) =>
-      (it.isOfficialGov && it.govLevel !== 'provincial' && !/(environment canada|noaa|national weather service|usgs|seismic)/i.test(it.sourceFeed || '')) ||
-      /government of canada|federal|canadian centre for cyber|phac|transport canada|cfia|cisa|fema|homeland/i.test(it.sourceFeed || '')
-    const bySeverityDesc = (a: typeof allRelevant[number], b: typeof allRelevant[number]) => {
-      const sa = getAdvisorySeverityScore(a)
-      const sb = getAdvisorySeverityScore(b)
-      if (sb !== sa) return sb - sa
-      const ta = a.createdAt ? Date.parse(a.createdAt) || 0 : 0
-      const tb = b.createdAt ? Date.parse(b.createdAt) || 0 : 0
-      return tb - ta
-    }
-    const sortedRelevant = [...allRelevant].sort(bySeverityDesc)
-    const tabs: Array<{ id: typeof feedTab; label: string; count: number }> = [
-      { id: 'all', label: 'All Bulletins', count: sortedRelevant.length },
-      { id: 'regional', label: `${regNameShort} Local`, count: sortedRelevant.filter((it) => !isFed(it)).length },
-      { id: 'federal', label: 'Federal / National', count: sortedRelevant.filter((it) => isFed(it)).length },
-      { id: 'telecom', label: 'Telecom / Cyber', count: sortedRelevant.filter(matchTelecom).length },
-      { id: 'supply', label: 'Supply Chain', count: sortedRelevant.filter(matchSupply).length },
-      { id: 'power', label: 'Power / Water / Weather', count: sortedRelevant.filter(matchPower).length },
-      { id: 'health', label: 'Healthcare', count: sortedRelevant.filter(matchHealth).length },
+    const tabs: Array<{ id: typeof feedTab; label: string; items: typeof allRelevant; fallbackScore?: number }> = [
+      { id: 'all', label: 'All Bulletins', items: sortedRelevant, fallbackScore: liveSelectedScore },
+      { id: 'developing', label: 'Developing / Live Pulse', items: sortedRelevant.filter((it) => Boolean(it.isDevelopingPulse)), fallbackScore: 20 },
+      { id: 'regional', label: `${regNameShort} Local`, items: sortedRelevant.filter((it) => !isFed(it) && !it.isDevelopingPulse), fallbackScore: 20 },
+      { id: 'federal', label: 'Federal / National', items: sortedRelevant.filter(isFed), fallbackScore: 20 },
+      { id: 'telecom', label: 'Telecom / Cyber', items: sortedRelevant.filter(matchTelecom), fallbackScore: effectiveSectors.telecomScore },
+      { id: 'supply', label: 'Supply Chain', items: sortedRelevant.filter(matchSupply), fallbackScore: effectiveSectors.supplyChainScore },
+      { id: 'power', label: 'Power / Water / Weather', items: sortedRelevant.filter(matchPower), fallbackScore: effectiveSectors.powerWaterScore },
+      { id: 'health', label: 'Healthcare', items: sortedRelevant.filter(matchHealth), fallbackScore: effectiveSectors.healthcareScore },
     ]
     const displayedItems = sortedRelevant.filter((it) => {
       if (feedTab === 'all') return true
-      if (feedTab === 'regional') return !isFed(it)
+      if (feedTab === 'developing') return Boolean(it.isDevelopingPulse)
+      if (feedTab === 'regional') return !isFed(it) && !it.isDevelopingPulse
       if (feedTab === 'federal') return isFed(it)
       if (feedTab === 'telecom') return matchTelecom(it)
       if (feedTab === 'supply') return matchSupply(it)
@@ -2271,27 +2884,790 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
       if (feedTab === 'health') return matchHealth(it)
       return true
     }).slice(0, 16)
+    const mainFeedOrb = getGlossyOrbBadge(sortedRelevant, liveSelectedScore)
     return (
-      <section ref={feedSectionRef} aria-label="Telemetry Advisories" style={{ scrollMarginTop: '66px', background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(241,245,249,0.88) 100%)' : 'linear-gradient(155deg, rgba(17,25,46,0.94) 0%, rgba(9,14,28,0.88) 100%)', backdropFilter: 'blur(16px)', borderTop: `1px solid ${isLight ? 'rgba(203,213,225,0.85)' : ui.border}`, borderRight: `1px solid ${isLight ? 'rgba(203,213,225,0.85)' : ui.border}`, borderBottom: `1px solid ${isLight ? 'rgba(203,213,225,0.85)' : ui.border}`, borderLeft: `1px solid ${isLight ? 'rgba(203,213,225,0.85)' : ui.border}`, borderRadius: '18px', padding: isMobile ? '16px' : '18px 22px', boxShadow: isLight ? '0 12px 28px rgba(15,23,42,0.06), 0 3px 0 rgba(148,163,184,0.25), inset 0 1.5px 0 rgba(255,255,255,0.95)' : '0 12px 30px rgba(0,0,0,0.45)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', width: '100%' }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: '19.5px', fontWeight: 800, letterSpacing: '-0.02em', color: isLight ? '#1e293b' : ui.textMain }}>Live Telemetry Feed — {regNameShort}</h2>
-            <p style={{ margin: '2px 0 0 0', fontSize: '13px', color: ui.textMuted }}>Verified regional &amp; federal infrastructure bulletins</p>
+      <>
+      {/* SYMMETRICAL 2-TIER CRYSTAL FLOATING HEADER (Zero Right-Edge Clipping, Mirrors Top Nav + Status Bar) */}
+      <div
+        aria-hidden={!showBackToTop}
+        style={{
+          position: 'relative',
+          zIndex: 70,
+          width: '100%',
+          borderRadius: '18px',
+          background: isLight
+            ? 'linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(224,242,254,0.92) 55%, rgba(241,245,249,0.98) 100%)'
+            : 'linear-gradient(180deg, rgba(17,25,46,0.97) 0%, rgba(9,14,28,0.96) 100%)',
+          backdropFilter: 'blur(28px) saturate(190%)',
+          WebkitBackdropFilter: 'blur(28px) saturate(190%)',
+          borderBottom: `1.5px solid ${isLight ? 'rgba(56,189,248,0.55)' : ui.borderStrong}`,
+          boxShadow: isLight
+            ? '0 18px 42px rgba(15,23,42,0.16), 0 3px 0 rgba(148,163,184,0.35), inset 0 -1.5px 1px rgba(255,255,255,0.96)'
+            : '0 20px 46px rgba(0,0,0,0.72)',
+          padding: isMobile ? '10px 14px' : '11px 24px',
+          opacity: showBackToTop ? 1 : 0,
+          transform: showBackToTop ? 'translateY(0px)' : 'translateY(-14px)',
+          maxHeight: showBackToTop ? '900px' : '0px',
+          overflow: hudDropdownOpen || floatingDrawer !== 'none' ? 'visible' : 'hidden',
+          paddingTop: showBackToTop ? (isMobile ? '10px' : '11px') : '0px',
+          paddingBottom: showBackToTop ? (isMobile ? '10px' : '11px') : '0px',
+          marginBottom: showBackToTop ? '12px' : '0px',
+          borderBottomWidth: showBackToTop ? '1.5px' : '0px',
+          pointerEvents: showBackToTop ? 'auto' : 'none',
+          transition: 'max-height 0.95s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1), transform 0.85s cubic-bezier(0.16, 1, 0.3, 1), padding 0.85s cubic-bezier(0.16, 1, 0.3, 1), margin-bottom 0.85s cubic-bezier(0.16, 1, 0.3, 1)',
+        }}
+      >
+        <div style={{ maxWidth: '1240px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {/* TIER 1: Exact Mirror of Main Top Navigation Bar (Logo Left, Nav + Top ▲ Right) */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+            <Link href="/" style={{ textDecoration: 'none', color: ui.textMain, display: 'inline-flex', alignItems: 'center' }}>
+              <BrandWordmark accentColor={ui.accentBlue} subColor={ui.textMuted} compact={isMobile} />
+            </Link>
+            <nav aria-label="Floating Navigation" style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '7px' }}>
+              {!isMobile && [{ href: '/guide', label: 'Score Guide' }, { href: '/checklist', label: 'Checklist' }, { href: '/sources', label: 'Sources' }, { href: '/about', label: 'About' }].map((nav) => (
+                <Link key={nav.href} href={nav.href} className="tnr-pill-btn" style={{ padding: '6px 14px', borderRadius: '999px', whiteSpace: 'nowrap', border: `1px solid ${isLight ? 'rgba(148,163,184,0.5)' : ui.border}`, background: isLight ? 'linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(241,245,249,0.7) 100%)' : 'rgba(30,41,59,0.78)', color: ui.textMain, fontSize: '13px', fontWeight: 700, textDecoration: 'none' }}>{nav.label}</Link>
+              ))}
+              <button type="button" className="tnr-pill-btn" onClick={() => { setHudDropdownOpen(false); smoothGlideToY(() => 0, 1050) }} style={{ padding: '6px 15px', borderRadius: '999px', whiteSpace: 'nowrap', border: '1.5px solid #0284c7', background: 'linear-gradient(155deg, #38bdf8 0%, #0284c7 48%, #1d4ed8 100%)', boxShadow: '0 6px 16px rgba(2,132,199,0.28), inset 0 1.5px 1px rgba(255,255,255,0.68)', color: '#ffffff', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}>Top ▲</button>
+            </nav>
           </div>
-          <button type="button" className="tnr-pill-btn" aria-expanded={feedOpen} onClick={() => { const next = !feedOpen; setFeedOpen(next); if (next) { smoothScrollToFeed() } else { smoothGlideToY(() => 0, 1050) } }} style={{ marginLeft: 'auto', padding: '7px 15px', borderRadius: '999px', border: `1px solid ${ui.borderStrong}`, background: isLight ? 'linear-gradient(180deg, rgba(255,255,255,0.95) 0%, rgba(241,245,249,0.75) 100%)' : ui.cardBg, color: ui.textMain, fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
-            {feedOpen ? 'Hide Feed ▲' : `Show Feed (${allRelevant.length}) ▼`}
+
+          {/* TIER 2: Landing-Hero Rhythm — Larger Location Selector + Inline Score Pills */} 
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', flexWrap: 'wrap', gap: '12px', paddingTop: '8px', borderTop: `1px solid ${isLight ? 'rgba(148,163,184,0.35)' : ui.border}` }}>
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="tnr-pill-btn"
+                aria-expanded={hudDropdownOpen}
+                onClick={() => setHudDropdownOpen((o) => !o)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  minWidth: isMobile ? '220px' : '285px',
+                  padding: '8px 18px',
+                  borderRadius: '999px',
+                  border: `1.5px solid ${hudDropdownOpen ? '#0284c7' : (isLight ? 'rgba(2,132,199,0.45)' : ui.borderStrong)}`,
+                  background: isLight
+                    ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(224,242,254,0.85) 100%)'
+                    : 'rgba(30,41,59,0.88)',
+                  color: ui.textMain,
+                  fontSize: '15px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap' }}>
+                  <RegionFlagBadge code={selectedRegion.regionCode} width={24} height={15} />
+                  <span style={{ whiteSpace: 'nowrap' }}>{selectedRegion.name.replace(', Canada', '')}</span>
+                </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                  {renderStatusOrb(liveSelectedScore, 10)}
+                  <span style={{ fontSize: '10px', color: '#0284c7', transform: hudDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.55s cubic-bezier(0.16, 1, 0.3, 1)' }}>▼</span>
+                </span>
+              </button>
+              <div
+                aria-hidden={!hudDropdownOpen}
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 10px)',
+                  left: 0,
+                  width: 'min(92vw, 500px)',
+                  borderRadius: '20px',
+                  overflow: 'hidden',
+                  background: isLight ? 'rgba(255,255,255,0.99)' : 'rgba(15,23,42,0.98)',
+                  backdropFilter: 'blur(22px)',
+                  border: `1.5px solid ${isLight ? 'rgba(148,163,184,0.6)' : 'rgba(56,189,248,0.45)'}`,
+                  boxShadow: '0 22px 48px rgba(15,23,42,0.18), inset 0 1.5px 1px #ffffff',
+                  zIndex: 130,
+                  opacity: hudDropdownOpen ? 1 : 0,
+                  transform: hudDropdownOpen ? 'translateY(0px) scale(1)' : 'translateY(-12px) scale(0.96)',
+                  pointerEvents: hudDropdownOpen ? 'auto' : 'none',
+                  transition: 'opacity 1.05s cubic-bezier(0.16, 1, 0.3, 1), transform 1.05s cubic-bezier(0.16, 1, 0.3, 1)',
+                }}
+              >
+                <div style={{ maxHeight: '380px', overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ fontSize: '11.5px', fontWeight: 800, letterSpacing: '0.06em', color: ui.textMuted, textTransform: 'uppercase' }}>Canada — Provinces &amp; Territories</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    {sortedAllRegions.filter((r) => r.regionCode.startsWith('CA-')).map((reg) => {
+                      const sc = getRegionLiveScore(reg)
+                      const act = selectedRegion.regionCode === reg.regionCode
+                      return (
+                        <button
+                          key={reg.regionCode}
+                          type="button"
+                          className="tnr-pill-btn"
+                          data-active={act}
+                          onClick={() => {
+                            setSelectedRegion(reg)
+                            resetCamera('Canada', reg)
+                            setHudDropdownOpen(false)
+                          }}
+                          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '9px 13px', borderRadius: '12px', border: `1.5px solid ${act ? '#0284c7' : (isLight ? 'rgba(148,163,184,0.45)' : ui.border)}`, background: act ? 'linear-gradient(155deg, #ffffff 0%, #e0f2fe 100%)' : (isLight ? '#f8fafc' : '#1e293b'), color: ui.textMain, fontSize: '13.5px', fontWeight: act ? 800 : 700, cursor: 'pointer', textAlign: 'left' }}
+                        >
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                            <RegionFlagBadge code={reg.regionCode} width={18} height={11} />
+                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '')}</span>
+                          </span>
+                          {renderStatusOrb(sc, 10)}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <div style={{ fontSize: '11.5px', fontWeight: 800, letterSpacing: '0.06em', color: ui.textMuted, textTransform: 'uppercase', marginTop: '4px' }}>Global — Monitored Countries</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    {sortedAllRegions.filter((r) => !r.regionCode.startsWith('CA-')).map((reg) => {
+                      const sc = getRegionLiveScore(reg)
+                      const act = selectedRegion.regionCode === reg.regionCode
+                      return (
+                        <button
+                          key={reg.regionCode}
+                          type="button"
+                          className="tnr-pill-btn"
+                          data-active={act}
+                          onClick={() => {
+                            setSelectedRegion(reg)
+                            resetCamera('Global', reg)
+                            setHudDropdownOpen(false)
+                          }}
+                          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '9px 13px', borderRadius: '12px', border: `1.5px solid ${act ? '#0284c7' : (isLight ? 'rgba(148,163,184,0.45)' : ui.border)}`, background: act ? 'linear-gradient(155deg, #ffffff 0%, #e0f2fe 100%)' : (isLight ? '#f8fafc' : '#1e293b'), color: ui.textMain, fontSize: '13.5px', fontWeight: act ? 800 : 700, cursor: 'pointer', textAlign: 'left' }}
+                        >
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                            <RegionFlagBadge code={reg.regionCode} width={18} height={11} />
+                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name}</span>
+                          </span>
+                          {renderStatusOrb(sc, 10)}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {(() => {
+              const brewInfo = brewingByRegion[selectedRegion.regionCode] || { score: 31, topic: 'Routine Grid & Cyber Watch' }
+              const brewSc = brewInfo.score
+              const brewBorder = brewSc > 80 ? '#ef4444' : brewSc > 60 ? '#fb923c' : brewSc > 30 ? '#f59e0b' : '#34d399'
+              const brewDot = brewSc > 80 ? '#dc2626' : brewSc > 60 ? '#ea580c' : brewSc > 30 ? '#f59e0b' : '#10b981'
+              const brewBg = brewSc > 30
+                ? 'linear-gradient(160deg, rgba(255,255,255,0.92) 0%, rgba(254,243,199,0.92) 52%, rgba(245,158,11,0.28) 100%)'
+                : 'linear-gradient(160deg, rgba(255,255,255,0.92) 0%, rgba(220,252,231,0.92) 52%, rgba(52,211,153,0.28) 100%)'
+              return (
+                <div style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '5px 13px', borderRadius: '999px', whiteSpace: 'nowrap', background: liveSelectedScore > 60 ? 'linear-gradient(160deg, rgba(255,255,255,0.88) 0%, rgba(255,237,213,0.92) 52%, rgba(251,146,60,0.32) 100%)' : liveSelectedScore > 30 ? 'linear-gradient(160deg, rgba(255,255,255,0.88) 0%, rgba(254,243,199,0.92) 52%, rgba(245,158,11,0.3) 100%)' : 'linear-gradient(160deg, rgba(255,255,255,0.88) 0%, rgba(220,252,231,0.92) 52%, rgba(52,211,153,0.3) 100%)', border: `1.5px solid ${riskInfo.borderColor}`, boxShadow: `0 6px 16px ${riskInfo.borderColor}2e, 0 2.5px 0 ${riskInfo.borderColor}77, inset 0 1.5px 1px rgba(255,255,255,0.96)`, color: '#0f172a', fontSize: '13px', fontWeight: 800 }}>
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: liveSelectedScore > 60 ? '#ea580c' : liveSelectedScore > 30 ? '#f59e0b' : '#10b981' }} />
+                    <span style={{ whiteSpace: 'nowrap' }}>{liveSelectedScore > 30 ? riskInfo.level : 'All Systems Normal'} {'\u2022'} <AnimatedScoreCounter value={liveSelectedScore} />/100</span>
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', padding: '5px 13px', borderRadius: '999px', whiteSpace: 'nowrap', background: brewBg, border: `1.5px solid ${brewBorder}`, boxShadow: `0 6px 16px ${brewBorder}26, 0 2.5px 0 ${brewBorder}66, inset 0 1.5px 1px rgba(255,255,255,0.96)`, color: '#0f172a', fontSize: '13px', fontWeight: 800 }}>
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: brewDot }} />
+                    <span style={{ whiteSpace: 'nowrap' }}>Early Signal Radar {'\u2022'} <AnimatedScoreCounter value={brewSc} />/100</span>
+                  </span>
+                </div>
+              )
+            })()}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
+              <button
+                type="button"
+                className="tnr-brief-cta"
+                aria-expanded={floatingDrawer === 'brief'}
+                onClick={() => {
+                  setHudDropdownOpen(false)
+                  setBriefAccordion(null)
+                  setFloatingDrawer((d) => (d === 'brief' ? 'none' : 'brief'))
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '6px 15px',
+                  borderRadius: '999px',
+                  border: `1.5px solid ${floatingDrawer === 'brief' ? '#0284c7' : (isLight ? 'rgba(2,132,199,0.45)' : 'rgba(56,189,248,0.45)')}`,
+                  background: isLight
+                    ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(224,242,254,0.88) 52%, rgba(186,230,253,0.58) 100%)'
+                    : 'rgba(12,74,110,0.75)',
+                  color: isLight ? '#0369a1' : '#e0f2fe',
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <span>{floatingDrawer === 'brief' ? 'Close Brief ▲' : 'Situation Brief'}</span>
+              </button>
+              <button
+                type="button"
+                className="tnr-pill-btn"
+                aria-expanded={floatingDrawer === 'share'}
+                onClick={() => {
+                  setHudDropdownOpen(false)
+                  setFloatingDrawer((d) => (d === 'share' ? 'none' : 'share'))
+                }}
+                style={{
+                  padding: '6px 15px',
+                  borderRadius: '999px',
+                  border: `1.5px solid ${floatingDrawer === 'share' ? '#0284c7' : (isLight ? 'rgba(148,163,184,0.5)' : ui.border)}`,
+                  background: isLight
+                    ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(224,242,254,0.75) 55%, rgba(241,245,249,0.85) 100%)'
+                    : 'rgba(30,41,59,0.8)',
+                  color: floatingDrawer === 'share' && isLight ? '#0369a1' : ui.textMain,
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <span>{floatingDrawer === 'share' ? 'Close Share ▲' : 'Share'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* SILKY SLOW-MOTION INLINE DRAWER INSIDE FLOATING HEADER (Exact Content, Style & Glider Effect as Main Header) */}
+          <div
+            aria-hidden={floatingDrawer === 'none'}
+            style={{
+              display: 'grid',
+              gridTemplateRows: floatingDrawer !== 'none' ? '1fr' : '0fr',
+              opacity: floatingDrawer !== 'none' ? 1 : 0,
+              pointerEvents: floatingDrawer !== 'none' ? 'auto' : 'none',
+              transition: 'grid-template-rows 1.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 1.05s cubic-bezier(0.16, 1, 0.3, 1)',
+            }}
+          >
+            <div style={{ minHeight: 0, overflow: 'hidden' }}>
+              {(floatingDrawer === 'brief' || (floatingDrawer === 'none' && lastFloatingTab === 'brief')) && (
+                <div style={{ marginTop: '8px', background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(224,242,254,0.85) 55%, rgba(241,245,249,0.92) 100%)' : 'rgba(17,25,46,0.94)', borderTop: `1px solid ${isLight ? 'rgba(203,213,225,0.88)' : ui.border}`, borderRight: `1px solid ${isLight ? 'rgba(203,213,225,0.88)' : ui.border}`, borderBottom: `1px solid ${isLight ? 'rgba(203,213,225,0.88)' : ui.border}`, borderLeft: `5px solid ${riskInfo.borderColor}`, borderRadius: '18px', padding: isMobile ? '14px' : '18px 20px', boxShadow: isLight ? '0 14px 32px rgba(15,23,42,0.07), 0 3px 0 rgba(148,163,184,0.25), inset 0 1.5px 0 rgba(255,255,255,0.96)' : '0 14px 32px rgba(0,0,0,0.45)', display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '72vh', overflowY: 'auto' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+                    <div><span style={{ fontSize: '11.5px', fontWeight: 800, color: ui.accentBlue, letterSpacing: '0.06em', textTransform: 'uppercase' }}>Regional Stability Index • {liveSelectedScore}/100 ({riskInfo.level})</span><p style={{ margin: '3px 0 0 0', fontSize: '14.5px', color: ui.textSub }}>{selectedRegion.briefingSummary || riskInfo.summary}</p></div>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <button type="button" className="tnr-pill-btn" data-active={shareCopied} onClick={handleCopyShareLink} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 15px', borderRadius: '999px', border: `1.5px solid ${shareCopied ? '#059669' : (isLight ? 'rgba(2,132,199,0.45)' : 'rgba(56,189,248,0.45)')}`, background: shareCopied ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(209,250,229,0.92) 55%, rgba(167,243,208,0.72) 100%)' : (isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(224,242,254,0.88) 55%, rgba(186,230,253,0.6) 100%)' : 'linear-gradient(155deg, rgba(30,41,59,0.92) 0%, rgba(12,74,110,0.75) 100%)'), color: shareCopied ? '#065f46' : (isLight ? '#0369a1' : '#e0f2fe'), fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>{shareCopied ? 'Copied ✓' : 'Copy Brief Link'}</button>
+                      <button type="button" className="tnr-pill-btn" onClick={() => setFloatingDrawer('none')} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px', minHeight: '39px', padding: '6px 18px', borderRadius: '999px', border: '1.5px solid #0284c7', background: 'linear-gradient(155deg, #38bdf8 0%, #0284c7 48%, #1d4ed8 100%)', boxShadow: '0 8px 20px rgba(2,132,199,0.36), 0 3px 0 rgba(3,105,161,0.45), inset 0 2px 1px rgba(255,255,255,0.68)', color: '#ffffff', fontSize: '13.5px', fontWeight: 800, cursor: 'pointer' }}><span>Close ▲</span></button>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+                    {[{ id: 'actions' as const, title: 'Recommended Citizen Actions & Official Portal', sub: 'Verified local steps & government portal', body: <div style={{ paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>{countryGuidance.steps.map((s) => <div key={s} style={{ padding: '8px 11px', borderRadius: '9px', background: ui.cardBg, border: `1px solid ${ui.border}`, fontSize: '13.5px', color: ui.textSub }}>{s}</div>)}</div> }, { id: 'scoring' as const, title: 'How 0–100 Infrastructure Scores Work', sub: 'Severity bands & sector weighting', body: <div style={{ paddingTop: '10px', fontSize: '13.5px', color: ui.textSub }}>0–30 Low Risk • 31–60 Moderate • 61–80 Elevated • 81–100 High Alert</div> }, {
+  id: 'checklist' as const,
+  title: `72-Hour Household Readiness Checklist (${checkedIds.length}/${READINESS_ITEMS.length} Ready • ${Math.round((checkedIds.length / READINESS_ITEMS.length) * 100)}%)`,
+  sub: 'Interactive 0–100% completion tracker & printable emergency kit list',
+  body: (() => {
+    const pct = Math.round((checkedIds.length / READINESS_ITEMS.length) * 100)
+    return (
+      <div style={{ paddingTop: '14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        {/* Top 0-100% Emerald Green Crystal Progress Bar + Print & Reset Actions */}
+        <div style={{ padding: '12px 14px', borderRadius: '14px', background: isLight ? 'linear-gradient(155deg, #ffffff 0%, #ecfdf5 100%)' : 'rgba(6,78,59,0.28)', border: `1.5px solid ${pct === 100 ? '#10b981' : 'rgba(16,185,129,0.45)'}`, boxShadow: '0 6px 16px rgba(16,185,129,0.12), inset 0 1.5px 0 rgba(255,255,255,0.95)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '14.5px', fontWeight: 800, color: isLight ? '#065f46' : '#6ee7b7' }}>
+                Readiness Completion: {pct}% ({checkedIds.length}/{READINESS_ITEMS.length})
+              </span>
+              {pct === 100 && <span style={{ padding: '2px 10px', borderRadius: '999px', background: '#10b981', color: '#ffffff', fontSize: '11.5px', fontWeight: 800 }}>72-Hour Ready ✓</span>}
+            </div>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <button
+                type="button"
+                className="tnr-pill-btn"
+                onClick={() => { if (typeof window !== 'undefined') window.print() }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 13px', borderRadius: '999px', border: '1.5px solid #059669', background: 'linear-gradient(155deg, #34d399 0%, #059669 100%)', color: '#ffffff', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                <span>Print Checklist</span>
+              </button>
+              {checkedIds.length > 0 && (
+                <button
+                  type="button"
+                  className="tnr-pill-btn"
+                  onClick={resetChecklist}
+                  style={{ padding: '5px 12px', borderRadius: '999px', border: `1px solid ${ui.borderStrong}`, background: ui.cardBg, color: ui.textMain, fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+          {/* Sweeping 0-100% Green Crystal Bar */}
+          <div style={{ position: 'relative', width: '100%', height: '15px', borderRadius: '999px', background: isLight ? 'rgba(209,250,229,0.75)' : 'rgba(15,23,42,0.85)', border: '1px solid rgba(16,185,129,0.45)', overflow: 'hidden', padding: '2px', boxShadow: 'inset 0 2px 5px rgba(6,78,59,0.18), inset 0 -1px 1px rgba(255,255,255,0.9)' }}>
+            <div style={{ position: 'relative', overflow: 'hidden', width: `${pct}%`, height: '100%', borderRadius: '999px', background: 'linear-gradient(180deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.08) 48%, rgba(0,0,0,0.12) 100%), linear-gradient(90deg, #34d399 0%, #10b981 52%, #059669 100%)', boxShadow: '0 2px 10px rgba(16,185,129,0.55), inset 0 1.5px 1px rgba(255,255,255,0.9)', transition: 'width 1.15s cubic-bezier(0.16, 1, 0.3, 1)' }}>
+              {pct > 0 && <span aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '40%', background: 'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.7) 50%, rgba(255,255,255,0) 100%)', animation: 'tnrCrystalShimmer 3.6s ease-in-out infinite', pointerEvents: 'none' }} />}
+            </div>
+          </div>
+        </div>
+
+        {/* All 11 Large Interactive Checklist Items with Soft Shake on Selection */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {READINESS_ITEMS.map((it) => {
+            const isChecked = checkedIds.includes(it.id)
+            const isShaking = lastCheckedPulse === it.id
+            return (
+              <label
+                key={it.id}
+                className={isShaking ? 'tnr-check-shake' : undefined}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px 15px',
+                  borderRadius: '13px',
+                  background: isChecked
+                    ? (isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(209,250,229,0.9) 100%)' : 'rgba(6,78,59,0.42)')
+                    : (isLight ? 'rgba(255,255,255,0.95)' : ui.cardBg),
+                  border: `1.5px solid ${isChecked ? '#10b981' : (isLight ? 'rgba(203,213,225,0.88)' : ui.border)}`,
+                  boxShadow: isChecked ? '0 6px 16px rgba(16,185,129,0.16), inset 0 1.5px 0 rgba(255,255,255,0.98)' : '0 3px 10px rgba(15,23,42,0.04)',
+                  cursor: 'pointer',
+                  transition: 'background 0.75s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.65s ease, box-shadow 0.75s ease',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={() => toggleChecklistItem(it.id)}
+                  style={{ width: '21px', height: '21px', accentColor: '#059669', cursor: 'pointer', flexShrink: 0 }}
+                />
+                <span style={{ fontSize: '15.5px', fontWeight: isChecked ? 700 : 600, color: isChecked ? (isLight ? '#065f46' : '#a7f3d0') : ui.textMain, lineHeight: 1.45, transition: 'color 0.55s ease' }}>
+                  {it.label}
+                </span>
+              </label>
+            )
+          })}
+        </div>
+      </div>
+    )
+  })(),
+}].map((acc) => {
+                      const isOpen = briefAccordion === acc.id
+                      return (
+                        <div key={acc.id} className="tnr-acc-item" style={{ background: isOpen ? (isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.99) 0%, rgba(224,242,254,0.92) 48%, rgba(186,230,253,0.68) 100%)' : 'linear-gradient(155deg, rgba(30,41,59,0.94) 0%, rgba(12,74,110,0.78) 100%)') : (isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.97) 0%, rgba(240,249,255,0.84) 52%, rgba(226,232,240,0.74) 100%)' : 'linear-gradient(155deg, rgba(17,25,46,0.92) 0%, rgba(15,23,42,0.84) 100%)'), borderTop: `1.5px solid ${isOpen ? '#0284c7' : (isLight ? 'rgba(203,213,225,0.9)' : ui.border)}`, borderRight: `1.5px solid ${isOpen ? '#0284c7' : (isLight ? 'rgba(203,213,225,0.9)' : ui.border)}`, borderBottom: `1.5px solid ${isOpen ? '#0284c7' : (isLight ? 'rgba(203,213,225,0.9)' : ui.border)}`, borderLeft: '5px solid #0284c7', borderRadius: '15px', padding: '14px 16px' }}>
+                          <button type="button" aria-expanded={isOpen} onClick={() => setBriefAccordion(isOpen ? null : acc.id)} style={{ width: '100%', background: 'transparent', border: 'none', padding: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', color: ui.textMain, cursor: 'pointer', textAlign: 'left' }}>
+                            <span><strong style={{ display: 'block', fontSize: '15px', fontWeight: 700 }}>{acc.title}</strong><span style={{ display: 'block', fontSize: '12.5px', color: ui.textMuted, marginTop: '2px' }}>{acc.sub}</span></span>
+                            <span className="tnr-acc-cross-btn" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: '12px', background: isOpen ? 'linear-gradient(145deg, #0284c7 0%, #2563eb 100%)' : (isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(224,242,254,0.88) 100%)' : 'rgba(30,41,59,0.9)'), border: `1.5px solid ${isOpen ? '#0284c7' : 'rgba(56,189,248,0.45)'}`, color: isOpen ? '#ffffff' : '#0284c7' }}>
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: isOpen ? 'rotate(45deg)' : 'rotate(0deg)', transition: 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)' }}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                            </span>
+                          </button>
+                          <div style={{ display: 'grid', gridTemplateRows: isOpen ? '1fr' : '0fr', opacity: isOpen ? 1 : 0, pointerEvents: isOpen ? 'auto' : 'none', transition: 'grid-template-rows 1.05s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.88s cubic-bezier(0.16, 1, 0.3, 1)' }}><div style={{ minHeight: 0, overflow: 'hidden' }}>{acc.body}</div></div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+              {(floatingDrawer === 'share' || (floatingDrawer === 'none' && lastFloatingTab === 'share')) && (() => {
+                const p = getRegionSharePayload()
+                const eu = encodeURIComponent(p.url), et = encodeURIComponent(p.text), es = encodeURIComponent(p.title)
+                const slowCloseFloatingShare = () => window.setTimeout(() => setFloatingDrawer('none'), 1100)
+                const sharePlatforms = [
+                  { name: 'X / Twitter', href: `https://twitter.com{et}&url=${eu}`, icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg> },
+                  { name: 'Facebook', href: `https://facebook.com{eu}`, icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z"/></svg> },
+                  { name: 'LinkedIn', href: `https://linkedin.com{eu}`, icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/></svg> },
+                  { name: 'WhatsApp', href: `https://wa.me{et}%20${eu}`, icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2m5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.94-4.36-.14-.19-1.18-1.57-1.18-3s.75-2.13 1.01-2.42c.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.89 2.15.07.15.12.32.02.51-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.29.75 1.24 1.61 2.01 1.11.99 2.04 1.29 2.33 1.44.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.7.8 1.99.95.29.15.48.22.55.34.07.12.07.7-.17 1.38z"/></svg> },
+                  { name: 'Email', href: `mailto:?subject=${es}&body=${et}%0A%0A${eu}`, icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg> },
+                ]
+                return (
+                  <div style={{ marginTop: '8px', background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(241,245,249,0.92) 100%)' : 'rgba(17,25,46,0.94)', borderTop: `1px solid ${isLight ? 'rgba(203,213,225,0.88)' : ui.border}`, borderRight: `1px solid ${isLight ? 'rgba(203,213,225,0.88)' : ui.border}`, borderBottom: `1px solid ${isLight ? 'rgba(203,213,225,0.88)' : ui.border}`, borderLeft: '5px solid #0284c7', borderRadius: '18px', padding: isMobile ? '14px 16px' : '15px 22px', boxShadow: isLight ? '0 12px 28px rgba(15,23,42,0.06), 0 3px 0 rgba(148,163,184,0.22), inset 0 1.5px 0 rgba(255,255,255,0.96)' : '0 12px 30px rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                      <span style={{ fontSize: '13.5px', fontWeight: 800, color: ui.textMain, letterSpacing: '-0.01em' }}>Share {selectedRegion.name.split(',')[0]}:</span>
+                      <div onMouseLeave={() => setShareHoverIdx(0)} style={{ position: 'relative', display: 'inline-grid', gridTemplateColumns: isMobile ? 'repeat(2, minmax(112px, 1fr))' : 'repeat(6, minmax(108px, 1fr))', alignItems: 'center', padding: '4px', borderRadius: isMobile ? '16px' : '999px', background: isLight ? 'rgba(241,245,249,0.92)' : 'rgba(15, 23, 42, 0.88)', border: `1px solid ${isLight ? 'rgba(203,213,225,0.9)' : ui.borderStrong}`, boxShadow: 'inset 0 1px 2px rgba(15,23,42,0.06)' }}>
+                        {isMobile && (
+      <section
+        aria-label="Mobile & Tablet Region Selector"
+        style={{
+          background: isLight
+            ? 'linear-gradient(155deg, rgba(255,255,255,0.97) 0%, rgba(224,242,254,0.78) 52%, rgba(241,245,249,0.94) 100%)'
+            : 'linear-gradient(155deg, rgba(17,25,46,0.95) 0%, rgba(9,14,28,0.92) 100%)',
+          backdropFilter: 'blur(20px) saturate(170%)',
+          WebkitBackdropFilter: 'blur(20px) saturate(170%)',
+          border: `1.5px solid ${isLight ? 'rgba(56,189,248,0.45)' : ui.borderStrong}`,
+          borderRadius: '18px',
+          padding: isTabletPort ? '14px 16px' : '12px 14px',
+          boxShadow: isLight
+            ? '0 12px 28px rgba(2,132,199,0.10), 0 3px 0 rgba(148,163,184,0.24), inset 0 1.5px 0 rgba(255,255,255,0.98)'
+            : '0 12px 30px rgba(0,0,0,0.5)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+          <span style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '0.06em', color: isLight ? '#0369a1' : '#7dd3fc', textTransform: 'uppercase' }}>
+            {viewScope === 'Canada' ? 'Select Province / Territory (13)' : 'Select Monitored Country (12)'}
+          </span>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={viewScope === 'Canada' ? 'Filter province...' : 'Filter country...'}
+            style={{
+              width: isTabletPort ? '230px' : '100%',
+              padding: '7px 12px',
+              borderRadius: '11px',
+              border: `1.5px solid ${isLight ? 'rgba(2,132,199,0.38)' : ui.borderStrong}`,
+              background: isLight ? '#ffffff' : ui.innerBg,
+              color: ui.textMain,
+              fontSize: '14px',
+              fontWeight: 600,
+              outline: 'none',
+            }}
+          />
+        </div>
+        <div
+          className={isTabletPort ? undefined : 'tnr-mobile-region-strip'}
+          style={isTabletPort ? { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' } : undefined}
+        >
+          {sortedAllRegions
+            .filter((r) => (viewScope === 'Canada' ? r.regionCode.startsWith('CA-') : !r.regionCode.startsWith('CA-')) && r.name.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+            .map((reg) => {
+              const isAct = selectedRegion.regionCode === reg.regionCode
+              const sc = getRegionLiveScore(reg)
+              return (
+                <button
+                  key={reg.id}
+                  type="button"
+                  className="tnr-pill-btn tnr-mobile-region-pill"
+                  data-active={isAct}
+                  onClick={() => {
+                    setSelectedRegion(reg)
+                    resetCamera(reg.regionCode.startsWith('CA-') ? 'Canada' : 'Global', reg)
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '9px',
+                    padding: '9px 14px',
+                    borderRadius: '14px',
+                    border: `1.5px solid ${isAct ? '#0284c7' : (isLight ? 'rgba(148,163,184,0.48)' : ui.border)}`,
+                    background: isAct
+                      ? 'linear-gradient(155deg, #ffffff 0%, #bae6fd 100%)'
+                      : isLight
+                        ? 'linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(241,245,249,0.88) 100%)'
+                        : 'rgba(30,41,59,0.88)',
+                    color: isAct ? '#0369a1' : ui.textMain,
+                    fontSize: '14px',
+                    fontWeight: isAct ? 800 : 700,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                    <RegionFlagBadge code={reg.regionCode} width={20} height={13} />
+                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{reg.name.replace(', Canada', '')}</span>
+                  </span>
+                  {renderStatusOrb(sc, 10)}
+                </button>
+              )
+            })}
+        </div>
+      </section>
+    )}
+    {!isMobile && (
+                          <div aria-hidden="true" style={{ position: 'absolute', top: '4px', bottom: '4px', left: '4px', width: 'calc((100% - 8px) / 6)', borderRadius: '999px', background: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)', boxShadow: '0 4px 12px rgba(2, 132, 199, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45)', transform: `translateX(${Math.min(shareHoverIdx, 5) * 100}%)`, transition: 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)', pointerEvents: 'none', zIndex: 0 }} />
+                        )}
+                        <button type="button" onMouseEnter={() => setShareHoverIdx(0)} onClick={() => { handleCopyShareLink(); slowCloseFloatingShare() }} style={{ position: 'relative', zIndex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '5px', padding: '6px 10px', borderRadius: '999px', border: 'none', background: isMobile && shareHoverIdx === 0 ? '#0284c7' : 'transparent', color: shareHoverIdx === 0 ? '#ffffff' : ui.textSub, fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', transition: 'color 0.32s ease', whiteSpace: 'nowrap' }}>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                          <span>{shareCopied ? 'Copied ✓' : 'Copy Link'}</span>
+                        </button>
+                        {sharePlatforms.map((n, pIdx) => {
+                          const slot = pIdx + 1
+                          const active = shareHoverIdx === slot
+                          return (
+                            <a key={n.name} href={n.href} target={n.name === 'Email' ? undefined : '_blank'} rel={n.name === 'Email' ? undefined : 'noopener noreferrer'} onMouseEnter={() => setShareHoverIdx(slot)} onClick={slowCloseFloatingShare} style={{ position: 'relative', zIndex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '5px', padding: '6px 10px', borderRadius: '999px', background: isMobile && active ? '#0284c7' : 'transparent', color: active ? '#ffffff' : ui.textSub, fontSize: '12.5px', fontWeight: 700, textDecoration: 'none', transition: 'color 0.32s ease', whiteSpace: 'nowrap' }}>
+                              {n.icon}
+                              <span>{n.name}</span>
+                            </a>
+                          )
+                        })}
+                      </div>
+                    </div>
+                    <button type="button" className="tnr-pill-btn" onClick={() => setFloatingDrawer('none')} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px', minHeight: '39px', padding: '6px 18px', borderRadius: '999px', border: '1.5px solid #0284c7', background: 'linear-gradient(155deg, #38bdf8 0%, #0284c7 48%, #1d4ed8 100%)', boxShadow: '0 8px 20px rgba(2,132,199,0.36), 0 3px 0 rgba(3,105,161,0.45), inset 0 2px 1px rgba(255,255,255,0.68)', color: '#ffffff', fontSize: '13.5px', fontWeight: 800, cursor: 'pointer' }}><span>Close ▲</span></button>
+                  </div>
+                )
+              })()}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* CARD 1 (TOP): SEPARATE CITIZEN EARLY PULSE CARD (Auto-closed by default, Canada only) */}
+      {selectedRegion.regionCode.startsWith('CA-') && (
+        <section
+          ref={citizenPulseRef}
+          aria-label="Citizen Early Pulse"
+          style={{
+            position: 'relative',
+            zIndex: 45,
+            overflow: 'visible',
+            scrollMarginTop: '92px',
+            background: isLight
+              ? 'linear-gradient(155deg, rgba(255,255,255,0.97) 0%, rgba(240,249,255,0.92) 55%, rgba(241,245,249,0.94) 100%)'
+              : 'linear-gradient(155deg, rgba(17,25,46,0.95) 0%, rgba(9,14,28,0.92) 100%)',
+            backdropFilter: 'blur(18px)',
+            WebkitBackdropFilter: 'blur(18px)',
+            borderTop: `1px solid ${isLight ? 'rgba(203,213,225,0.9)' : ui.border}`,
+            borderRight: `1px solid ${isLight ? 'rgba(203,213,225,0.9)' : ui.border}`,
+            borderBottom: `1px solid ${isLight ? 'rgba(203,213,225,0.9)' : ui.border}`,
+            borderLeft: '5px solid #1d4ed8',
+            borderRadius: '18px',
+            padding: isMobile ? '15px 16px' : '16px 22px',
+            boxShadow: isLight
+              ? '0 12px 28px rgba(15,23,42,0.06), 0 3px 0 rgba(148,163,184,0.22), inset 0 1.5px 0 rgba(255,255,255,0.98)'
+              : '0 12px 30px rgba(0,0,0,0.45)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: '19px', fontWeight: 800, letterSpacing: '-0.02em', color: isLight ? '#1e293b' : '#f1f5f9', WebkitFontSmoothing: 'antialiased' }}>
+                Citizen Early Pulse — {regNameShort}
+              </h2>
+              <p style={{ margin: '3px 0 0 0', fontSize: '13.5px', fontWeight: 500, color: isLight ? '#334155' : '#cbd5e1', WebkitFontSmoothing: 'antialiased' }}>
+                {selectedSubZone ? <>Selected area: <strong style={{ color: isLight ? '#0369a1' : '#7dd3fc' }}>{selectedSubZone}</strong> — tap a signal below to alert Early Radar.</> : 'Choose your local area below, then tap a signal to alert Early Radar.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="tnr-pill-btn"
+              aria-expanded={pulseDrawerOpen}
+              onClick={() => {
+                const next = !pulseDrawerOpen
+                setPulseDrawerOpen(next)
+                setZoneMenuOpen(false)
+                if (next) setFeedOpen(false)
+              }}
+              style={{
+                marginLeft: 'auto',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '9px',
+                minHeight: '39px',
+                padding: '6px 18px',
+                borderRadius: '999px',
+                border: '1.5px solid #0284c7',
+                background: 'linear-gradient(155deg, #38bdf8 0%, #0284c7 48%, #1d4ed8 100%)',
+                boxShadow: '0 8px 20px rgba(2,132,199,0.36), 0 3px 0 rgba(3,105,161,0.45), inset 0 2px 1px rgba(255,255,255,0.68)',
+                color: '#ffffff',
+                fontSize: '13.5px',
+                fontWeight: 800,
+                letterSpacing: '-0.01em',
+                cursor: 'pointer',
+              }}
+            >
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#7dd3fc', boxShadow: '0 0 8px #7dd3fc' }} />
+              <span>{pulseDrawerOpen ? 'Close Report ▲' : 'Report Issue +'}</span>
+            </button>
+          </div>
+
+          <div
+            aria-hidden={!pulseDrawerOpen}
+            style={{
+              display: 'grid',
+              gridTemplateRows: pulseDrawerOpen ? '1fr' : '0fr',
+              opacity: pulseDrawerOpen ? 1 : 0,
+              pointerEvents: pulseDrawerOpen ? 'auto' : 'none',
+              transition: 'grid-template-rows 1.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 1.05s cubic-bezier(0.16, 1, 0.3, 1)',
+            }}
+          >
+            <div style={{ minHeight: 0, overflow: pulseDrawerOpen ? 'visible' : 'hidden' }}>
+              <div style={{ paddingTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '14px', borderTop: `1px solid ${isLight ? 'rgba(203,213,225,0.75)' : ui.border}` }}>
+                {/* Innovative Glassmorphic Metro Zone Selector */}
+                <div style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: '6px', position: 'relative' }}>
+                  {REGION_SUBZONES[selectedRegion.regionCode] && (
+                    <div style={{ position: 'relative', display: 'inline-block', alignSelf: 'flex-start' }}>
+                      <button
+                        type="button"
+                        className="tnr-pill-btn"
+                        aria-expanded={zoneMenuOpen}
+                        onClick={() => setZoneMenuOpen((z) => !z)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          textAlign: 'left',
+                          minWidth: '245px',
+                          gap: '12px',
+                          padding: '9px 16px',
+                          borderRadius: '14px',
+                          border: '1.5px solid #0284c7',
+                          background: isLight
+                            ? 'linear-gradient(155deg, rgba(255,255,255,0.99) 0%, rgba(224,242,254,0.94) 52%, rgba(186,230,253,0.78) 100%)'
+                            : 'linear-gradient(155deg, rgba(30,58,138,0.88) 0%, rgba(15,23,42,0.94) 100%)',
+                          boxShadow: isLight
+                            ? '0 8px 20px rgba(2,132,199,0.22), 0 3px 0 rgba(2,132,199,0.34), inset 0 2px 1px rgba(255,255,255,1)'
+                            : '0 8px 20px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.2)',
+                          color: isLight ? '#0c4a6e' : '#f1f5f9',
+                          fontSize: '14px',
+                          fontWeight: 800,
+                          letterSpacing: '-0.01em',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px', textAlign: 'left' }}>
+                          <span style={{ width: '8.5px', height: '8.5px', borderRadius: '50%', background: '#0284c7', boxShadow: '0 0 8px rgba(2,132,199,0.65)', flexShrink: 0 }} />
+                          <span>{selectedSubZone || 'Select Area'}</span>
+                        </span>
+                        <span style={{ fontSize: '11px', color: '#0284c7', transform: zoneMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.45s cubic-bezier(0.16, 1, 0.3, 1)' }}>▼</span>
+                      </button>
+
+                      <div
+                        aria-hidden={!zoneMenuOpen}
+                        style={{
+                          position: 'absolute',
+                          top: 'calc(100% + 8px)',
+                          left: 0,
+                          width: 'min(88vw, 430px)',
+                          borderRadius: '16px',
+                          overflow: 'hidden',
+                          background: isLight
+                            ? 'linear-gradient(155deg, rgba(255,255,255,0.99) 0%, rgba(240,249,255,0.97) 100%)'
+                            : 'rgba(15,23,42,0.98)',
+                          backdropFilter: 'blur(22px)',
+                          border: `1.5px solid ${isLight ? 'rgba(2,132,199,0.45)' : 'rgba(56,189,248,0.45)'}`,
+                          boxShadow: '0 20px 44px rgba(15,23,42,0.2), inset 0 1.5px 1px #ffffff',
+                          zIndex: 110,
+                          opacity: zoneMenuOpen ? 1 : 0,
+                          transform: zoneMenuOpen ? 'translateY(0px) scale(1)' : 'translateY(-10px) scale(0.96)',
+                          pointerEvents: zoneMenuOpen ? 'auto' : 'none',
+                          transition: 'opacity 1.05s cubic-bezier(0.16, 1, 0.3, 1), transform 1.05s cubic-bezier(0.16, 1, 0.3, 1)',
+                        }}
+                      >
+                        <div style={{ padding: '12px', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '7px' }}>
+                          {REGION_SUBZONES[selectedRegion.regionCode].map((z) => {
+                            const act = selectedSubZone === z
+                            return (
+                              <button
+                                key={z}
+                                type="button"
+                                className="tnr-pill-btn"
+                                data-active={act}
+                                onClick={() => {
+                                  setSelectedSubZone(z)
+                                  setZoneMenuOpen(false)
+                                }}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '8px',
+                                  padding: '8px 12px',
+                                  borderRadius: '11px',
+                                  border: `1.5px solid ${act ? '#0284c7' : (isLight ? 'rgba(148,163,184,0.4)' : ui.border)}`,
+                                  background: act ? 'linear-gradient(155deg, #ffffff 0%, #bae6fd 100%)' : (isLight ? '#ffffff' : '#1e293b'),
+                                  color: isLight ? '#1e293b' : '#f1f5f9',
+                                  fontSize: '13px',
+                                  fontWeight: act ? 800 : 600,
+                                  cursor: 'pointer',
+                                  textAlign: 'left',
+                                }}
+                              >
+                                <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: act ? '#0284c7' : '#94a3b8', flexShrink: 0 }} />
+                                <span>{z}</span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  
+                </div>
+
+                {/* 6 Color-Coded Disruption Buttons */}
+                <div style={{ flex: '1 1 420px', display: 'flex', alignItems: 'center', justifyContent: isMobile ? 'flex-start' : 'flex-end', flexWrap: 'wrap', gap: '8px' }}>
+                  {[
+                    { id: 'power' as const, label: 'Power Out', dot: '#f59e0b' },
+                    { id: 'telecom' as const, label: 'Internet / Cell Down', dot: '#0284c7' },
+                    { id: 'water' as const, label: 'Water / Boil Notice', dot: '#0d9488' },
+                    { id: 'transit' as const, label: 'Transit / Road Blocked', dot: '#4f46e5' },
+                    { id: 'weather' as const, label: 'Severe Storm / Ice', dot: '#7c3aed' },
+                    { id: 'health' as const, label: 'Hospital / ER Strain', dot: '#e11d48' },
+                  ].map((btn) => {
+                    const sent = Boolean(crowdReported[`${selectedRegion.regionCode}:${selectedSubZone}:${btn.id}`])
+                    return (
+                      <button
+                        key={btn.id}
+                        type="button"
+                        className="tnr-pill-btn"
+                        data-active={sent}
+                        onClick={() => { if (!selectedSubZone && REGION_SUBZONES[selectedRegion.regionCode]) { setZoneMenuOpen(true); return } submitCrowdPulse(btn.id, btn.label) }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          padding: '6px 14px',
+                          borderRadius: '999px',
+                          border: `1.5px solid ${sent ? '#10b981' : (isLight ? 'rgba(148,163,184,0.5)' : ui.borderStrong)}`,
+                          background: sent
+                            ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(209,250,229,0.95) 100%)'
+                            : isLight
+                              ? 'linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(241,245,249,0.88) 100%)'
+                              : 'rgba(30,41,59,0.88)',
+                          color: sent ? '#065f46' : (isLight ? '#1e293b' : '#f1f5f9'),
+                          fontSize: '12.5px',
+                          fontWeight: 700,
+                          cursor: sent ? 'default' : 'pointer',
+                        }}
+                      >
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: sent ? '#10b981' : btn.dot }} />
+                        <span>{sent ? `${btn.label} Sent ✓` : btn.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* CARD 2 (BELOW): SEPARATE LIVE TELEMETRY FEED CARD (Stays in place when hiding feed) */}
+      <section ref={feedSectionRef} aria-label="Telemetry Advisories" style={{ scrollMarginTop: '88px', background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.97) 0%, rgba(241,245,249,0.9) 100%)' : 'linear-gradient(155deg, rgba(17,25,46,0.94) 0%, rgba(9,14,28,0.88) 100%)', backdropFilter: 'blur(18px)', border: `1px solid ${isLight ? 'rgba(203,213,225,0.88)' : ui.border}`, borderRadius: '18px', padding: isMobile ? '16px' : '16px 22px', boxShadow: isLight ? '0 12px 28px rgba(15,23,42,0.06), 0 3px 0 rgba(148,163,184,0.22), inset 0 1.5px 0 rgba(255,255,255,0.98)' : '0 12px 30px rgba(0,0,0,0.45)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: '19px', fontWeight: 800, letterSpacing: '-0.02em', color: isLight ? '#1e293b' : '#f1f5f9', WebkitFontSmoothing: 'antialiased' }}>Live Telemetry Feed — {regNameShort}</h2>
+            <p style={{ margin: '2px 0 0 0', fontSize: '13.5px', fontWeight: 500, color: isLight ? '#475569' : '#94a3b8', WebkitFontSmoothing: 'antialiased' }}>Verified regional &amp; federal infrastructure bulletins</p>
+          </div>
+          <button
+            type="button"
+            className="tnr-pill-btn"
+            aria-expanded={feedOpen}
+            onClick={() => {
+              const next = !feedOpen
+              setFeedOpen(next)
+              if (next) {
+                setPulseDrawerOpen(false)
+                setZoneMenuOpen(false)
+                smoothScrollToFeed()
+              }
+            }}
+            style={{
+              marginLeft: 'auto',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '9px',
+              minHeight: '39px',
+              padding: '6px 15px 6px 17px',
+              borderRadius: '999px',
+              border: `1.5px solid ${ui.borderStrong}`,
+              background: isLight ? 'linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%)' : ui.cardBg,
+              color: isLight ? '#1e293b' : '#f1f5f9',
+              fontSize: '13.5px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            <span>{feedOpen ? 'Hide Feed' : 'Show Feed'}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '25px', height: '25px', padding: '0 6px', borderRadius: '999px', background: mainFeedOrb.bg, border: `1.5px solid ${mainFeedOrb.ring}`, boxShadow: mainFeedOrb.glow, color: '#1e293b', fontSize: '11.5px', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{allRelevant.length}</span>
+            <span style={{ fontSize: '11px', opacity: 0.8 }}>{feedOpen ? '▲' : '▼'}</span>
           </button>
         </div>
-        <div aria-hidden={!feedOpen} style={{ display: 'grid', gridTemplateRows: feedOpen ? '1fr' : '0fr', opacity: feedOpen ? 1 : 0, transform: feedOpen ? 'translateY(0px)' : 'translateY(-6px)', visibility: feedOpen ? 'visible' : 'hidden', transition: 'grid-template-rows 0.85s cubic-bezier(0.22,1,0.36,1), opacity 0.65s ease, transform 0.75s cubic-bezier(0.22,1,0.36,1)' }}>
+        <div aria-hidden={!feedOpen} style={{ display: 'grid', gridTemplateRows: feedOpen ? '1fr' : '0fr', opacity: feedOpen ? 1 : 0, transform: feedOpen ? 'translateY(0px)' : 'translateY(-6px)', pointerEvents: feedOpen ? 'auto' : 'none', transition: 'grid-template-rows 1.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 1.05s cubic-bezier(0.16, 1, 0.3, 1), transform 1.15s cubic-bezier(0.16, 1, 0.3, 1)' }}>
           <div style={{ minHeight: 0, overflow: 'hidden' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '6px' }}>
               <div role="tablist" aria-label="Filter telemetry feed" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '7px', paddingBottom: '4px' }}>
                 {tabs.map((t, tabIdx) => {
                   const active = feedTab === t.id
+                  const orb = getGlossyOrbBadge(t.items, t.fallbackScore ?? 20)
                   return (
-                    <button key={t.id} type="button" role="tab" aria-selected={active} data-active={active} className="tnr-pill-btn" onClick={() => setFeedTab(t.id)} style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', padding: '6px 13px', borderRadius: '999px', border: `1px solid ${active ? '#0284c7' : (isLight ? 'rgba(148,163,184,0.45)' : ui.border)}`, background: active ? (isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(224,242,254,0.92) 55%, rgba(186,230,253,0.72) 100%)' : 'rgba(14,116,144,0.65)') : (isLight ? 'linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(241,245,249,0.72) 100%)' : 'rgba(30,41,59,0.78)'), color: active ? (isLight ? '#0369a1' : '#ffffff') : ui.textMain, fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', opacity: feedOpen ? 1 : 0, transform: feedOpen ? 'translateX(0px)' : 'translateX(34px)', transition: `opacity 1.25s cubic-bezier(0.22, 1, 0.36, 1) ${40 + tabIdx * 75}ms, transform 1.25s cubic-bezier(0.22, 1, 0.36, 1) ${40 + tabIdx * 75}ms, border-color 0.3s ease, box-shadow 0.35s ease` }}>
+                    <button key={t.id} type="button" role="tab" aria-selected={active} data-active={active} className="tnr-pill-btn" onClick={() => setFeedTab(t.id)} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '5px 10px 5px 13px', borderRadius: '999px', border: `1.5px solid ${active ? '#0284c7' : (isLight ? 'rgba(148,163,184,0.45)' : ui.border)}`, background: active ? (isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(224,242,254,0.92) 55%, rgba(186,230,253,0.72) 100%)' : 'rgba(14,116,144,0.65)') : (isLight ? 'linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(241,245,249,0.72) 100%)' : 'rgba(30,41,59,0.78)'), backdropFilter: 'blur(14px)', color: active ? (isLight ? '#0369a1' : '#ffffff') : ui.textMain, fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', opacity: feedOpen ? 1 : 0, transform: feedOpen ? 'translateX(0px)' : 'translateX(34px)', transition: `opacity 1.25s cubic-bezier(0.22, 1, 0.36, 1) ${40 + tabIdx * 75}ms, transform 1.25s cubic-bezier(0.22, 1, 0.36, 1) ${40 + tabIdx * 75}ms, border-color 0.3s ease, box-shadow 0.35s ease` }}>
                       <span>{t.label}</span>
-                      <span style={{ padding: '1px 7px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: active ? (isLight ? 'rgba(2,132,199,0.14)' : 'rgba(255,255,255,0.22)') : (isLight ? 'rgba(226,232,240,0.85)' : 'rgba(15,23,42,0.7)'), color: active ? (isLight ? '#0369a1' : '#ffffff') : ui.textSub }}>{t.count}</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '23px', height: '23px', padding: '0 6px', borderRadius: '999px', fontSize: '11.5px', fontWeight: 800, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em', background: orb.bg, border: `1.5px solid ${orb.ring}`, boxShadow: orb.glow, color: orb.text, textShadow: orb.textShadow }}>{t.items.length}</span>
                     </button>
                   )
                 })}
@@ -2324,7 +3700,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
                           </div>
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
                             <span style={{ padding: '4px 10px', borderRadius: '999px', background: `linear-gradient(155deg, rgba(255,255,255,0.85) 0%, ${itemSt.pillBg} 100%)`, border: `1.5px solid ${itemSt.pillBorder}`, color: '#334155', fontSize: '12px', fontWeight: 800 }}>{itemSev}/100</span>
-                            <a href={resolveSafeAdvisoryUrl(adv.externalUrl, countryGuidance.portalUrl)} target="_blank" rel="noopener noreferrer" className="tnr-pill-btn" style={{ padding: '6px 13px', borderRadius: '999px', border: `1px solid ${ui.borderStrong}`, background: ui.cardBg, color: ui.textMain, fontSize: '13px', fontWeight: 700, textDecoration: 'none' }}>Read Notice</a>
+                            {adv.externalUrl ? (<a href={resolveSafeAdvisoryUrl(adv.externalUrl, countryGuidance.portalUrl)} target="_blank" rel="noopener noreferrer" className="tnr-pill-btn" style={{ padding: '6px 13px', borderRadius: '999px', border: `1px solid ${ui.borderStrong}`, background: ui.cardBg, color: ui.textMain, fontSize: '13px', fontWeight: 700, textDecoration: 'none' }}>Read Notice</a>) : (<span style={{ padding: '5px 11px', borderRadius: '999px', border: `1px solid ${ui.border}`, background: ui.innerBg, color: ui.textMuted, fontSize: '11.5px', fontWeight: 700 }}>Developing Signal</span>)}
                           </div>
                         </article>
                       </AnimatedFeedRow>
@@ -2336,6 +3712,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
           </div>
         </div>
       </section>
+      </>
     )
   })()}
 </main>
@@ -2343,7 +3720,7 @@ export default function RadarClient({ cmsRegions, cmsIncidents }: { cmsRegions: 
   <div style={{ maxWidth: '1240px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
       <Link href="/" style={{ textDecoration: 'none', color: ui.textMain }}><BrandWordmark accentColor={ui.accentBlue} subColor={ui.textMuted} compact /></Link>
-      <span style={{ color: ui.textMuted, fontSize: '13px' }}>2026 TrueNorthRadar — Real-Time Infrastructure &amp; Public Safety Telemetry.</span>
+      <span style={{ color: ui.textMuted, fontSize: '13px' }}>2026 TrueNorthRadar — Real-Time Infrastructure &amp; Public Safety Telemetry. Contains information licensed under the Open Government Licence – Canada • Weather &amp; Alert Data: Environment and Climate Change Canada / Alert Ready.</span>
     </div>
     <nav aria-label="Footer Navigation" onMouseLeave={() => setFooterHoverIdx(0)} style={{ position: 'relative', marginLeft: 'auto', display: 'inline-grid', gridTemplateColumns: 'repeat(4, minmax(98px, 1fr))', alignItems: 'center', padding: '5px', borderRadius: '999px', background: isLight ? 'linear-gradient(155deg, rgba(255,255,255,0.94) 0%, rgba(224,242,254,0.78) 50%, rgba(241,245,249,0.92) 100%)' : 'rgba(15, 23, 42, 0.85)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', border: `1.5px solid ${isLight ? 'rgba(125,211,252,0.85)' : ui.borderStrong}`, boxShadow: isLight ? '0 10px 26px rgba(2,132,199,0.16), 0 3px 0 rgba(148,163,184,0.28), inset 0 2px 1px rgba(255,255,255,0.98)' : '0 10px 26px rgba(0,0,0,0.45)' }}>
       <div aria-hidden="true" style={{ position: 'absolute', top: '5px', bottom: '5px', left: '5px', width: 'calc((100% - 10px) / 4)', borderRadius: '999px', background: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)', boxShadow: '0 6px 16px rgba(2, 132, 199, 0.38), inset 0 1.5px 1px rgba(255, 255, 255, 0.45)', transform: `translateX(${Math.min(footerHoverIdx, 3) * 100}%)`, transition: 'transform 0.58s cubic-bezier(0.22, 1, 0.36, 1)', pointerEvents: 'none', zIndex: 0 }} />
